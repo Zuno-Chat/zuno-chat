@@ -36,6 +36,33 @@ class ZunoClient extends Client with TypedServerAnswers {
   SyncCoordinator? syncCoordinator;
 
   bool _restoringSession = false;
+  ({String token, DateTime? expiresAt})? _adopted;
+  bool _closing = false;
+  Future<void> _refreshing = Future.value();
+
+  @override
+  DateTime? get accessTokenExpiresAt {
+    final adopted = _adopted;
+    if (adopted != null && adopted.token == accessToken) {
+      return adopted.expiresAt;
+    }
+    return super.accessTokenExpiresAt;
+  }
+
+  void adoptAccessToken(String token, DateTime? expiresAt) {
+    _adopted = (token: token, expiresAt: expiresAt);
+    accessToken = token;
+  }
+
+  @override
+  Future<void> refreshAccessToken({Duration? customRefreshTokenLifetime}) {
+    if (_closing) return Future.value();
+    final refresh = super.refreshAccessToken(
+      customRefreshTokenLifetime: customRefreshTokenLifetime,
+    );
+    _refreshing = refresh.then<void>((_) {}, onError: (_) {});
+    return refresh;
+  }
 
   // FIXME: matrix SDK adds a sync loop per mid-request abortSync() (upstream).
   @override
@@ -223,7 +250,9 @@ class ZunoClient extends Client with TypedServerAnswers {
 
   @override
   Future<void> dispose({bool closeDatabase = true}) async {
+    _closing = true;
     syncCoordinator?.dispose();
+    await _refreshing;
     try {
       await super.dispose(closeDatabase: closeDatabase);
     } finally {

@@ -1,4 +1,8 @@
+import 'package:clock/clock.dart';
 import 'package:matrix/matrix.dart';
+
+import '../client/zuno_client.dart';
+import 'session_refresh_lock.dart';
 
 class SessionEnded implements Exception {
   const SessionEnded(this.code);
@@ -9,20 +13,36 @@ class SessionEnded implements Exception {
   String toString() => 'Session ended: $code';
 }
 
-Future<void> refreshSession(
-  Client client, {
-  Duration settle = const Duration(seconds: 2),
-}) async {
-  final attempted = await _storedRefreshToken(client);
-  if (attempted == null) return _endSession(client, 'no refresh token stored');
-  var refusal = await _refusalOf(client);
-  if (refusal == null) return;
-  await Future<void>.delayed(settle);
-  if (await _storedRefreshToken(client) != attempted) {
-    refusal = await _refusalOf(client);
-    if (refusal == null) return;
+const _takenOnlyIfFreshFor = Duration(minutes: 1);
+
+Future<void> refreshSession(Client client) =>
+    SessionRefreshLock.instance.hold(() => _refreshOrTakeSaved(client));
+
+Future<void> _refreshOrTakeSaved(Client client) async {
+  final stored = await client.database.getClient(client.clientName);
+  if (stored?.tryGet<String>('refresh_token') == null) {
+    return _endSession(client, 'no refresh token stored');
   }
-  return _endSession(client, refusal);
+  if (client is ZunoClient && _takeSavedToken(client, stored!)) return;
+  final refusal = await _refusalOf(client);
+  if (refusal != null) return _endSession(client, refusal);
+}
+
+bool _takeSavedToken(ZunoClient client, Map<String, dynamic> stored) {
+  final token = stored.tryGet<String>('token');
+  if (token == null || token == client.accessToken) return false;
+  final expiresAtMs = int.tryParse(
+    stored.tryGet<String>('token_expires_at') ?? '',
+  );
+  final expiresAt = expiresAtMs == null
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(expiresAtMs);
+  if (expiresAt != null &&
+      expiresAt.difference(clock.now()) <= _takenOnlyIfFreshFor) {
+    return false;
+  }
+  client.adoptAccessToken(token, expiresAt);
+  return true;
 }
 
 Future<void> _endSession(Client client, String code) async {
@@ -54,8 +74,3 @@ String? _failureCode(Object failure) => switch (failure) {
   OidcException(:final error) => error,
   _ => null,
 };
-
-Future<String?> _storedRefreshToken(Client client) async {
-  final stored = await client.database.getClient(client.clientName);
-  return stored?.tryGet<String>('refresh_token');
-}

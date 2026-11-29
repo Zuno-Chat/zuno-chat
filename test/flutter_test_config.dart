@@ -36,6 +36,7 @@ const _liveLocationFixes = EventChannel('zuno/live_location/fixes');
 const _privacyChannel = MethodChannel('zuno/privacy');
 const _conversationTonesChannel = MethodChannel('zuno/conversation_tones');
 const _deviceSafetyChannel = MethodChannel('zuno/device_safety');
+const _sessionRefreshChannel = MethodChannel('zuno/session_refresh');
 
 TestDefaultBinaryMessenger? _testMessenger() {
   if (BindingBase.debugBindingType() == null) return null;
@@ -92,6 +93,10 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
       (_) async => null,
     );
     messenger?.setMockMethodCallHandler(ringChannel, (_) async => null);
+    messenger?.setMockMethodCallHandler(
+      _sessionRefreshChannel,
+      (call) async => call.method == 'acquire' ? 1 : null,
+    );
     if (messenger != null) installFakeScreenAwake();
   });
 

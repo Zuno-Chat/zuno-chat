@@ -43,7 +43,7 @@ flowchart TD
 | `oauth_sign_in.dart`, `auth_browser.dart` | The browser sign-in: Zuno's client registration, the authorization in the system's sign-in browser (ASWebAuthenticationSession, Custom Tabs) and the callback check. |
 | `account_capabilities.dart`, `account_page_browser.dart` | What the server lets Zuno do itself and where its account page is, and opening that page in the sign-in browser. |
 | `typed_server_answers.dart` | Turns a server answer that is no Matrix error into a typed failure carrying only its status, OAuth error and `Retry-After`. |
-| `session_refresh.dart` | `refreshSession`, the client's `onSoftLogout` handler. |
+| `session_refresh.dart`, `session_refresh_lock.dart` | `refreshSession`, the client's `onSoftLogout` handler, and the lock every refresh runs under. |
 | `homeserver_input.dart`, `server_name.dart` | Parse the server field, and derive the account's server name, which is not the API host. |
 | `auth_error_message.dart` | Maps every auth refusal to user-facing copy. |
 | `device_safety.dart` + `DeviceSafety.kt` | The Android root and bootloader check behind the device warning. |
@@ -263,10 +263,22 @@ What the push teardown does is in `notifications.md`.
 - **The SDK keeps the old token's expiry after `clear()` but runs the
   handler only for a signed-in client**, so nothing in the app checks for a
   signed-out client before a session check.
-- **A refused refresh is retried once if the stored token changed.** The
-  app and a push engine's client share one refresh token that the server
-  rotates on every use, so the loser of that race re-reads the winner's
-  token and retries.
+- **One refresh runs at a time per process, and a client first takes a
+  newer saved token with more than a minute left instead of refreshing.**
+  The app's client and a push client share one refresh token that the
+  server rotates on every use and refuses once used (a password session
+  gets no grace), and each refresh also revokes the other client's access
+  token, so two refreshes at once sign the device out.
+- **Every engine holds a Dart lock, and Android adds a native one across
+  engines (`zuno/session_refresh`)**, because a headless push engine and the
+  app's engine run separate isolates; iOS runs one engine.
+- **The native lock frees a hold after a limit well above a refresh's own
+  deadlines**, because a hot restart mid-refresh leaves its engine attached
+  and the hold never given back.
+- **A client that is closing starts no refresh and waits for the one it
+  runs**, because the SDK saves the whole session row from the refreshing
+  client, and a closed client's missing encryption account would delete
+  the device's.
 - **A refresh that hangs is aborted at the network, not just given up
   on**, because the server drops the pair it issued when the same refresh
   token is used again, and a late answer saved over the next refresh would

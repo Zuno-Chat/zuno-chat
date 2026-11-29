@@ -50,6 +50,7 @@ class PlatformCapabilities {
   final bool atomicDatabaseBatches;
   final bool nativeRoomOpens;
   final bool clientLease;
+  final bool nativeRefreshLock;
   final bool instantPushNotices;
   final bool notificationAvatars;
   final bool conversationNotifications;
@@ -112,6 +113,7 @@ class PlatformCapabilities {
     required this.atomicDatabaseBatches,
     required this.nativeRoomOpens,
     required this.clientLease,
+    required this.nativeRefreshLock,
     required this.instantPushNotices,
     required this.notificationAvatars,
     required this.conversationNotifications,
@@ -181,6 +183,7 @@ PlatformCapabilities capabilitiesFor(AppPlatform platform) =>
         atomicDatabaseBatches: true,
         nativeRoomOpens: true,
         clientLease: true,
+        nativeRefreshLock: true,
         instantPushNotices: true,
         notificationAvatars: true,
         conversationNotifications: true,
@@ -247,6 +250,7 @@ PlatformCapabilities capabilitiesFor(AppPlatform platform) =>
         atomicDatabaseBatches: false,
         nativeRoomOpens: true,
         clientLease: true,
+        nativeRefreshLock: false,
         instantPushNotices: false,
         notificationAvatars: false,
         conversationNotifications: false,

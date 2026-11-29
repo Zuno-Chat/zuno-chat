@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
 import 'package:zuno/core/matrix/account/session_refresh.dart';
+import 'package:zuno/core/matrix/client/zuno_client.dart';
 import 'package:zuno/core/matrix/http/refresh_deadline_http_client.dart';
 
 import '../../../helpers/fake_http.dart';
@@ -39,10 +40,15 @@ class _ClientRowDatabase extends FakeDatabaseApi with MediaCapableDatabase {
   }) async {
     row['token'] = token;
     row['refresh_token'] = refreshToken;
+    row['token_expires_at'] = tokenExpiresAt?.millisecondsSinceEpoch.toString();
   }
 
   @override
   Future<void> clear() async => row.clear();
+
+  void storeToken(String token, {required DateTime expiresAt}) => row
+    ..['token'] = token
+    ..['token_expires_at'] = '${expiresAt.millisecondsSinceEpoch}';
 }
 
 class _StaleMetadataDatabase extends _ClientRowDatabase {
@@ -118,39 +124,11 @@ class _HeldRefreshes extends http.BaseClient {
     if (answer.isCompleted) return;
     answer.complete(
       http.StreamedResponse(
-        fakeTimeBody(
-          utf8.encode(
-            jsonEncode({
-              'access_token': access,
-              'refresh_token': refresh,
-              'expires_in_ms': 86400000,
-            }),
-          ),
-        ),
+        fakeTimeBody(_granted(access, refresh).bodyBytes),
         200,
       ),
     );
   }
-}
-
-class _ExpiringClient extends Client {
-  _ExpiringClient(_ClientRowDatabase database, http.Client server)
-    : super(
-        'test',
-        database: database,
-        httpClient: server,
-        onSoftLogout: refreshSession,
-      ) {
-    setUserId('@alice:example.org');
-    homeserver = Uri.parse('https://example.org');
-    accessToken = 'a0';
-  }
-
-  @override
-  String? get deviceID => 'DEVICE';
-
-  @override
-  DateTime? get accessTokenExpiresAt => clock.now();
 }
 
 http.Response _json(int status, Map<String, Object?> body) =>
@@ -169,34 +147,140 @@ Client _client(_ClientRowDatabase database, FakeHttpClient server) =>
       ..homeserver = Uri.parse('https://example.org')
       ..accessToken = 'a0';
 
+class _SessionClient extends ZunoClient {
+  _SessionClient(_ClientRowDatabase database, http.Client server)
+    : super(
+        'test',
+        database: database,
+        httpClient: server,
+        onSoftLogout: refreshSession,
+      ) {
+    setUserId('@alice:example.org');
+    homeserver = Uri.parse('https://example.org');
+  }
+
+  @override
+  String? get deviceID => 'DEVICE';
+}
+
+_SessionClient _expiring(_ClientRowDatabase database, http.Client server) =>
+    _SessionClient(database, server)..adoptAccessToken('a0', clock.now());
+
+http.Response _granted(String access, String refresh) => _json(200, {
+  'access_token': access,
+  'refresh_token': refresh,
+  'expires_in_ms': 86400000,
+});
+
 void main() {
-  test(
-    'a refused refresh retries with the token another process stored',
-    () async {
+  group('one refresher per session', () {
+    test('two clients due a refresh at once ask the server once, and the '
+        'second takes the token the first saved', () async {
       final database = _ClientRowDatabase(refreshToken: 'r0');
       final sent = <String>[];
       final server = FakeHttpClient((request) async {
-        final token = _sentRefreshToken(request);
-        sent.add(token);
-        if (token == 'r0') {
-          database.row['refresh_token'] = 'r1';
-          return _json(403, {'errcode': 'M_FORBIDDEN'});
-        }
-        return _json(200, {
-          'access_token': 'a2',
-          'refresh_token': 'r2',
-          'expires_in_ms': 86400000,
-        });
+        sent.add(_sentRefreshToken(request));
+        return _granted('a1', 'r1');
       });
-      final client = _client(database, server);
+      final app = _expiring(database, server);
+      final push = _expiring(database, server);
 
-      await refreshSession(client, settle: Duration.zero);
+      await Future.wait([
+        app.ensureNotSoftLoggedOut(),
+        push.ensureNotSoftLoggedOut(),
+      ]);
 
-      expect(sent, ['r0', 'r1']);
+      expect(sent, ['r0']);
+      expect(app.accessToken, 'a1');
+      expect(push.accessToken, 'a1');
+      expect(
+        push.accessTokenExpiresAt?.millisecondsSinceEpoch,
+        app.accessTokenExpiresAt?.millisecondsSinceEpoch,
+      );
+      expect(database.row['refresh_token'], 'r1');
+    });
+
+    test('a token another client saved is taken without asking the server, '
+        'even by a client whose own token has not expired', () async {
+      final database = _ClientRowDatabase(refreshToken: 'r1');
+      final expiresAt = clock.now().add(const Duration(hours: 1));
+      database.storeToken('a1', expiresAt: expiresAt);
+      var requests = 0;
+      final server = FakeHttpClient((request) async {
+        requests++;
+        return _granted('a2', 'r2');
+      });
+      final client = _SessionClient(database, server)
+        ..adoptAccessToken('a0', clock.now().add(const Duration(hours: 2)));
+
+      await refreshSession(client);
+
+      expect(requests, 0);
+      expect(client.accessToken, 'a1');
+      expect(
+        client.accessTokenExpiresAt?.millisecondsSinceEpoch,
+        expiresAt.millisecondsSinceEpoch,
+      );
+    });
+
+    test('a saved token that is about to expire too is refreshed, not '
+        'taken', () async {
+      final database = _ClientRowDatabase(refreshToken: 'r1');
+      database.storeToken(
+        'a1',
+        expiresAt: clock.now().add(const Duration(seconds: 30)),
+      );
+      final sent = <String>[];
+      final server = FakeHttpClient((request) async {
+        sent.add(_sentRefreshToken(request));
+        return _granted('a2', 'r2');
+      });
+      final client = _expiring(database, server);
+
+      await refreshSession(client);
+
+      expect(sent, ['r1']);
       expect(client.accessToken, 'a2');
-      expect(database.row['refresh_token'], 'r2');
-    },
-  );
+    });
+
+    test('a client closed during its refresh saves the new token before it '
+        'finishes closing', () async {
+      final database = _ClientRowDatabase(refreshToken: 'r0');
+      final server = _HeldRefreshes();
+      final client = _expiring(database, server);
+      unawaited(client.ensureNotSoftLoggedOut());
+      await pumpEventQueue();
+
+      var closed = false;
+      unawaited(
+        client.dispose(closeDatabase: false).then((_) => closed = true),
+      );
+      await pumpEventQueue();
+      expect(closed, isFalse);
+
+      server.answer(0, access: 'a1', refresh: 'r1');
+      await pumpEventQueue();
+
+      expect(closed, isTrue);
+      expect(database.row['refresh_token'], 'r1');
+    });
+
+    test('a closed client asks the server for nothing', () async {
+      final database = _ClientRowDatabase(refreshToken: 'r0');
+      var requests = 0;
+      final server = FakeHttpClient((request) async {
+        requests++;
+        return _granted('a1', 'r1');
+      });
+      final client = _expiring(database, server);
+
+      await client.dispose(closeDatabase: false);
+      await client.ensureNotSoftLoggedOut();
+
+      expect(requests, 0);
+      expect(database.row['refresh_token'], 'r0');
+    });
+  });
 
   test(
     'a refused refresh with nothing newer stored ends the session',
@@ -210,34 +294,12 @@ void main() {
       final client = _client(database, server);
 
       await expectLater(
-        refreshSession(client, settle: Duration.zero),
+        refreshSession(client),
         throwsA(
           isA<SessionEnded>().having((e) => e.code, 'code', 'M_UNKNOWN_TOKEN'),
         ),
       );
       expect(requests, 1);
-      expect(client.isLogged(), isFalse);
-    },
-  );
-
-  test(
-    'a refusal of the retry with the newer token ends the session',
-    () async {
-      final database = _ClientRowDatabase(refreshToken: 'r0');
-      final sent = <String>[];
-      final server = FakeHttpClient((request) async {
-        final token = _sentRefreshToken(request);
-        sent.add(token);
-        if (token == 'r0') database.row['refresh_token'] = 'r1';
-        return _json(403, {'errcode': 'M_FORBIDDEN'});
-      });
-      final client = _client(database, server);
-
-      await expectLater(
-        refreshSession(client, settle: Duration.zero),
-        throwsA(isA<SessionEnded>()),
-      );
-      expect(sent, ['r0', 'r1']);
       expect(client.isLogged(), isFalse);
     },
   );
@@ -249,13 +311,9 @@ void main() {
       final sent = <String>[];
       final server = FakeHttpClient((request) async {
         sent.add(_sentRefreshToken(request));
-        return _json(200, {
-          'access_token': 'a2',
-          'refresh_token': 'r2',
-          'expires_in_ms': 300000,
-        });
+        return _granted('a2', 'r2');
       });
-      final client = _ExpiringClient(database, server);
+      final client = _expiring(database, server);
 
       await client.ensureNotSoftLoggedOut();
       expect(client.isLogged(), isFalse);
@@ -264,7 +322,7 @@ void main() {
       client
         ..setUserId('@alice:example.org')
         ..homeserver = Uri.parse('https://example.org')
-        ..accessToken = 'a1';
+        ..adoptAccessToken('a1', clock.now());
       database.row['refresh_token'] = 'r1';
       await client.ensureNotSoftLoggedOut();
 
@@ -285,7 +343,7 @@ void main() {
       final client = _client(database, server);
 
       await expectLater(
-        refreshSession(client, settle: Duration.zero),
+        refreshSession(client),
         throwsA(
           isA<Exception>().having(
             (e) => e.toString(),
@@ -312,7 +370,7 @@ void main() {
       final client = _client(database, server);
 
       await expectLater(
-        refreshSession(client, settle: Duration.zero),
+        refreshSession(client),
         throwsA(isNot(isA<MatrixException>())),
       );
       expect(requests, 1);
@@ -328,7 +386,7 @@ void main() {
     setUp(() {
       database = _ClientRowDatabase(refreshToken: 'r0');
       server = _HeldRefreshes();
-      client = _ExpiringClient(database, RefreshDeadlineHttpClient(server));
+      client = _expiring(database, RefreshDeadlineHttpClient(server));
     });
 
     test('is given up at its deadline, and what waits on it carries on with '
@@ -355,7 +413,7 @@ void main() {
       fakeAsync((async) {
         final database = _StaleMetadataDatabase();
         final oauthServer = _StalledMetadataServer();
-        final oauthClient = _ExpiringClient(
+        final oauthClient = _expiring(
           database,
           RefreshDeadlineHttpClient(oauthServer),
         );
@@ -377,7 +435,7 @@ void main() {
     });
 
     test('never lands later over the refresh that followed it', () async {
-      final quick = _ExpiringClient(
+      final quick = _expiring(
         database,
         RefreshDeadlineHttpClient(
           server,
@@ -436,7 +494,7 @@ void main() {
     test(
       'an OAuth refresh posts the refresh grant with the client id',
       () async {
-        await refreshSession(client, settle: Duration.zero);
+        await refreshSession(client);
 
         final form = Uri.splitQueryString(tokenRequests.single.body);
         expect(form, {
@@ -449,30 +507,11 @@ void main() {
       },
     );
 
-    test('invalid_grant with a rotated stored token retries once', () async {
-      tokenAnswer = (form) {
-        if (form['refresh_token'] == 'r0') {
-          database.row['refresh_token'] = 'r1';
-          return _json(400, {'error': 'invalid_grant'});
-        }
-        return granted('a2', 'r2');
-      };
-
-      await refreshSession(client, settle: Duration.zero);
-
-      expect(
-        tokenRequests.map((r) => Uri.splitQueryString(r.body)['refresh_token']),
-        ['r0', 'r1'],
-      );
-      expect(client.accessToken, 'a2');
-      expect(database.row['refresh_token'], 'r2');
-    });
-
-    test('invalid_grant with an unchanged token ends the session', () async {
+    test('invalid_grant ends the session', () async {
       tokenAnswer = (_) => _json(400, {'error': 'invalid_grant'});
 
       await expectLater(
-        refreshSession(client, settle: Duration.zero),
+        refreshSession(client),
         throwsA(
           isA<SessionEnded>().having((e) => e.code, 'code', 'invalid_grant'),
         ),
@@ -485,7 +524,7 @@ void main() {
       tokenAnswer = (_) => _json(400, {'error': 'server_error'});
 
       await expectLater(
-        refreshSession(client, settle: Duration.zero),
+        refreshSession(client),
         throwsA(
           isA<Exception>()
               .having(
@@ -524,10 +563,7 @@ void main() {
     });
     final client = _client(database, server);
 
-    await expectLater(
-      refreshSession(client, settle: Duration.zero),
-      throwsA(isA<SessionEnded>()),
-    );
+    await expectLater(refreshSession(client), throwsA(isA<SessionEnded>()));
     expect(requests, 0);
     expect(client.isLogged(), isFalse);
   });

@@ -211,6 +211,12 @@ final _capabilities = <_Capability>[
     ios: true,
   ),
   _Capability(
+    'nativeRefreshLock',
+    read: (c) => c.nativeRefreshLock,
+    android: true,
+    ios: false,
+  ),
+  _Capability(
     'instantPushNotices',
     read: (c) => c.instantPushNotices,
     android: true,

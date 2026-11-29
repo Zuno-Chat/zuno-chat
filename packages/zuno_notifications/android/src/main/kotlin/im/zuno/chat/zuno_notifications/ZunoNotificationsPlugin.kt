@@ -32,7 +32,9 @@ class ZunoNotificationsPlugin :
         conversations.setMethodCallHandler(this)
         wakeLocks = MethodChannel(binding.binaryMessenger, WAKE_LOCK_CHANNEL)
         wakeLocks.setMethodCallHandler(this)
-        leaseEngine = ClientLeases.attach(binding.binaryMessenger)
+        leaseEngine = ClientLeases.attach(binding.binaryMessenger).also {
+            SessionRefreshLocks.attach(it, binding.binaryMessenger)
+        }
         callStyle.onAttachedToEngine(binding)
         vibration.onAttachedToEngine(binding)
     }
@@ -40,7 +42,10 @@ class ZunoNotificationsPlugin :
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         conversations.setMethodCallHandler(null)
         wakeLocks.setMethodCallHandler(null)
-        leaseEngine?.let { ClientLeases.detach(it) }
+        leaseEngine?.let {
+            ClientLeases.detach(it)
+            SessionRefreshLocks.detach(it)
+        }
         leaseEngine = null
         callStyle.onDetachedFromEngine(binding)
         vibration.onDetachedFromEngine(binding)

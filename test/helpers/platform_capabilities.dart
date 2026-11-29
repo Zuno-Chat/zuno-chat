@@ -41,6 +41,7 @@ PlatformCapabilities capabilitiesLike(
   bool? atomicDatabaseBatches,
   bool? nativeRoomOpens,
   bool? clientLease,
+  bool? nativeRefreshLock,
   bool? instantPushNotices,
   bool? notificationAvatars,
   bool? conversationNotifications,
@@ -100,6 +101,7 @@ PlatformCapabilities capabilitiesLike(
   atomicDatabaseBatches: atomicDatabaseBatches ?? base.atomicDatabaseBatches,
   nativeRoomOpens: nativeRoomOpens ?? base.nativeRoomOpens,
   clientLease: clientLease ?? base.clientLease,
+  nativeRefreshLock: nativeRefreshLock ?? base.nativeRefreshLock,
   instantPushNotices: instantPushNotices ?? base.instantPushNotices,
   notificationAvatars: notificationAvatars ?? base.notificationAvatars,
   conversationNotifications:
