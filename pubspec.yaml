@@ -2,7 +2,7 @@ name: zuno
 description: "Zuno, an end-to-end encrypted chat app for Android and iOS."
 publish_to: 'none'
 
-version: 1.7.0+1007000
+version: 1.7.1+1007001
 
 environment:
   sdk: ^3.13.4
@@ -25,7 +25,7 @@ dependencies:
     path: packages/zuno_http
 
   flutter_riverpod: ^3.5.0
-  matrix: ^16.0.4
+  matrix: ^17.0.0
   mime: ^2.1.0
   flutter_secure_storage: ^11.2.0
   # SQLCipher-backed drop-in for sqflite — the Matrix SDK's local database
@@ -70,12 +70,12 @@ dependencies:
   # during an active call.
   flutter_webrtc: ^1.6.3
   permission_handler: ^13.0.2
-  flutter_local_notifications: ^22.3.3
+  flutter_local_notifications: ^23.0.3
   wakelock_plus: ^1.4.0
   light_compressor: ^2.2.0
   video_player: ^2.14.1
-  image: ^4.12.0
-  flutter_svg: ^2.4.0
+  image: ^4.13.1
+  flutter_svg: ^2.5.0
   unifiedpush_android: ^3.5.0
   unifiedpush_platform_interface: ^4.0.0
   # Verification QR codes (docs/features/security-verification.md). Both are
@@ -99,7 +99,7 @@ dependencies:
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
   geolocator: ^14.1.2
-  sentry_flutter: ^10.3.0
+  sentry_flutter: ^10.6.0
   flutter_web_auth_2: ^5.1.0
   protobuf: ^6.1.0
   fixnum: ^1.1.1
