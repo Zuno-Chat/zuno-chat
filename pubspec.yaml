@@ -35,8 +35,8 @@ dependencies:
   # already takes, so this substitutes at the open call and nowhere else.
   # See lib/core/matrix/database/database_key.dart.
   sqflite_sqlcipher: ^3.1.0+1
-  flutter_vodozemac: ^0.9.1
-  vodozemac: ^0.9.0
+  flutter_vodozemac: ^0.9.2
+  vodozemac: ^0.9.2
   path: ^1.9.1
   path_provider: ^2.1.6
   file: ^7.0.1
@@ -52,7 +52,7 @@ dependencies:
   # class) — listed directly for the same reason as image_picker_android
   # above, ImagePickerPlatform.instance specifically.
   image_picker_platform_interface: ^2.11.2
-  file_picker: ^13.3.3
+  file_picker: ^13.4.1
   flutter_html: ^3.0.0
   url_launcher: ^6.3.3
   record: ^7.2.0
@@ -68,16 +68,16 @@ dependencies:
   # CallEngine/Cloudflare Calls adapter, runtime camera/mic permission
   # prompts, the ongoing-call notification, and keeping the screen on
   # during an active call.
-  flutter_webrtc: ^1.6.3
+  flutter_webrtc: ^1.7.0
   permission_handler: ^13.0.2
-  flutter_local_notifications: ^23.0.3
+  flutter_local_notifications: ^23.0.4
   wakelock_plus: ^1.4.0
   light_compressor: ^2.2.0
   video_player: ^2.14.1
   image: ^4.13.1
-  flutter_svg: ^2.5.0
-  unifiedpush_android: ^3.5.0
-  unifiedpush_platform_interface: ^4.0.0
+  flutter_svg: ^2.5.1
+  unifiedpush_android: ^3.5.1
+  unifiedpush_platform_interface: ^4.1.0
   # Verification QR codes (docs/features/security-verification.md). Both are
   # needed because the Matrix QR payload is raw bytes, not text: qr_flutter
   # renders from a QrCode built with QrCode.fromUint8List, and
@@ -99,7 +99,7 @@ dependencies:
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
   geolocator: ^14.1.2
-  sentry_flutter: ^10.6.0
+  sentry_flutter: ^10.7.0
   flutter_web_auth_2: ^5.1.0
   protobuf: ^6.1.0
   fixnum: ^1.1.1
