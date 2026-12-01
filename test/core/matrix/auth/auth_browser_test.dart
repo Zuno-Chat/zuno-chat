@@ -2,43 +2,35 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zuno/core/matrix/auth/auth_browser.dart';
 
-const _channel = MethodChannel('flutter_web_auth_2');
+import '../../../helpers/fake_sign_in_browser.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late List<MethodCall> calls;
-
-  void answer(Future<Object?> Function(MethodCall call) handler) {
-    calls = [];
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_channel, (call) {
-          calls.add(call);
-          if (call.method != 'authenticate') return Future.value();
-          return handler(call);
-        });
-    addTearDown(
-      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(_channel, null),
-    );
-  }
-
   final authorization = Uri.parse('https://auth.example.org/authorize?x=1');
 
   test('returns the callback', () async {
-    answer((_) async => 'chat.zuno:/oauth?code=c&state=s');
+    final openings = <SignInBrowserOpening>[];
+    mockSignInBrowser(
+      answer: (opening) async {
+        openings.add(opening);
+        return 'chat.zuno:/oauth?code=c&state=s';
+      },
+    );
 
     final callback = await systemAuthBrowser(authorization, 'chat.zuno');
 
     expect(callback, Uri.parse('chat.zuno:/oauth?code=c&state=s'));
-    final call = calls.singleWhere((call) => call.method == 'authenticate');
-    expect(call.arguments['url'], authorization.toString());
-    expect(call.arguments['callbackUrlScheme'], 'chat.zuno');
-    expect(call.arguments['options']['preferEphemeral'], isTrue);
+    final opening = openings.single;
+    expect(opening.url, authorization.toString());
+    expect(opening.callbackScheme, 'chat.zuno');
+    expect(opening.options['preferEphemeral'], isTrue);
   });
 
   test('a malformed callback fails without carrying it', () async {
-    answer((_) async => 'chat.zuno://[bad?code=secret&state=s');
+    mockSignInBrowser(
+      answer: (_) async => 'chat.zuno://[bad?code=secret&state=s',
+    );
 
     await expectLater(
       systemAuthBrowser(authorization, 'chat.zuno'),
@@ -51,7 +43,7 @@ void main() {
   });
 
   test('cancel maps to OAuthSignInCancelled', () async {
-    answer((_) async => throw PlatformException(code: 'CANCELED'));
+    mockSignInBrowser();
 
     await expectLater(
       systemAuthBrowser(authorization, 'chat.zuno'),
@@ -60,7 +52,7 @@ void main() {
   });
 
   test('no browser maps to AuthBrowserUnavailable', () async {
-    answer((_) async => throw PlatformException(code: 'NO_BROWSER'));
+    mockSignInBrowser(answer: noSignInBrowser);
 
     await expectLater(
       systemAuthBrowser(authorization, 'chat.zuno'),
@@ -70,7 +62,9 @@ void main() {
 
   test('other failures map to OAuthSignInFailed', () async {
     for (final code in ['EUNKNOWN', 'FAILED', 'SECURITY_EXCEPTION']) {
-      answer((_) async => throw PlatformException(code: code));
+      mockSignInBrowser(
+        answer: (_) async => throw PlatformException(code: code),
+      );
 
       await expectLater(
         systemAuthBrowser(authorization, 'chat.zuno'),

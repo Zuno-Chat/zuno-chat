@@ -56,8 +56,8 @@ void main() {
 
   testWidgets('opens the page in the sign-in browser and finishes when it is '
       'closed', (tester) async {
-    final closed = Completer<Object?>();
-    final opened = mockSignInBrowser(tester, answer: () => closed.future);
+    final closed = Completer<String>();
+    final opened = mockSignInBrowser(answer: (_) => closed.future);
     final context = await pumpHost(tester);
 
     var done = false;
@@ -77,7 +77,7 @@ void main() {
   testWidgets('closing the page checks the session is still on', (
     tester,
   ) async {
-    mockSignInBrowser(tester);
+    mockSignInBrowser();
     final context = await pumpHost(tester);
 
     await openAccountPage(context, page);
@@ -93,7 +93,7 @@ void main() {
       onSoftLogout: (_) async => sessionChecks++,
       expires: false,
     );
-    mockSignInBrowser(tester);
+    mockSignInBrowser();
     final context = await pumpHost(tester);
 
     await openAccountPage(context, page);
@@ -105,7 +105,7 @@ void main() {
   testWidgets('a session that ended while the page was open is not checked '
       'again', (tester) async {
     client.accessToken = null;
-    mockSignInBrowser(tester);
+    mockSignInBrowser();
     final context = await pumpHost(tester);
 
     await openAccountPage(context, page);
@@ -116,7 +116,7 @@ void main() {
   });
 
   testWidgets('a page that never opened checks nothing', (tester) async {
-    mockSignInBrowser(tester, answer: noSignInBrowser);
+    mockSignInBrowser(answer: noSignInBrowser);
     final context = await pumpHost(tester);
 
     await openAccountPage(context, page);
@@ -126,7 +126,7 @@ void main() {
   });
 
   testWidgets('no browser says where to go, with no report', (tester) async {
-    mockSignInBrowser(tester, answer: noSignInBrowser);
+    mockSignInBrowser(answer: noSignInBrowser);
     final context = await pumpHost(tester);
 
     final reports = await reportsDuring(() async {
@@ -142,8 +142,7 @@ void main() {
     tester,
   ) async {
     mockSignInBrowser(
-      tester,
-      answer: () async => throw PlatformException(code: 'EUNKNOWN'),
+      answer: (_) async => throw PlatformException(code: 'EUNKNOWN'),
     );
     final context = await pumpHost(tester);
 

@@ -409,7 +409,7 @@ void main() {
 
     testWidgets('an OAuth server replaces recovery without a password '
         'prompt', (tester) async {
-      final launched = mockSignInBrowser(tester);
+      final launched = mockSignInBrowser();
       final sent = <Object?>[];
       final bootstrap = await pump(
         tester,
@@ -443,7 +443,7 @@ void main() {
 
     testWidgets('a cancelled approval keeps the existing keys, leaves the '
         'page and is no failure to report', (tester) async {
-      mockSignInBrowser(tester);
+      mockSignInBrowser();
       final sent = <Object?>[];
       late _SetupEncryption encryption;
       await pumpPage(
