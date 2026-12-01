@@ -218,6 +218,7 @@ The `zuno/*` channels, each behind its flag:
 
 - **Info.plist** sets `FlutterDeepLinkingEnabled` to `false`, so an opened URL never becomes a route; plugins claim URLs through `addSceneDelegate`. It has no storyboard keys, because `Main.storyboard`'s `FlutterViewController` would create Flutter's implicit engine.
 - Each target has a privacy manifest, and a new required-reason API in any target needs its entry.
+- **`Package.resolved` pins the Sentry iOS SDK at the exact version sentry_flutter's `Package.swift` names**, and since Dependabot's sentry_flutter bumps never move it and Flutter's build re-resolves silently, the Swift checks fail whenever a build changes a `Package.resolved`.
 
 ### One Flutter engine on iOS (`EngineHost.swift`)
 
