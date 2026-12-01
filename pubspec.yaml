@@ -100,7 +100,7 @@ dependencies:
   latlong2: ^0.10.1
   geolocator: ^14.1.2
   sentry_flutter: ^10.7.0
-  flutter_web_auth_2: ^5.1.0
+  flutter_web_auth_2: ^6.1.0
   protobuf: ^6.1.0
   fixnum: ^1.1.1
 dev_dependencies:
@@ -115,6 +115,7 @@ dev_dependencies:
   # Fakes the player behind the video caption composers in widget tests.
   video_player_platform_interface: ^6.9.0
   just_audio_platform_interface: ^4.6.0
+  flutter_web_auth_2_platform_interface: ^6.0.0
   flutter_lints: ^6.0.0
 
 # flutter_html 3.0.0 reaches into package:html's private

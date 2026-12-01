@@ -650,7 +650,7 @@ void main() {
     testWidgets('signing out other devices waits for the answer', (
       tester,
     ) async {
-      final launched = mockSignInBrowser(tester);
+      final launched = mockSignInBrowser();
       threeDevices();
       final answer = Completer<AccountCapabilities>();
       await pumpPage(tester, capabilities: answer.future);
@@ -783,7 +783,7 @@ void main() {
     testWidgets('OAuth server opens the account page to sign out a device', (
       tester,
     ) async {
-      final launched = mockSignInBrowser(tester);
+      final launched = mockSignInBrowser();
       await pumpWithAccountPage(tester);
 
       await signOutTablet(tester);
@@ -797,7 +797,7 @@ void main() {
     });
 
     testWidgets('sign out all others opens the devices list', (tester) async {
-      final launched = mockSignInBrowser(tester);
+      final launched = mockSignInBrowser();
       await pumpWithAccountPage(tester);
 
       await tester.tap(find.text('Sign out everywhere else'));
@@ -811,8 +811,8 @@ void main() {
     testWidgets('the list reloads once the account page is closed', (
       tester,
     ) async {
-      final closed = Completer<Object?>();
-      mockSignInBrowser(tester, answer: () => closed.future);
+      final closed = Completer<String>();
+      mockSignInBrowser(answer: (_) => closed.future);
       await pumpWithAccountPage(tester);
       await signOutTablet(tester);
       client.devices = client.devices
@@ -833,7 +833,7 @@ void main() {
     testWidgets('an account page that does not open says where to go', (
       tester,
     ) async {
-      mockSignInBrowser(tester, answer: noSignInBrowser);
+      mockSignInBrowser(answer: noSignInBrowser);
       await pumpWithAccountPage(tester);
 
       await signOutTablet(tester);
@@ -850,7 +850,7 @@ void main() {
     testWidgets('a password server still asks before signing out', (
       tester,
     ) async {
-      final launched = mockSignInBrowser(tester);
+      final launched = mockSignInBrowser();
       threeDevices();
       await pumpPage(tester);
 

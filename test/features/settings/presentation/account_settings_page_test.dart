@@ -213,7 +213,7 @@ void main() {
     testWidgets('OAuth server shows Manage account, not Change password', (
       tester,
     ) async {
-      final launched = mockSignInBrowser(tester);
+      final launched = mockSignInBrowser();
       await pumpPage(
         tester,
         capabilities: Future.value(

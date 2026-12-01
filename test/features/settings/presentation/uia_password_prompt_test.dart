@@ -33,7 +33,7 @@ void main() {
     String? Function()? prepared,
     Future<void> Function(AuthenticationData? auth)? request,
   }) async {
-    opened = mockSignInBrowser(tester);
+    opened = mockSignInBrowser();
     await tester.pumpWidget(
       const ProviderScope(
         child: MaterialApp(
