@@ -1,24 +1,51 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_web_auth_2_platform_interface/flutter_web_auth_2_platform_interface.dart';
 
-const _channel = MethodChannel('flutter_web_auth_2');
+typedef SignInBrowserOpening = ({
+  String url,
+  String callbackScheme,
+  Map<String, dynamic> options,
+});
 
-List<String> mockSignInBrowser(
-  WidgetTester tester, {
-  Future<Object?> Function()? answer,
-}) {
+typedef SignInBrowserAnswer = Future<String> Function(
+  SignInBrowserOpening opening,
+);
+
+final class _FakeSignInBrowser extends FlutterWebAuth2Platform {
+  _FakeSignInBrowser(this._answer);
+
+  final SignInBrowserAnswer _answer;
   final opened = <String>[];
-  final messenger = tester.binding.defaultBinaryMessenger;
-  messenger.setMockMethodCallHandler(_channel, (call) async {
-    if (call.method != 'authenticate') return null;
-    final arguments = call.arguments as Map<Object?, Object?>;
-    opened.add(arguments['url']! as String);
-    if (answer != null) return answer();
-    throw PlatformException(code: 'CANCELED');
-  });
-  addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
-  return opened;
+
+  @override
+  Future<String> authenticate({
+    required String url,
+    required String callbackUrlScheme,
+    required Map<String, dynamic> options,
+  }) {
+    opened.add(url);
+    return _answer((
+      url: url,
+      callbackScheme: callbackUrlScheme,
+      options: options,
+    ));
+  }
+
+  @override
+  Future<void> clearAllDanglingCalls() async {}
 }
 
-Future<Object?> noSignInBrowser() async =>
+List<String> mockSignInBrowser({SignInBrowserAnswer answer = _cancelled}) {
+  final original = FlutterWebAuth2Platform.instance;
+  final browser = _FakeSignInBrowser(answer);
+  FlutterWebAuth2Platform.instance = browser;
+  addTearDown(() => FlutterWebAuth2Platform.instance = original);
+  return browser.opened;
+}
+
+Future<String> _cancelled(SignInBrowserOpening _) async =>
+    throw PlatformException(code: 'CANCELED');
+
+Future<String> noSignInBrowser(SignInBrowserOpening _) async =>
     throw PlatformException(code: 'NO_BROWSER');

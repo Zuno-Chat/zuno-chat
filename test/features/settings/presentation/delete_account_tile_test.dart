@@ -472,7 +472,7 @@ void main() {
     }
 
     testWidgets('OAuth server deletes on the account page', (tester) async {
-      final launched = mockSignInBrowser(tester);
+      final launched = mockSignInBrowser();
       await openWarning(tester);
 
       expect(find.text('Delete your account?'), findsOneWidget);
@@ -494,7 +494,7 @@ void main() {
     });
 
     testWidgets('an advertised deletion opens straight to it', (tester) async {
-      final launched = mockSignInBrowser(tester);
+      final launched = mockSignInBrowser();
       await openWarning(
         tester,
         actions: {
@@ -510,7 +510,7 @@ void main() {
     });
 
     testWidgets('cancelling opens nothing', (tester) async {
-      final launched = mockSignInBrowser(tester);
+      final launched = mockSignInBrowser();
       await openWarning(tester);
 
       await tester.tap(find.text('Cancel'));
@@ -523,7 +523,7 @@ void main() {
     testWidgets('an account page that does not open says where to go', (
       tester,
     ) async {
-      mockSignInBrowser(tester, answer: noSignInBrowser);
+      mockSignInBrowser(answer: noSignInBrowser);
       await openWarning(tester);
 
       await tester.tap(find.text('Continue'));
@@ -545,7 +545,7 @@ void main() {
     );
 
     testWidgets('a tap does nothing and the tile is disabled', (tester) async {
-      final launched = mockSignInBrowser(tester);
+      final launched = mockSignInBrowser();
       final answer = Completer<AccountCapabilities>();
       await pump(
         tester,
@@ -586,7 +586,7 @@ void main() {
     testWidgets('an answer that failed keeps the password flow', (
       tester,
     ) async {
-      final launched = mockSignInBrowser(tester);
+      final launched = mockSignInBrowser();
       await pump(
         tester,
         client: _DeactivatingClient([]),
