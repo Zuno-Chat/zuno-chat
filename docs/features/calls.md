@@ -1069,6 +1069,10 @@ events queue until Dart takes them, so a cold-started Dart misses no ring.
   which regenerates and formats it.
 - After a flutter_webrtc bump, check the Android placeholder on a device,
   because it reaches plugin internals by reflection and fails quietly.
+- The Android placeholder compiles against WebRTC through a versionless
+  `compileOnly` that the app's Gradle build resolves to the version
+  flutter_webrtc ships, so the Kotlin never compiles against a WebRTC the APK
+  lacks and Dependabot has no version there to move.
 - The sent codec is chosen by listing it first in the SFU's answer, never
   through codec preferences, because flutter_webrtc's iOS side finds the
   transceiver by its still-empty mid and hits the audio one.
