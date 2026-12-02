@@ -16,39 +16,43 @@ void main() {
   late Room room;
   final now = DateTime(2026, 9, 20, 15, 30);
 
-  setUp(() {
+  setUp(() async {
     client = Client(
       'test',
       database: TimelineCapableFakeDatabaseApi(),
       httpClient: FakeHttpClient((_) async => http.Response('{}', 200)),
     );
-    client.setUserId('@me:example.org');
-    room = buildTestRoom(client, notificationCount: 3)..partial = false;
-    client.rooms.add(room);
+    client.userID = '@me:example.org';
+    room = buildTestRoom(client, notificationCount: 3);
     client.accountData['m.direct'] = BasicEvent(
       type: 'm.direct',
       content: {
         '@bob:example.org': [room.id],
       },
     );
-    room.setState(
-      buildTestEvent(
-        room,
-        eventId: r'$bob',
-        senderId: '@bob:example.org',
-        type: EventTypes.RoomMember,
-        stateKey: '@bob:example.org',
-        content: {'membership': 'join', 'displayname': 'Bob'},
-      ),
-    );
-    room.summary.mJoinedMemberCount = 2;
-    room.summary.mInvitedMemberCount = 0;
-    room.lastEvent = buildTestEvent(
+    await syncRoom(
       room,
-      eventId: r'$msg',
-      senderId: '@bob:example.org',
-      content: {'msgtype': 'm.text', 'body': 'Sure, talk soon'},
-      originServerTs: DateTime(2026, 9, 20, 9, 41),
+      state: [
+        User(
+          '@bob:example.org',
+          membership: 'join',
+          displayName: 'Bob',
+          room: room,
+        ),
+      ],
+      timeline: [
+        buildTestEvent(
+          room,
+          eventId: r'$msg',
+          senderId: '@bob:example.org',
+          content: {'msgtype': 'm.text', 'body': 'Sure, talk soon'},
+          originServerTs: DateTime(2026, 9, 20, 9, 41),
+        ),
+      ],
+      summary: RoomSummary.fromJson({
+        'm.joined_member_count': 2,
+        'm.invited_member_count': 0,
+      }),
     );
   });
 
@@ -99,14 +103,19 @@ void main() {
     expect(read().hashCode, read().hashCode);
   });
 
-  test('a new last message makes the record unequal', () {
+  test('a new last message makes the record unequal', () async {
     final before = read();
-    room.lastEvent = buildTestEvent(
+    await syncRoom(
       room,
-      eventId: r'$msg2',
-      senderId: '@bob:example.org',
-      content: {'msgtype': 'm.text', 'body': 'One more thing'},
-      originServerTs: DateTime(2026, 9, 20, 9, 50),
+      timeline: [
+        buildTestEvent(
+          room,
+          eventId: r'$msg2',
+          senderId: '@bob:example.org',
+          content: {'msgtype': 'm.text', 'body': 'One more thing'},
+          originServerTs: DateTime(2026, 9, 20, 9, 50),
+        ),
+      ],
     );
 
     expect(read(), isNot(before));
@@ -121,18 +130,19 @@ void main() {
     expect(after, isNot(before));
   });
 
-  test('a partner who left dims the row', () {
-    room.setState(
-      buildTestEvent(
-        room,
-        eventId: r'$bob-leave',
-        senderId: '@bob:example.org',
-        type: EventTypes.RoomMember,
-        stateKey: '@bob:example.org',
-        content: {'membership': 'leave', 'displayname': 'Bob'},
-      ),
+  test('a partner who left dims the row', () async {
+    await syncRoom(
+      room,
+      state: [
+        User(
+          '@bob:example.org',
+          membership: 'leave',
+          displayName: 'Bob',
+          room: room,
+        ),
+      ],
+      summary: RoomSummary.fromJson({'m.joined_member_count': 1}),
     );
-    room.summary.mJoinedMemberCount = 1;
 
     final data = read();
 
@@ -151,41 +161,59 @@ void main() {
     expect(after, isNot(before));
   });
 
-  test('someone typing makes the record unequal; my own typing does not', () {
-    final before = read();
-    room.ephemerals['m.typing'] = BasicEvent(
-      type: 'm.typing',
-      content: {
-        'user_ids': ['@me:example.org'],
-      },
-    );
-    expect(read(), before);
-
-    room.ephemerals['m.typing'] = BasicEvent(
-      type: 'm.typing',
-      content: {
-        'user_ids': ['@bob:example.org'],
-      },
-    );
-    final after = read();
-
-    expect(after.typingText, isNotNull);
-    expect(after, isNot(before));
-  });
-
-  test('an invitation still waiting shows its status and no time', () {
-    room.setState(
-      buildTestEvent(
+  test(
+    'someone typing makes the record unequal; my own typing does not',
+    () async {
+      final before = read();
+      await syncRoom(
         room,
-        eventId: r'$bob-invite',
-        senderId: '@me:example.org',
-        type: EventTypes.RoomMember,
-        stateKey: '@bob:example.org',
-        content: {'membership': 'invite', 'displayname': 'Bob'},
-      ),
+        ephemeral: [
+          BasicEvent(
+            type: 'm.typing',
+            content: {
+              'user_ids': ['@me:example.org'],
+            },
+          ),
+        ],
+      );
+      expect(read(), before);
+
+      await syncRoom(
+        room,
+        ephemeral: [
+          BasicEvent(
+            type: 'm.typing',
+            content: {
+              'user_ids': ['@bob:example.org'],
+            },
+          ),
+        ],
+      );
+      final after = read();
+
+      expect(after.typingText, isNotNull);
+      expect(after, isNot(before));
+    },
+  );
+
+  test('an invitation still waiting shows its status and no time', () async {
+    await syncRoom(
+      room,
+      state: [
+        buildTestEvent(
+          room,
+          eventId: r'$bob-invite',
+          senderId: '@me:example.org',
+          type: EventTypes.RoomMember,
+          stateKey: '@bob:example.org',
+          content: {'membership': 'invite', 'displayname': 'Bob'},
+        ),
+      ],
+      summary: RoomSummary.fromJson({
+        'm.joined_member_count': 1,
+        'm.invited_member_count': 1,
+      }),
     );
-    room.summary.mJoinedMemberCount = 1;
-    room.summary.mInvitedMemberCount = 1;
 
     final data = read();
 
@@ -195,13 +223,13 @@ void main() {
     expect(data.dimmed, isTrue);
   });
 
-  test('turning encryption on makes the record unequal', () {
+  test('turning encryption on makes the record unequal', () async {
     client = buildTestClient(userId: '@me:example.org', encrypting: true);
-    room = buildTestRoom(client)..partial = false;
+    room = buildTestRoom(client);
     final before = read();
     expect(before.notEncrypted, isTrue);
 
-    encryptRoom(room);
+    await encryptRoom(room);
     final after = read();
 
     expect(after.notEncrypted, isFalse);
@@ -209,8 +237,8 @@ void main() {
   });
 
   test('an encrypted room on a client that cannot encrypt is marked as not '
-      'encrypted', () {
-    encryptRoom(room);
+      'encrypted', () async {
+    await encryptRoom(room);
 
     expect(client.encryptionEnabled, isFalse);
     expect(read().notEncrypted, isTrue);
@@ -228,7 +256,7 @@ void main() {
   });
 
   test('a room without a last event has no time and no preview', () {
-    room.lastEvent = null;
+    room = buildTestRoom(client, id: '!quiet:example.org');
 
     final data = read();
 

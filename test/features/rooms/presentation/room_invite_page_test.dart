@@ -8,7 +8,6 @@ import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zuno/core/l10n/l10n.dart';
 import 'package:zuno/core/matrix/client/matrix_client_provider.dart';
-import 'package:zuno/core/matrix/rooms/optimistic_room_state.dart';
 import 'package:zuno/core/settings/app_preferences_provider.dart';
 import 'package:zuno/core/settings/matrix_experience.dart';
 import 'package:zuno/features/blocking/presentation/block_person.dart';
@@ -36,7 +35,7 @@ void main() {
     offline = false;
     client = buildTestClient(
       userId: '@me:example.org',
-      database: ForgettingFakeDatabaseApi(),
+      database: TimelineCapableFakeDatabaseApi(),
       httpClient: FakeHttpClient((request) async {
         requests.add(request);
         if (offline) {
@@ -64,35 +63,38 @@ void main() {
       }),
     )..homeserver = Uri.parse('https://example.org');
     client.bearerToken = 'token';
-    room = buildTestRoom(client)..membership = Membership.invite;
+    room = buildTestRoom(client, membership: Membership.invite);
     client.rooms.add(room);
   });
 
-  void setMember(
+  Future<void> setMember(
     String userId,
     String membership, {
     required String sender,
     bool isDirect = false,
-  }) {
-    room.setState(
-      buildTestEvent(
-        room,
-        eventId: '\$member-$userId',
-        senderId: sender,
-        type: EventTypes.RoomMember,
-        stateKey: userId,
-        content: {
-          'membership': membership,
-          'displayname': userId,
-          if (isDirect) 'is_direct': true,
-        },
-      ),
+  }) async {
+    await syncRoom(
+      room,
+      state: [
+        buildTestEvent(
+          room,
+          eventId: '\$member-$userId',
+          senderId: sender,
+          type: EventTypes.RoomMember,
+          stateKey: userId,
+          content: {
+            'membership': membership,
+            'displayname': userId,
+            if (isDirect) 'is_direct': true,
+          },
+        ),
+      ],
     );
   }
 
-  void inviteFromBob({bool isDirect = false}) {
-    setMember('@bob:example.org', 'join', sender: '@bob:example.org');
-    setMember(
+  Future<void> inviteFromBob({bool isDirect = false}) async {
+    await setMember('@bob:example.org', 'join', sender: '@bob:example.org');
+    await setMember(
       '@me:example.org',
       'invite',
       sender: '@bob:example.org',
@@ -154,27 +156,28 @@ void main() {
 
   testWidgets('a community invitation says so, and joining opens the '
       'community once the join has synced', (tester) async {
-    room.setState(
-      buildTestEvent(
-        room,
-        eventId: r'$create',
-        senderId: '@bob:example.org',
-        type: EventTypes.RoomCreate,
-        stateKey: '',
-        content: {'type': 'm.space'},
-      ),
+    await syncRoom(
+      room,
+      state: [
+        buildTestEvent(
+          room,
+          eventId: r'$create',
+          senderId: '@bob:example.org',
+          type: EventTypes.RoomCreate,
+          stateKey: '',
+          content: {'type': 'm.space'},
+        ),
+        buildTestEvent(
+          room,
+          eventId: r'$name',
+          senderId: '@bob:example.org',
+          type: EventTypes.RoomName,
+          stateKey: '',
+          content: {'name': 'Climbing club'},
+        ),
+      ],
     );
-    room.setState(
-      buildTestEvent(
-        room,
-        eventId: r'$name',
-        senderId: '@bob:example.org',
-        type: EventTypes.RoomName,
-        stateKey: '',
-        content: {'name': 'Climbing club'},
-      ),
-    );
-    inviteFromBob();
+    await inviteFromBob();
     await openInvite(tester);
 
     expect(find.text('Climbing club'), findsOneWidget);
@@ -196,13 +199,7 @@ void main() {
     expect(find.byType(CommunityPage), findsNothing);
     expect(find.byType(RoomInvitePage), findsOneWidget);
 
-    room.membership = Membership.join;
-    client.onSync.add(
-      SyncUpdate(
-        nextBatch: 'next',
-        rooms: RoomsUpdate(join: {room.id: JoinedRoomUpdate()}),
-      ),
-    );
+    await syncRoom(room, membership: Membership.join);
     await tester.pump();
     client.onSyncStatus.add(SyncStatusUpdate(SyncStatus.finished));
     await settleJoin();
@@ -211,7 +208,7 @@ void main() {
   });
 
   testWidgets('reports the inviter, then declines', (tester) async {
-    inviteFromBob();
+    await inviteFromBob();
     await openInvite(tester);
 
     await tester.tap(find.widgetWithText(TextButton, 'Report and decline'));
@@ -233,7 +230,7 @@ void main() {
   });
 
   testWidgets('declining a chat invitation forgets it', (tester) async {
-    inviteFromBob(isDirect: true);
+    await inviteFromBob(isDirect: true);
     await openInvite(tester);
 
     await tester.tap(find.widgetWithText(OutlinedButton, 'Decline'));
@@ -251,7 +248,7 @@ void main() {
   testWidgets('declining a room invitation leaves it without forgetting', (
     tester,
   ) async {
-    inviteFromBob();
+    await inviteFromBob();
     await openInvite(tester);
 
     await tester.tap(find.widgetWithText(OutlinedButton, 'Decline'));
@@ -264,7 +261,7 @@ void main() {
   testWidgets('reporting a chat invitation forgets it once declined', (
     tester,
   ) async {
-    inviteFromBob(isDirect: true);
+    await inviteFromBob(isDirect: true);
     await openInvite(tester);
 
     await tester.tap(find.widgetWithText(TextButton, 'Report and decline'));
@@ -279,7 +276,7 @@ void main() {
   });
 
   testWidgets('a refused report leaves the invitation alone', (tester) async {
-    inviteFromBob();
+    await inviteFromBob();
     refuseReports = true;
     await openInvite(tester);
 
@@ -296,7 +293,7 @@ void main() {
   });
 
   testWidgets('closing the sheet neither reports nor declines', (tester) async {
-    inviteFromBob();
+    await inviteFromBob();
     await openInvite(tester);
 
     await tester.tap(find.widgetWithText(TextButton, 'Report and decline'));
@@ -322,7 +319,7 @@ void main() {
   testWidgets('blocks the inviter, which declines, and leaves the page', (
     tester,
   ) async {
-    inviteFromBob();
+    await inviteFromBob();
     final blocked = <String>[];
     await openInvite(tester, blockPerson: (id) async => blocked.add(id));
 
@@ -338,7 +335,7 @@ void main() {
 
   testWidgets('blocking from an invitation opened over a chat returns to the '
       'chat list, since the block makes that chat stale', (tester) async {
-    inviteFromBob();
+    await inviteFromBob();
     await openInvite(tester, blockPerson: (_) async {}, overChat: true);
 
     await tester.tap(find.widgetWithText(TextButton, 'Block and decline'));
@@ -354,7 +351,7 @@ void main() {
   testWidgets('backing out of the block keeps the invitation open', (
     tester,
   ) async {
-    inviteFromBob();
+    await inviteFromBob();
     final blocked = <String>[];
     await openInvite(tester, blockPerson: (id) async => blocked.add(id));
 
@@ -371,7 +368,7 @@ void main() {
   testWidgets('a refused join says so, without the server error', (
     tester,
   ) async {
-    inviteFromBob();
+    await inviteFromBob();
     refuseJoins = true;
     await openInvite(tester);
 
@@ -387,7 +384,7 @@ void main() {
   testWidgets('declining while offline says to check the connection', (
     tester,
   ) async {
-    inviteFromBob();
+    await inviteFromBob();
     await openInvite(tester);
     offline = true;
 
@@ -404,11 +401,16 @@ void main() {
 
   testWidgets('with the Matrix experience on, a room invitation shows the '
       'room address under its name', (tester) async {
-    applyOptimisticRoomState(room, EventTypes.RoomName, {'name': 'Chess'});
-    applyOptimisticRoomState(room, EventTypes.RoomCanonicalAlias, {
-      'alias': '#chess:example.org',
-    });
-    inviteFromBob();
+    await syncRoom(
+      room,
+      state: [
+        roomState(room, EventTypes.RoomName, {'name': 'Chess'}),
+        roomState(room, EventTypes.RoomCanonicalAlias, {
+          'alias': '#chess:example.org',
+        }),
+      ],
+    );
+    await inviteFromBob();
     await openInvite(tester, matrixExperience: true);
 
     expect(find.text('#chess:example.org'), findsOneWidget);

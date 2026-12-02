@@ -91,7 +91,7 @@ void main() {
     final me = fixture['me'] as String;
     for (final raw in fixture['cases'] as List) {
       final vector = raw as Map<String, dynamic>;
-      test(vector['name'] as String, () {
+      test(vector['name'] as String, () async {
         final client = buildTestClient(userId: me);
         final room = buildTestRoom(client, id: _roomId);
         final roomJson = vector['room'] as Map<String, dynamic>;
@@ -101,22 +101,32 @@ void main() {
         final name =
             roomJson['name'] as String? ??
             (isMember ? null : roomJson['title'] as String?);
-        if (name != null) {
-          room.setState(_state(room, EventTypes.RoomName, {'name': name}));
-        }
-        room.setState(
-          _state(room, EventTypes.RoomPowerLevels, {
-            'users': {me: 100},
-            'users_default': 0,
-            'state_default': 50,
-            'events': <String, dynamic>{},
-          }),
-        );
-        room.setState(User(me, displayName: fixture['me_name'], room: room));
         final senderName = vector['sender_name'] as String?;
-        if (senderName != null && sender != me) {
-          room.setState(User(sender, displayName: senderName, room: room));
-        }
+        await syncRoom(
+          room,
+          state: [
+            if (name != null) _state(room, EventTypes.RoomName, {'name': name}),
+            _state(room, EventTypes.RoomPowerLevels, {
+              'users': {me: 100},
+              'users_default': 0,
+              'state_default': 50,
+              'events': <String, dynamic>{},
+            }),
+            User(
+              me,
+              membership: 'join',
+              displayName: fixture['me_name'] as String?,
+              room: room,
+            ),
+            if (senderName != null && sender != me)
+              User(
+                sender,
+                membership: 'join',
+                displayName: senderName,
+                room: room,
+              ),
+          ],
+        );
         if (roomJson['dm'] == true) {
           client.accountData['m.direct'] = BasicEvent(
             type: 'm.direct',
@@ -185,23 +195,31 @@ void main() {
     final specs = fixture['specs'] as Map<String, dynamic>;
     for (final raw in fixture['cases'] as List) {
       final vector = raw as Map<String, dynamic>;
-      test(vector['name'] as String, () {
+      test(vector['name'] as String, () async {
         final name = vector['rules'] as String;
         final rules = PushRuleSet.fromJson(
           rulesets[name] as Map<String, dynamic>,
         );
-        final client = _RulesClient(rules)..setUserId(me);
+        final client = _RulesClient(rules)..userID = me;
         final room = buildTestRoom(client, id: _roomId);
-        room.setState(
-          _state(
-            room,
-            EventTypes.RoomPowerLevels,
-            Map<String, dynamic>.from(fixture['power_levels'] as Map),
-          ),
-        );
-        room.setState(User(me, displayName: fixture['me_name'], room: room));
         final sender = vector['sender'] as String;
-        room.setState(User(sender, displayName: 'Sender', room: room));
+        await syncRoom(
+          room,
+          state: [
+            _state(
+              room,
+              EventTypes.RoomPowerLevels,
+              Map<String, dynamic>.from(fixture['power_levels'] as Map),
+            ),
+            User(
+              me,
+              membership: 'join',
+              displayName: fixture['me_name'] as String?,
+              room: room,
+            ),
+            User(sender, membership: 'join', displayName: 'Sender', room: room),
+          ],
+        );
         final event = buildTestEvent(
           room,
           eventId: r'$mention',

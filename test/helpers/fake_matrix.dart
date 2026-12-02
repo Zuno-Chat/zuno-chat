@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
+import 'package:zuno/core/matrix/client/zuno_client.dart';
 import 'package:zuno/core/matrix/database/send_outbox.dart';
 import 'package:zuno/core/matrix/http/typed_server_answers.dart';
-import 'package:zuno/core/matrix/rooms/optimistic_room_state.dart';
 
 class FakeDatabaseApi implements DatabaseApi {
   @override
@@ -20,6 +20,43 @@ class FakeDatabaseApi implements DatabaseApi {
     String cacheKey,
     Map<String, Object?> content,
   ) async {}
+
+  @override
+  Future<void> transaction(Future<void> Function() action) => action();
+
+  @override
+  Future<void> storeEventUpdate(
+    String roomId,
+    StrippedStateEvent event,
+    EventUpdateType type,
+    Client client,
+  ) async {}
+
+  @override
+  Future<void> storeRoomUpdate(
+    String roomId,
+    SyncRoomUpdate roomUpdate,
+    Event? lastEvent,
+    Client client,
+  ) async {}
+
+  @override
+  Future<void> markUserProfileAsOutdated(String userId) async {}
+
+  @override
+  Future<void> storeRoomAccountData(String roomId, BasicEvent event) async {}
+
+  @override
+  Future<void> storeLatestReceiptState(
+    String roomId,
+    LatestReceiptState receiptState,
+  ) async {}
+
+  @override
+  Future<void> deleteTimelineForRoom(String roomId) async {}
+
+  @override
+  Future<void> forgetRoom(String roomId) async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -49,34 +86,7 @@ class StoredMembersFakeDatabaseApi extends FakeDatabaseApi
   }
 }
 
-class SendCapableFakeDatabaseApi extends FakeDatabaseApi
-    with SendCapableDatabase {}
-
-mixin SendCapableDatabase on FakeDatabaseApi {
-  @override
-  Future<void> transaction(Future<void> Function() action) => action();
-
-  @override
-  Future<void> storeEventUpdate(
-    String roomId,
-    StrippedStateEvent event,
-    EventUpdateType type,
-    Client client,
-  ) async {}
-
-  @override
-  Future<void> storeRoomUpdate(
-    String roomId,
-    SyncRoomUpdate roomUpdate,
-    Event? lastEvent,
-    Client client,
-  ) async {}
-}
-
 class TimelineCapableFakeDatabaseApi extends FakeDatabaseApi {
-  @override
-  Future<void> transaction(Future<void> Function() action) => action();
-
   @override
   Future<List<User>> getUsers(Room room) async => [];
 
@@ -100,11 +110,6 @@ class StoredEventsFakeDatabaseApi extends TimelineCapableFakeDatabaseApi
   }) async => onlySending || start > 0 ? [] : events;
 }
 
-class ForgettingFakeDatabaseApi extends TimelineCapableFakeDatabaseApi {
-  @override
-  Future<void> forgetRoom(String roomId) async {}
-}
-
 class MediaCapableFakeDatabaseApi extends FakeDatabaseApi
     with MediaCapableDatabase {}
 
@@ -122,11 +127,7 @@ mixin RecordsRemovedEvents on FakeDatabaseApi {
 }
 
 class SendingFakeDatabaseApi extends StoredEventsFakeDatabaseApi
-    with
-        SendCapableDatabase,
-        MediaCapableDatabase,
-        RecordsRemovedEvents,
-        SendOutbox {
+    with MediaCapableDatabase, RecordsRemovedEvents, SendOutbox {
   final deletedTimelines = <String>[];
 
   @override
@@ -188,29 +189,119 @@ Client buildTestClient({
     encrypting: encrypting,
     sendTimelineEventTimeout: sendTimelineEventTimeout,
   )..testDeviceId = deviceId;
-  if (userId != null) client.setUserId(userId);
+  client.userID = userId;
   return client;
 }
 
-Room namedRoom(
+Future<Room> namedRoom(
   Client client,
   String id,
   String name, {
   bool encrypted = false,
   Membership membership = Membership.join,
-}) {
+}) async {
   final room = Room(id: id, client: client, membership: membership)
     ..partial = false;
-  applyOptimisticRoomState(room, EventTypes.RoomName, {'name': name});
-  if (encrypted) encryptRoom(room);
+  await syncRoom(
+    room,
+    state: [
+      roomState(room, EventTypes.RoomName, {'name': name}),
+      if (encrypted) _encryption(room),
+    ],
+  );
   return room;
 }
 
-void encryptRoom(Room room) => applyOptimisticRoomState(
+Future<void> encryptRoom(Room room) =>
+    syncRoom(room, state: [_encryption(room)]);
+
+StrippedStateEvent _encryption(Room room) => roomState(
   room,
   EventTypes.Encryption,
   {'algorithm': AlgorithmTypes.megolmV1AesSha2},
 );
+
+StrippedStateEvent roomState(
+  Room room,
+  String type,
+  Map<String, Object?> content, {
+  String stateKey = '',
+  String? senderId,
+}) => StrippedStateEvent(
+  type: type,
+  content: content,
+  senderId: senderId ?? room.client.userID ?? '',
+  stateKey: stateKey,
+);
+
+Future<void> syncRoom(
+  Room room, {
+  List<StrippedStateEvent> state = const [],
+  List<MatrixEvent> timeline = const [],
+  List<BasicEvent> ephemeral = const [],
+  int? notificationCount,
+  int? highlightCount,
+  RoomSummary? summary,
+  String? prevBatch,
+  bool limited = false,
+  Membership? membership,
+}) async {
+  final client = room.client;
+  if (!client.rooms.contains(room)) client.rooms.add(room);
+  final stateEvents = [for (final event in state) _asMatrixEvent(event)];
+  final timelineUpdate = TimelineUpdate(
+    events: timeline,
+    prevBatch: prevBatch,
+    limited: limited,
+  );
+  await client.handleSync(
+    SyncUpdate(
+      nextBatch: '',
+      rooms: switch (membership ?? room.membership) {
+        Membership.join => RoomsUpdate(
+          join: {
+            room.id: JoinedRoomUpdate(
+              state: stateEvents,
+              timeline: timelineUpdate,
+              ephemeral: ephemeral,
+              summary: summary,
+              unreadNotifications:
+                  notificationCount == null && highlightCount == null
+                  ? null
+                  : UnreadNotificationCounts(
+                      notificationCount:
+                          notificationCount ?? room.notificationCount,
+                      highlightCount: highlightCount ?? room.highlightCount,
+                    ),
+            ),
+          },
+        ),
+        Membership.invite => RoomsUpdate(
+          invite: {room.id: InvitedRoomUpdate(inviteState: state)},
+        ),
+        _ => RoomsUpdate(
+          leave: {
+            room.id: LeftRoomUpdate(
+              state: stateEvents,
+              timeline: timelineUpdate,
+            ),
+          },
+        ),
+      },
+    ),
+  );
+}
+
+MatrixEvent _asMatrixEvent(StrippedStateEvent event) => event is MatrixEvent
+    ? event
+    : MatrixEvent(
+        type: event.type,
+        content: event.content,
+        senderId: event.senderId,
+        stateKey: event.stateKey,
+        eventId: '\$${event.type}-${event.stateKey}',
+        originServerTs: clock.now(),
+      );
 
 class _TestClient extends Client with TypedServerAnswers {
   _TestClient(
@@ -219,7 +310,7 @@ class _TestClient extends Client with TypedServerAnswers {
     super.httpClient,
     required this.encrypting,
     required super.sendTimelineEventTimeout,
-  });
+  }) : super(importantStateEvents: {...zunoImportantStateEvents});
 
   final bool encrypting;
   String? testDeviceId;
@@ -237,6 +328,7 @@ class ExpiringTokenClient extends Client {
         'test',
         database: FakeDatabaseApi(),
         onSoftLogout: (client) async => client.accessToken = 'fresh',
+        importantStateEvents: {...zunoImportantStateEvents},
       );
 
   final Duration expiresIn;
@@ -252,9 +344,14 @@ Room buildTestRoom(
   Client client, {
   String id = '!room:example.org',
   int notificationCount = 0,
-}) {
-  return Room(id: id, client: client, notificationCount: notificationCount);
-}
+  Membership membership = Membership.join,
+  bool partial = false,
+}) => Room(
+  id: id,
+  client: client,
+  notificationCount: notificationCount,
+  membership: membership,
+)..partial = partial;
 
 void setBlocked(Client client, List<String> userIds) =>
     client.accountData['m.ignored_user_list'] = BasicEvent(
@@ -264,19 +361,22 @@ void setBlocked(Client client, List<String> userIds) =>
       },
     );
 
-void setPowerLevels(
+Future<void> setPowerLevels(
   Room room,
   Map<String, Object?> content, {
   String senderId = '@creator:example.org',
-}) => room.setState(
-  buildTestEvent(
-    room,
-    eventId: r'$powerlevels',
-    senderId: senderId,
-    type: EventTypes.RoomPowerLevels,
-    stateKey: '',
-    content: content,
-  ),
+}) => syncRoom(
+  room,
+  state: [
+    buildTestEvent(
+      room,
+      eventId: r'$powerlevels',
+      senderId: senderId,
+      type: EventTypes.RoomPowerLevels,
+      stateKey: '',
+      content: content,
+    ),
+  ],
 );
 
 Event buildTestEvent(
@@ -288,12 +388,13 @@ Event buildTestEvent(
   DateTime? originServerTs,
   String? stateKey,
   Map<String, Object?>? prevContent,
-  EventStatus? status,
+  EventStatus status = Event.defaultStatus,
   bool encrypted = false,
   String? senderKey,
 }) {
   final sentAt = originServerTs ?? clock.now();
-  final event = Event(
+  return Event(
+    status: status,
     eventId: eventId,
     type: type,
     senderId: senderId,
@@ -315,8 +416,6 @@ Event buildTestEvent(
           )
         : null,
   );
-  if (status != null) event.status = status;
-  return event;
 }
 
 Event buildTestRedaction(
@@ -330,3 +429,41 @@ Event buildTestRedaction(
   type: EventTypes.Redaction,
   content: {'redacts': target},
 );
+
+Event redactedTestEvent(Event event, {String senderId = '@a:example.org'}) =>
+    Event.fromJson({
+      ...event.toJson(),
+      'content': <String, Object?>{},
+      'unsigned': {
+        'redacted_because': buildTestRedaction(
+          event.room,
+          event.eventId,
+          senderId: senderId,
+        ).toJson(),
+      },
+    }, event.room);
+
+Future<void> setJoinRule(
+  Room room,
+  JoinRules rule, {
+  String senderId = '@creator:example.org',
+}) => syncRoom(
+  room,
+  state: [
+    roomState(room, EventTypes.RoomJoinRules, {
+      'join_rule': rule.text,
+    }, senderId: senderId),
+  ],
+);
+
+BasicEvent readReceipt(String eventId, String userId, {DateTime? at}) =>
+    BasicEvent(
+      type: 'm.receipt',
+      content: {
+        eventId: {
+          'm.read': {
+            userId: {'ts': (at ?? clock.now()).millisecondsSinceEpoch},
+          },
+        },
+      },
+    );

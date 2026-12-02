@@ -13,19 +13,17 @@ const _me = '@me:example.org';
 const _ann = '@ann:example.org';
 const _bob = '@bob:example.org';
 
-Room _groupRoom({required int myLevel}) {
-  final room = buildCallRoom();
-  room.setState(
-    StrippedStateEvent(
-      type: EventTypes.RoomMember,
-      senderId: _bob,
-      stateKey: _bob,
-      content: {'membership': 'join', 'displayname': 'Bob'},
-    ),
+Future<Room> _groupRoom({required int myLevel}) async {
+  final room = await buildCallRoom();
+  await syncRoom(
+    room,
+    state: [
+      User(_bob, membership: 'join', displayName: 'Bob', room: room),
+      roomState(room, EventTypes.RoomPowerLevels, {
+        'users': {_me: myLevel},
+      }),
+    ],
   );
-  setPowerLevels(room, {
-    'users': {_me: myLevel},
-  });
   return room;
 }
 
@@ -43,7 +41,7 @@ void main() {
   }) async {
     final harness = CallPageHarness(tester);
     final session = FakeCallSession(
-      room: _groupRoom(myLevel: myLevel),
+      room: await _groupRoom(myLevel: myLevel),
       kind: CallKind.voice,
     );
     await harness.open(session);

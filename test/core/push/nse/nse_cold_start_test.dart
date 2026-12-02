@@ -77,16 +77,12 @@ void main() {
           )
           ..accessToken = 'syt_token'
           ..homeserver = Uri.parse('https://zuno.im');
-    client.rooms.add(
-      Room(id: '!r:zuno.im', client: client, membership: Membership.join)
-        ..setState(
-          StrippedStateEvent(
-            type: EventTypes.RoomName,
-            senderId: '@mwong:zuno.im',
-            stateKey: '',
-            content: {'name': 'Design team'},
-          ),
-        ),
+    final room = Room(id: '!r:zuno.im', client: client);
+    await syncRoom(
+      room,
+      state: [
+        roomState(room, EventTypes.RoomName, {'name': 'Design team'}),
+      ],
     );
     logins = StreamController<bool>();
     addTearDown(logins.close);

@@ -12,6 +12,7 @@ import 'package:zuno/core/location/live_location_sharing.dart';
 import 'package:zuno/core/location/live_location_viewing.dart';
 import 'package:zuno/core/location/map_tiles_provider.dart';
 import 'package:zuno/core/matrix/client/matrix_client_provider.dart';
+import 'package:zuno/core/matrix/client/zuno_client.dart';
 
 import 'fake_device_keys.dart';
 import 'fake_matrix.dart';
@@ -83,8 +84,12 @@ typedef LiveToDeviceSend = ({
 
 class LiveLocationTestClient extends Client {
   LiveLocationTestClient()
-    : super('test', database: SendCapableFakeDatabaseApi()) {
-    setUserId('@me:x');
+    : super(
+        'test',
+        database: FakeDatabaseApi(),
+        importantStateEvents: {...zunoImportantStateEvents},
+      ) {
+    userID = '@me:x';
   }
 
   final stateWrites = <LiveStateWrite>[];
@@ -216,10 +221,15 @@ class LiveLocationTestRoom extends Room {
 }
 
 class LiveLocationHarness {
-  LiveLocationHarness() {
-    room = LiveLocationTestRoom(id: '!family:x', client: client);
-    client.rooms.add(room);
-    member('@me:x', 'Me');
+  LiveLocationHarness._() {
+    room = LiveLocationTestRoom(id: '!family:x', client: client)
+      ..partial = false;
+  }
+
+  static Future<LiveLocationHarness> create() async {
+    final harness = LiveLocationHarness._();
+    await harness.member('@me:x', 'Me');
+    return harness;
   }
 
   final client = LiveLocationTestClient();
@@ -261,39 +271,35 @@ class LiveLocationHarness {
     LivePosition(geo: geo, at: clock.now()),
   );
 
-  void member(String userId, String name) => room.setState(
-    Event(
-      type: EventTypes.RoomMember,
-      stateKey: userId,
-      senderId: userId,
-      eventId: '\$member-$userId',
-      originServerTs: clock.now(),
-      content: {'membership': 'join', 'displayname': name},
-      room: room,
-    ),
+  Future<void> member(String userId, String name) => syncRoom(
+    room,
+    state: [User(userId, membership: 'join', displayName: name, room: room)],
   );
 
-  void shareFrom(
+  Future<void> shareFrom(
     String userId, {
     String deviceId = 'PHONE',
     String shareId = 'share1',
     Duration lasting = const Duration(hours: 1),
   }) {
     final now = clock.now();
-    room.setState(
-      Event(
-        type: liveLocationStateType,
-        stateKey: userId,
-        senderId: userId,
-        eventId: '\$state-$userId-$shareId',
-        originServerTs: now,
-        content: LiveShareState(
-          shareId: shareId,
-          deviceId: deviceId,
-          endsAt: now.add(lasting),
-        ).toContent(),
-        room: room,
-      ),
+    return syncRoom(
+      room,
+      state: [
+        Event(
+          type: liveLocationStateType,
+          stateKey: userId,
+          senderId: userId,
+          eventId: '\$state-$userId-$shareId',
+          originServerTs: now,
+          content: LiveShareState(
+            shareId: shareId,
+            deviceId: deviceId,
+            endsAt: now.add(lasting),
+          ).toContent(),
+          room: room,
+        ),
+      ],
     );
   }
 

@@ -97,7 +97,7 @@ void main() {
     bool overLauncher = false,
   }) async {
     ambientCapabilities = platform ?? iosCapabilities;
-    harness = RoomPageHarness(
+    harness = await RoomPageHarness.create(
       db: SendingFakeDatabaseApi(),
       overrides: [
         mediaAudioSessionProvider.overrideWithValue(

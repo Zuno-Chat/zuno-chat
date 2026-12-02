@@ -134,9 +134,9 @@ void main() {
     test('my other device joining the call ends the ring here as answered '
         'elsewhere, lets it go and resolves the call', () async {
       await ring();
-      joinCall(room, userId: _me, deviceId: _laptop);
+      await joinCall(room, userId: _me, deviceId: _laptop);
 
-      await sync();
+      await pumpEventQueue();
 
       expect(presenter.ends, [
         (roomId: room.id, callId: 'c1', end: RingEnd.answeredElsewhere),
@@ -147,7 +147,7 @@ void main() {
 
     test('a ring that starts while my other device is already in the call '
         'ends right away, without waiting for a sync', () async {
-      joinCall(room, userId: _me, deviceId: _laptop);
+      await joinCall(room, userId: _me, deviceId: _laptop);
 
       await ring();
 
@@ -161,9 +161,9 @@ void main() {
     test('later syncs that still show my other device in the call end the '
         'ring only once', () async {
       await ring();
-      joinCall(room, userId: _me, deviceId: _laptop);
+      await joinCall(room, userId: _me, deviceId: _laptop);
 
-      await sync();
+      await pumpEventQueue();
       await sync();
 
       expect(presenter.ends, hasLength(1));
@@ -185,7 +185,7 @@ void main() {
     test('my other device\'s decline that decrypts late still ends the ring '
         'here', () async {
       final decryption = FakeRoomDecryption();
-      client = DecryptingTestClient(decryption)..setUserId(_me);
+      client = DecryptingTestClient(decryption)..userID = _me;
       room = buildTestRoom(client);
       client.rooms.add(room);
       final presenter = RecordingIncomingCallPresenter();
@@ -206,9 +206,9 @@ void main() {
 
     test('with nothing ringing, my other device joining or declining changes '
         'nothing', () async {
-      joinCall(room, userId: _me, deviceId: _laptop);
+      await joinCall(room, userId: _me, deviceId: _laptop);
 
-      await sync();
+      await pumpEventQueue();
       await onTimeline(declineFrom(room));
 
       expect(presenter.ends, isEmpty);
@@ -219,8 +219,8 @@ void main() {
         'ring up', () async {
       await ring();
 
-      joinCall(otherRoom, userId: _me, deviceId: _laptop);
-      await sync();
+      await joinCall(otherRoom, userId: _me, deviceId: _laptop);
+      await pumpEventQueue();
 
       expect(presenter.ends, isEmpty);
       expect(SystemRing.instance.ringing.value, isNotNull);
@@ -230,12 +230,12 @@ void main() {
     test('the caller leaving the call it rang ends the ring here as ended by '
         'them and resolves the call', () async {
       await ring();
-      joinCall(room, userId: _bob, deviceId: 'BOBPHONE');
-      await sync();
+      await joinCall(room, userId: _bob, deviceId: 'BOBPHONE');
+      await pumpEventQueue();
       expect(presenter.ends, isEmpty);
 
-      leaveCalls(room, userId: _bob);
-      await sync();
+      await leaveCalls(room, userId: _bob);
+      await pumpEventQueue();
 
       expect(presenter.ends, [
         (roomId: room.id, callId: 'c1', end: RingEnd.remoteEnded),
@@ -246,11 +246,11 @@ void main() {
 
     test('a ring whose caller was never seen in the call stays up', () async {
       await ring();
-      joinCall(room, userId: _bob, deviceId: 'BOBPHONE', callId: 'other');
+      await joinCall(room, userId: _bob, deviceId: 'BOBPHONE', callId: 'other');
 
-      await sync();
-      leaveCalls(room, userId: _bob);
-      await sync();
+      await pumpEventQueue();
+      await leaveCalls(room, userId: _bob);
+      await pumpEventQueue();
 
       expect(presenter.ends, isEmpty);
       expect(SystemRing.instance.ringing.value, isNotNull);
@@ -258,13 +258,13 @@ void main() {
 
     test('the caller seen in another ring does not end this one', () async {
       await ring(callId: 'c0');
-      joinCall(room, userId: _bob, deviceId: 'BOBPHONE', callId: 'c0');
-      await sync();
+      await joinCall(room, userId: _bob, deviceId: 'BOBPHONE', callId: 'c0');
+      await pumpEventQueue();
       SystemRing.instance.reset();
       await ring();
 
-      leaveCalls(room, userId: _bob);
-      await sync();
+      await leaveCalls(room, userId: _bob);
+      await pumpEventQueue();
 
       expect(presenter.ends, isEmpty);
       expect(SystemRing.instance.ringing.value, isNotNull);
@@ -272,9 +272,9 @@ void main() {
 
     test('a ring in a room this client does not know is left alone', () async {
       await ring(roomId: '!unknown:example.org');
-      joinCall(room, userId: _me, deviceId: _laptop);
+      await joinCall(room, userId: _me, deviceId: _laptop);
 
-      await sync();
+      await pumpEventQueue();
 
       expect(presenter.ends, isEmpty);
       expect(container.read(resolvedCallIdsProvider), isEmpty);
@@ -283,9 +283,9 @@ void main() {
     test('stops watching once nothing needs it', () async {
       container.dispose();
       await ring();
-      joinCall(room, userId: _me, deviceId: _laptop);
+      await joinCall(room, userId: _me, deviceId: _laptop);
 
-      await sync();
+      await pumpEventQueue();
       await onTimeline(declineFrom(room));
 
       expect(presenter.ends, isEmpty);
@@ -302,9 +302,9 @@ void main() {
 
     test('hears the call was answered elsewhere', () async {
       await ring();
-      joinCall(room, userId: _me, deviceId: _laptop);
+      await joinCall(room, userId: _me, deviceId: _laptop);
 
-      await sync();
+      await pumpEventQueue();
 
       expect(toNative.calls.map((c) => [c.method, c.arguments]), [
         [
@@ -340,9 +340,9 @@ void main() {
     test('my other device joining takes the notification down and forgets '
         'the call', () async {
       await ring();
-      joinCall(room, userId: _me, deviceId: _laptop);
+      await joinCall(room, userId: _me, deviceId: _laptop);
 
-      await sync();
+      await pumpEventQueue();
 
       expect(callStyle.calls.map((c) => c.method), ['cancelIncomingCallStyle']);
       expect(await rememberedCallId(), isNull);

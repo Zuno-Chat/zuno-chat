@@ -419,7 +419,7 @@ void _tapDeclineWhileHeadless(Map<String, Object?> initializeArguments) {
 Client _clientSending(List<Map<String, Object?>> sent) {
   final client = buildTestClient(
     userId: '@me:example.org',
-    database: SendCapableFakeDatabaseApi(),
+    database: FakeDatabaseApi(),
     httpClient: FakeHttpClient((request) async {
       if (request.method == 'PUT' && request.url.path.contains('/send/')) {
         sent.add(jsonDecode(request.body) as Map<String, Object?>);

@@ -38,7 +38,7 @@ void main() {
       expect(ring.callId, 'c1');
       expect(ring.callerId, '@alice:zuno.im');
       expect(ring.callerName, 'Alice');
-      expect(ring.roomName, '');
+      expect(ring.roomName, isNull);
       expect(ring.kind, CallKind.video);
       expect(ring.appInFront, isTrue);
     });
@@ -78,6 +78,8 @@ void main() {
       )!;
 
       expect(call.room, same(room));
+      expect(call.roomName, isNull);
+      expect(call.callerName, isNull);
       expect(call.callId, 'c1');
       expect(call.callerId, '@alice:zuno.im');
       expect(call.kind, CallKind.video);
@@ -113,19 +115,12 @@ void main() {
       expect(ringIdentity(call, englishLocalizations).name, 'Alice');
     });
 
-    test('is none in a room where I may not join calls', () {
+    test('is none in a room where I may not join calls', () async {
       final room = buildTestRoom(client, id: '!dm:zuno.im');
-      client.rooms.add(room);
-      room.setState(
-        buildTestEvent(
-          room,
-          eventId: r'$powerlevels',
-          senderId: '@creator:zuno.im',
-          type: EventTypes.RoomPowerLevels,
-          stateKey: '',
-          content: {'state_default': 50, 'users_default': 0},
-        ),
-      );
+      await setPowerLevels(room, {
+        'state_default': 50,
+        'users_default': 0,
+      }, senderId: '@creator:zuno.im');
 
       expect(
         incomingCallFromServerRing(client, ServerRing.from(pushed())!),

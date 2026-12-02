@@ -188,7 +188,7 @@ Future<bool> _removeMember(
     context,
     () async {
       await (ban ? room.ban(user.id) : room.kick(user.id));
-      applyOptimisticMembership(
+      await applyOptimisticMembership(
         room,
         user.id,
         ban ? Membership.ban : Membership.leave,

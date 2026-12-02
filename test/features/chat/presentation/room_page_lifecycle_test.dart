@@ -41,11 +41,11 @@ void main() {
     readMarkersFail = false;
   });
 
-  RoomPageHarness makeHarness({
+  Future<RoomPageHarness> makeHarness({
     StoredEventsFakeDatabaseApi? db,
     List<Override> overrides = const [],
-  }) {
-    final harness = RoomPageHarness(
+  }) async {
+    final harness = await RoomPageHarness.create(
       db: db ?? SendingFakeDatabaseApi(),
       overrides: overrides,
     );
@@ -60,7 +60,7 @@ void main() {
   }
 
   Future<void> openRoom(WidgetTester tester, {int messages = 1}) async {
-    harness = makeHarness();
+    harness = await makeHarness();
     harness.db.events = [
       for (var i = 0; i < messages; i++)
         harness.message(
@@ -261,7 +261,7 @@ void main() {
       required String awaiting,
       required bool Function() until,
     }) async {
-      harness = makeHarness(overrides: overrides);
+      harness = await makeHarness(overrides: overrides);
       harness.respond = (request) {
         final path = request.url.path;
         if (path.contains('/download/')) {
@@ -615,7 +615,8 @@ void main() {
 
   group('a room you cannot post in', () {
     testWidgets('says so instead of offering the composer', (tester) async {
-      harness = makeHarness()..blockPosting();
+      harness = await makeHarness();
+      await harness.blockPosting();
       harness.db.events = [harness.message(r'$m1')];
       await harness.pumpRoomPage(tester);
 
@@ -628,20 +629,19 @@ void main() {
     testWidgets('a state change redraws the header', (tester) async {
       await openRoom(tester);
 
-      harness.room.setState(
-        buildTestEvent(
-          harness.room,
-          eventId: r'$name',
-          senderId: '@bob:example.org',
-          type: EventTypes.RoomName,
-          stateKey: '',
-          content: {'name': 'Hikers'},
-        ),
+      await syncRoom(
+        harness.room,
+        state: [
+          buildTestEvent(
+            harness.room,
+            eventId: r'$name',
+            senderId: '@bob:example.org',
+            type: EventTypes.RoomName,
+            stateKey: '',
+            content: {'name': 'Hikers'},
+          ),
+        ],
       );
-      harness.client.onRoomState.add((
-        roomId: harness.room.id,
-        state: harness.room.getState(EventTypes.RoomName)!,
-      ));
       await harness.settle(tester);
 
       expect(find.text('Hikers'), findsOneWidget);
@@ -649,7 +649,7 @@ void main() {
 
     testWidgets('leaving before the messages load is harmless', (tester) async {
       final db = GatedTimelineFakeDatabaseApi();
-      harness = makeHarness(db: db);
+      harness = await makeHarness(db: db);
       db.events = [harness.message(r'$m1')];
       await tester.pumpWidget(
         await harness.app(home: RoomPage(room: harness.room)),

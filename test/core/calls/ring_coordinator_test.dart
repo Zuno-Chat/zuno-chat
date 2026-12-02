@@ -112,7 +112,7 @@ void main() {
     'source': source,
   };
 
-  void startCall(
+  Future<void> startCall(
     String callId, {
     String userId = '@bob:example.org',
     String kind = 'voice',
@@ -181,7 +181,7 @@ void main() {
     client = buildTestClient(
       userId: '@me:example.org',
       deviceId: 'THISPHONE',
-      database: SendCapableFakeDatabaseApi(),
+      database: FakeDatabaseApi(),
       httpClient: FakeHttpClient((request) async {
         if (request.url.path.contains('/state/m.call.member/')) {
           return stateReply(request);
@@ -346,7 +346,7 @@ void main() {
     test('a pushed ring for a call my other device joined first ends as '
         'answered elsewhere', () async {
       final container = await startCoordinator();
-      joinCall(
+      await joinCall(
         room,
         userId: '@me:example.org',
         deviceId: 'LAPTOP',
@@ -365,12 +365,12 @@ void main() {
 
   group('a ring without its call', () {
     test('binds to the newest call that just started in a room', () async {
-      startCall(
+      await startCall(
         'call0',
         userId: '@carol:example.org',
         at: clock.now().subtract(const Duration(seconds: 20)),
       );
-      startCall('call1', kind: 'video');
+      await startCall('call1', kind: 'video');
       await startCoordinator();
 
       await sendFromNative(
@@ -457,7 +457,10 @@ void main() {
     });
 
     test('a call that started too long ago is not bound', () async {
-      startCall('old', at: clock.now().subtract(const Duration(minutes: 2)));
+      await startCall(
+        'old',
+        at: clock.now().subtract(const Duration(minutes: 2)),
+      );
       await startCoordinator();
 
       await sendFromNative(

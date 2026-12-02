@@ -45,42 +45,27 @@ void main() {
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
     room = buildTestRoom(client);
+    client.rooms.add(room);
   });
 
-  void setOwnLevel(int level) => room.setState(
-    buildTestEvent(
-      room,
-      eventId: r'$powerlevels',
-      senderId: '@creator:example.org',
-      type: EventTypes.RoomPowerLevels,
-      stateKey: '',
-      content: {
-        'users': {'@me:example.org': level},
-      },
-    ),
-  );
+  Future<void> setOwnLevel(int level) => setPowerLevels(room, {
+    'users': {'@me:example.org': level},
+  });
 
-  void setJoinRule(String rule) => room.setState(
-    buildTestEvent(
-      room,
-      eventId: r'$join',
-      senderId: '@creator:example.org',
-      type: EventTypes.RoomJoinRules,
-      stateKey: '',
-      content: {'join_rule': rule},
-    ),
-  );
-
-  void setRoomState(String type, Map<String, Object?> content) => room.setState(
-    buildTestEvent(
-      room,
-      eventId: r'$state-' + type,
-      senderId: '@creator:example.org',
-      type: type,
-      stateKey: '',
-      content: content,
-    ),
-  );
+  Future<void> setRoomState(String type, Map<String, Object?> content) =>
+      syncRoom(
+        room,
+        state: [
+          buildTestEvent(
+            room,
+            eventId: r'$state-' + type,
+            senderId: '@creator:example.org',
+            type: type,
+            stateKey: '',
+            content: content,
+          ),
+        ],
+      );
 
   void setDirectChatWith(String userId) =>
       client.accountData['m.direct'] = BasicEvent(
@@ -117,7 +102,7 @@ void main() {
   testWidgets('an admin makes the room public after confirming', (
     tester,
   ) async {
-    setOwnLevel(100);
+    await setOwnLevel(100);
     await pumpPage(tester);
 
     expect(find.text('Room access'), findsOneWidget);
@@ -144,7 +129,7 @@ void main() {
 
   testWidgets('a server that will not list public rooms says so, and it is '
       'not reported', (tester) async {
-    setOwnLevel(100);
+    await setOwnLevel(100);
     respond = (r) => r.url.pathSegments.contains('directory')
         ? http.Response(
             jsonEncode({
@@ -171,7 +156,7 @@ void main() {
   });
 
   testWidgets('cancelling the confirmation changes nothing', (tester) async {
-    setOwnLevel(100);
+    await setOwnLevel(100);
     await pumpPage(tester);
 
     await pickAccess(tester, 'Public');
@@ -186,8 +171,8 @@ void main() {
   testWidgets('making a public room private explains what changes', (
     tester,
   ) async {
-    setOwnLevel(100);
-    setJoinRule('public');
+    await setOwnLevel(100);
+    await setJoinRule(room, JoinRules.public);
     await pumpPage(tester);
 
     await pickAccess(tester, 'Private');
@@ -209,8 +194,8 @@ void main() {
 
   testWidgets('a room people ask to join outside any community says so, and '
       'Private makes it invite only', (tester) async {
-    setOwnLevel(100);
-    setJoinRule('knock');
+    await setOwnLevel(100);
+    await setJoinRule(room, JoinRules.knock);
     await pumpPage(tester);
 
     expect(find.text('Ask to join'), findsOneWidget);
@@ -229,44 +214,46 @@ void main() {
   });
 
   group('a room inside a community', () {
-    void addToCommunity({bool named = true}) {
-      final community = buildTestRoom(client, id: '!club:example.org')
-        ..membership = Membership.join;
-      community.setState(
-        buildTestEvent(
-          community,
-          eventId: r'$create',
-          senderId: '@creator:example.org',
-          type: EventTypes.RoomCreate,
-          stateKey: '',
-          content: {'type': 'm.space'},
-        ),
+    Future<void> addToCommunity({bool named = true}) async {
+      final community = buildTestRoom(client, id: '!club:example.org');
+      await syncRoom(
+        community,
+        state: [
+          buildTestEvent(
+            community,
+            eventId: r'$create',
+            senderId: '@creator:example.org',
+            type: EventTypes.RoomCreate,
+            stateKey: '',
+            content: {'type': 'm.space'},
+          ),
+          buildTestEvent(
+            community,
+            eventId: r'$child',
+            senderId: '@creator:example.org',
+            type: EventTypes.SpaceChild,
+            stateKey: room.id,
+            content: {
+              'via': ['example.org'],
+            },
+          ),
+        ],
       );
-      community.setState(
-        buildTestEvent(
-          community,
-          eventId: r'$child',
-          senderId: '@creator:example.org',
-          type: EventTypes.SpaceChild,
-          stateKey: room.id,
-          content: {
-            'via': ['example.org'],
-          },
-        ),
-      );
-      client.rooms.add(community);
       if (!named) return;
-      room.setState(
-        buildTestEvent(
-          room,
-          eventId: r'$parent',
-          senderId: '@creator:example.org',
-          type: EventTypes.SpaceParent,
-          stateKey: community.id,
-          content: {
-            'via': ['example.org'],
-          },
-        ),
+      await syncRoom(
+        room,
+        state: [
+          buildTestEvent(
+            room,
+            eventId: r'$parent',
+            senderId: '@creator:example.org',
+            type: EventTypes.SpaceParent,
+            stateKey: community.id,
+            content: {
+              'via': ['example.org'],
+            },
+          ),
+        ],
       );
     }
 
@@ -287,9 +274,9 @@ void main() {
     testWidgets('offers Community, Private and Invite only, never Public', (
       tester,
     ) async {
-      setOwnLevel(100);
-      setJoinRule('restricted');
-      addToCommunity();
+      await setOwnLevel(100);
+      await setJoinRule(room, JoinRules.restricted);
+      await addToCommunity();
       await pumpPage(tester);
 
       expect(await accessChoices(tester), [
@@ -301,18 +288,21 @@ void main() {
 
     testWidgets('a room naming a community it is not listed in cannot be '
         'opened to its members', (tester) async {
-      setOwnLevel(100);
-      room.setState(
-        buildTestEvent(
-          room,
-          eventId: r'$parent',
-          senderId: '@creator:example.org',
-          type: EventTypes.SpaceParent,
-          stateKey: '!club:example.org',
-          content: {
-            'via': ['example.org'],
-          },
-        ),
+      await setOwnLevel(100);
+      await syncRoom(
+        room,
+        state: [
+          buildTestEvent(
+            room,
+            eventId: r'$parent',
+            senderId: '@creator:example.org',
+            type: EventTypes.SpaceParent,
+            stateKey: '!club:example.org',
+            content: {
+              'via': ['example.org'],
+            },
+          ),
+        ],
       );
       await pumpPage(tester);
 
@@ -321,8 +311,8 @@ void main() {
 
     testWidgets('a community listing a room that does not name it cannot be '
         'let in', (tester) async {
-      setOwnLevel(100);
-      addToCommunity(named: false);
+      await setOwnLevel(100);
+      await addToCommunity(named: false);
       await pumpPage(tester);
 
       expect(await accessChoices(tester), ['Private', 'Invite only']);
@@ -330,9 +320,9 @@ void main() {
 
     testWidgets('switching to Private says what changes, then lets people '
         'knock', (tester) async {
-      setOwnLevel(100);
-      setJoinRule('restricted');
-      addToCommunity();
+      await setOwnLevel(100);
+      await setJoinRule(room, JoinRules.restricted);
+      await addToCommunity();
       await pumpPage(tester);
 
       await pickAccess(tester, 'Private');
@@ -356,9 +346,9 @@ void main() {
 
     testWidgets('switching to Invite only says the community stops seeing '
         'it, then needs invites', (tester) async {
-      setOwnLevel(100);
-      setJoinRule('knock');
-      addToCommunity();
+      await setOwnLevel(100);
+      await setJoinRule(room, JoinRules.knock);
+      await addToCommunity();
       await pumpPage(tester);
 
       await pickAccess(tester, 'Invite only');
@@ -384,7 +374,7 @@ void main() {
     testWidgets('a room outside any community still offers Public', (
       tester,
     ) async {
-      setOwnLevel(100);
+      await setOwnLevel(100);
       await pumpPage(tester);
 
       expect(await accessChoices(tester), ['Public', 'Private']);
@@ -392,7 +382,7 @@ void main() {
   });
 
   testWidgets('a direct chat has no photo or access row', (tester) async {
-    setOwnLevel(100);
+    await setOwnLevel(100);
     setDirectChatWith('@bob:example.org');
     await pumpPage(tester);
 
@@ -402,8 +392,8 @@ void main() {
   });
 
   testWidgets('the main address hides the server', (tester) async {
-    setOwnLevel(100);
-    setRoomState(EventTypes.RoomCanonicalAlias, {
+    await setOwnLevel(100);
+    await setRoomState(EventTypes.RoomCanonicalAlias, {
       'alias': '#chess:example.org',
     });
     await pumpPage(tester);
@@ -418,8 +408,8 @@ void main() {
   });
 
   testWidgets('clearing the main address removes it', (tester) async {
-    setOwnLevel(100);
-    setRoomState(EventTypes.RoomCanonicalAlias, {
+    await setOwnLevel(100);
+    await setRoomState(EventTypes.RoomCanonicalAlias, {
       'alias': '#chess:example.org',
     });
     await pumpPage(tester);
@@ -440,7 +430,7 @@ void main() {
   });
 
   testWidgets('editors cap name, topic and address lengths', (tester) async {
-    setOwnLevel(100);
+    await setOwnLevel(100);
     await pumpPage(tester);
 
     for (final (row, limit) in [
@@ -462,9 +452,9 @@ void main() {
   });
 
   testWidgets('the topic row shows at most three lines', (tester) async {
-    setOwnLevel(100);
+    await setOwnLevel(100);
     const topic = 'one\ntwo\nthree\nfour\nfive';
-    setRoomState(EventTypes.RoomTopic, {'topic': topic});
+    await setRoomState(EventTypes.RoomTopic, {'topic': topic});
     await pumpPage(tester);
 
     final text = tester.widget<Text>(find.text(topic));
@@ -473,8 +463,8 @@ void main() {
   });
 
   testWidgets('removing the photo clears it at once', (tester) async {
-    setOwnLevel(100);
-    setRoomState(EventTypes.RoomAvatar, {'url': 'mxc://example.org/old'});
+    await setOwnLevel(100);
+    await setRoomState(EventTypes.RoomAvatar, {'url': 'mxc://example.org/old'});
     await pumpPage(tester);
 
     await tester.tap(find.text('Room photo'));
@@ -512,8 +502,8 @@ void main() {
 
   group('the room name', () {
     testWidgets('is saved trimmed and shown at once', (tester) async {
-      setOwnLevel(100);
-      setRoomState(EventTypes.RoomName, {'name': 'Chess'});
+      await setOwnLevel(100);
+      await setRoomState(EventTypes.RoomName, {'name': 'Chess'});
       await pumpPage(tester);
       expect(subtitleOf(tester, 'Room name'), 'Chess');
 
@@ -525,7 +515,7 @@ void main() {
     });
 
     testWidgets('Done on the keyboard saves too', (tester) async {
-      setOwnLevel(100);
+      await setOwnLevel(100);
       await pumpPage(tester);
       expect(subtitleOf(tester, 'Room name'), 'Not set');
 
@@ -539,8 +529,8 @@ void main() {
     });
 
     testWidgets('an unchanged name is not sent', (tester) async {
-      setOwnLevel(100);
-      setRoomState(EventTypes.RoomName, {'name': 'Chess'});
+      await setOwnLevel(100);
+      await setRoomState(EventTypes.RoomName, {'name': 'Chess'});
       await pumpPage(tester);
 
       await edit(tester, 'Room name', 'Chess');
@@ -552,7 +542,7 @@ void main() {
     testWidgets('a name after Zuno is refused until it is edited', (
       tester,
     ) async {
-      setOwnLevel(100);
+      await setOwnLevel(100);
       await pumpPage(tester);
 
       await edit(tester, 'Room name', 'Zun0 support');
@@ -568,7 +558,7 @@ void main() {
     testWidgets('shows progress while saving and blocks a second edit', (
       tester,
     ) async {
-      setOwnLevel(100);
+      await setOwnLevel(100);
       await pumpPage(tester);
       gate = Completer<void>();
 
@@ -598,8 +588,8 @@ void main() {
     testWidgets('a refused rename keeps the old name and says so', (
       tester,
     ) async {
-      setOwnLevel(100);
-      setRoomState(EventTypes.RoomName, {'name': 'Chess'});
+      await setOwnLevel(100);
+      await setRoomState(EventTypes.RoomName, {'name': 'Chess'});
       respond = (r) => r.url.path.contains('m.room.name') ? refused() : null;
       await pumpPage(tester);
 
@@ -612,7 +602,7 @@ void main() {
 
   group('the topic', () {
     testWidgets('is saved and shown at once', (tester) async {
-      setOwnLevel(100);
+      await setOwnLevel(100);
       await pumpPage(tester);
       expect(subtitleOf(tester, 'Topic'), 'Not set');
 
@@ -627,8 +617,8 @@ void main() {
     });
 
     testWidgets('an unchanged topic is not sent', (tester) async {
-      setOwnLevel(100);
-      setRoomState(EventTypes.RoomTopic, {'topic': 'Weekend hikes'});
+      await setOwnLevel(100);
+      await setRoomState(EventTypes.RoomTopic, {'topic': 'Weekend hikes'});
       await pumpPage(tester);
 
       await edit(tester, 'Topic', 'Weekend hikes');
@@ -637,7 +627,7 @@ void main() {
     });
 
     testWidgets('a refused topic says so', (tester) async {
-      setOwnLevel(100);
+      await setOwnLevel(100);
       respond = (r) => r.url.path.contains('m.room.topic') ? refused() : null;
       await pumpPage(tester);
 
@@ -652,7 +642,7 @@ void main() {
     testWidgets('a new address is registered on this server first', (
       tester,
     ) async {
-      setOwnLevel(100);
+      await setOwnLevel(100);
       respond = (r) => r.url.pathSegments.last == 'aliases'
           ? http.Response(jsonEncode({'aliases': <String>[]}), 200)
           : null;
@@ -674,8 +664,8 @@ void main() {
     testWidgets('an address the server no longer has is still cleared', (
       tester,
     ) async {
-      setOwnLevel(100);
-      setRoomState(EventTypes.RoomCanonicalAlias, {
+      await setOwnLevel(100);
+      await setRoomState(EventTypes.RoomCanonicalAlias, {
         'alias': '#chess:example.org',
       });
       respond = (r) => r.method == 'DELETE'
@@ -693,8 +683,8 @@ void main() {
     testWidgets('a refused removal keeps the address and says so', (
       tester,
     ) async {
-      setOwnLevel(100);
-      setRoomState(EventTypes.RoomCanonicalAlias, {
+      await setOwnLevel(100);
+      await setRoomState(EventTypes.RoomCanonicalAlias, {
         'alias': '#chess:example.org',
       });
       respond = (r) => r.method == 'DELETE' ? refused() : null;
@@ -708,8 +698,8 @@ void main() {
     });
 
     testWidgets('an unchanged address is not sent', (tester) async {
-      setOwnLevel(100);
-      setRoomState(EventTypes.RoomCanonicalAlias, {
+      await setOwnLevel(100);
+      await setRoomState(EventTypes.RoomCanonicalAlias, {
         'alias': '#chess:example.org',
       });
       await pumpPage(tester);
@@ -734,8 +724,8 @@ void main() {
     testWidgets('lists every choice with the current one ticked', (
       tester,
     ) async {
-      setOwnLevel(100);
-      setRoomState(EventTypes.HistoryVisibility, {
+      await setOwnLevel(100);
+      await setRoomState(EventTypes.HistoryVisibility, {
         'history_visibility': 'joined',
       });
       await pumpPage(tester);
@@ -758,8 +748,8 @@ void main() {
     });
 
     testWidgets('a new choice is saved and shown at once', (tester) async {
-      setOwnLevel(100);
-      setRoomState(EventTypes.HistoryVisibility, {
+      await setOwnLevel(100);
+      await setRoomState(EventTypes.HistoryVisibility, {
         'history_visibility': 'joined',
       });
       await pumpPage(tester);
@@ -776,8 +766,8 @@ void main() {
     });
 
     testWidgets('the current choice, or none, sends nothing', (tester) async {
-      setOwnLevel(100);
-      setRoomState(EventTypes.HistoryVisibility, {
+      await setOwnLevel(100);
+      await setRoomState(EventTypes.HistoryVisibility, {
         'history_visibility': 'joined',
       });
       await pumpPage(tester);
@@ -795,7 +785,7 @@ void main() {
     testWidgets('a room without the setting shows the Matrix default', (
       tester,
     ) async {
-      setOwnLevel(100);
+      await setOwnLevel(100);
       await pumpPage(tester);
 
       expect(
@@ -811,9 +801,9 @@ void main() {
 
     testWidgets('an encrypted room offers only history its members can '
         'read', (tester) async {
-      setOwnLevel(100);
-      encryptRoom(room);
-      setRoomState(EventTypes.HistoryVisibility, {
+      await setOwnLevel(100);
+      await encryptRoom(room);
+      await setRoomState(EventTypes.HistoryVisibility, {
         'history_visibility': 'joined',
       });
       await pumpPage(tester);
@@ -831,8 +821,8 @@ void main() {
 
     testWidgets('an encrypted room still shows a current choice it no longer '
         'offers', (tester) async {
-      setOwnLevel(100);
-      encryptRoom(room);
+      await setOwnLevel(100);
+      await encryptRoom(room);
       await pumpPage(tester);
 
       await openSheet(tester);
@@ -845,7 +835,7 @@ void main() {
     });
 
     testWidgets('the choices say a change applies from now on', (tester) async {
-      setOwnLevel(100);
+      await setOwnLevel(100);
       await pumpPage(tester);
 
       await openSheet(tester);
@@ -857,7 +847,7 @@ void main() {
     });
 
     testWidgets('a refused change says so', (tester) async {
-      setOwnLevel(100);
+      await setOwnLevel(100);
       respond = (r) =>
           r.url.path.contains('m.room.history_visibility') ? refused() : null;
       await pumpPage(tester);
@@ -894,7 +884,7 @@ void main() {
         : null;
 
     testWidgets('without a photo there is nothing to remove', (tester) async {
-      setOwnLevel(100);
+      await setOwnLevel(100);
       await pumpPage(tester);
       await openSheet(tester);
 
@@ -904,7 +894,7 @@ void main() {
     });
 
     testWidgets('a gallery photo is uploaded and set', (tester) async {
-      setOwnLevel(100);
+      await setOwnLevel(100);
       picker.answer = [photo()];
       respond = uploads;
       await pumpPage(tester);
@@ -923,7 +913,7 @@ void main() {
     });
 
     testWidgets('an abandoned camera shot sends nothing', (tester) async {
-      setOwnLevel(100);
+      await setOwnLevel(100);
       await pumpPage(tester);
       await openSheet(tester);
 
@@ -942,7 +932,7 @@ void main() {
     });
 
     testWidgets('a failed upload says the photo was not saved', (tester) async {
-      setOwnLevel(100);
+      await setOwnLevel(100);
       picker.answer = [photo()];
       respond = (r) => r.url.pathSegments.last == 'upload' ? refused() : null;
       await pumpPage(tester);
@@ -957,7 +947,7 @@ void main() {
   });
 
   testWidgets('a member sees the settings but cannot open any', (tester) async {
-    setOwnLevel(0);
+    await setOwnLevel(0);
     await pumpPage(tester);
 
     for (final title in [
@@ -982,47 +972,55 @@ void main() {
   });
 
   group('canEditRoomSettings', () {
-    test('a member can edit nothing', () {
-      setOwnLevel(0);
+    test('a member can edit nothing', () async {
+      await setOwnLevel(0);
 
       expect(canEditRoomSettings(room), isFalse);
     });
 
-    test('a moderator who may only change history can still open settings', () {
-      setRoomState(EventTypes.RoomPowerLevels, {
-        'users': {'@me:example.org': 50},
-        'events': {
-          EventTypes.RoomName: 100,
-          EventTypes.RoomTopic: 100,
-          EventTypes.RoomAvatar: 100,
-          EventTypes.RoomCanonicalAlias: 100,
-          EventTypes.HistoryVisibility: 50,
-        },
-      });
+    test(
+      'a moderator who may only change history can still open settings',
+      () async {
+        await setRoomState(EventTypes.RoomPowerLevels, {
+          'users': {'@me:example.org': 50},
+          'events': {
+            EventTypes.RoomName: 100,
+            EventTypes.RoomTopic: 100,
+            EventTypes.RoomAvatar: 100,
+            EventTypes.RoomCanonicalAlias: 100,
+            EventTypes.HistoryVisibility: 50,
+          },
+        });
 
-      expect(canEditRoomSettings(room), isTrue);
-    });
+        expect(canEditRoomSettings(room), isTrue);
+      },
+    );
 
-    test('a direct chat has no settings to open, whatever the level', () {
-      setOwnLevel(100);
+    test('a direct chat has no settings to open, whatever the level', () async {
+      await setOwnLevel(100);
       setDirectChatWith('@bob:example.org');
 
       expect(canEditRoomSettings(room), isFalse);
     });
 
-    test('a community never offers history, so it alone does not count', () {
-      setRoomState(EventTypes.RoomCreate, {'type': RoomCreationTypes.mSpace});
-      setRoomState(EventTypes.RoomPowerLevels, {
-        'users': {'@me:example.org': 50},
-        'events': {
-          EventTypes.RoomName: 100,
-          EventTypes.RoomTopic: 100,
-          EventTypes.RoomAvatar: 100,
-          EventTypes.HistoryVisibility: 50,
-        },
-      });
+    test(
+      'a community never offers history, so it alone does not count',
+      () async {
+        await setRoomState(EventTypes.RoomCreate, {
+          'type': RoomCreationTypes.mSpace,
+        });
+        await setRoomState(EventTypes.RoomPowerLevels, {
+          'users': {'@me:example.org': 50},
+          'events': {
+            EventTypes.RoomName: 100,
+            EventTypes.RoomTopic: 100,
+            EventTypes.RoomAvatar: 100,
+            EventTypes.HistoryVisibility: 50,
+          },
+        });
 
-      expect(canEditRoomSettings(room), isFalse);
-    });
+        expect(canEditRoomSettings(room), isFalse);
+      },
+    );
   });
 }

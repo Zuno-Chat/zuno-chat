@@ -32,10 +32,7 @@ void main() {
   });
 
   test('asks the server to join through the given servers', () async {
-    client.rooms.add(
-      buildTestRoom(client, id: '!garden:example.org')
-        ..membership = Membership.join,
-    );
+    client.rooms.add(buildTestRoom(client, id: '!garden:example.org'));
 
     await joinAndAwaitRoom(client, '!garden:example.org', via: ['zuno.chat']);
 
@@ -48,8 +45,7 @@ void main() {
   });
 
   test('a room the sync already brought is returned at once', () async {
-    final garden = buildTestRoom(client, id: '!garden:example.org')
-      ..membership = Membership.join;
+    final garden = buildTestRoom(client, id: '!garden:example.org');
     client.rooms.add(garden);
 
     expect(await joinAndAwaitRoom(client, garden.id), garden);
@@ -62,8 +58,7 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(done, isFalse);
 
-    final garden = buildTestRoom(client, id: '!garden:example.org')
-      ..membership = Membership.join;
+    final garden = buildTestRoom(client, id: '!garden:example.org');
     client.rooms.add(garden);
     client.onSync.add(
       SyncUpdate(

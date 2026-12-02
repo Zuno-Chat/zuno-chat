@@ -1,22 +1,53 @@
+import 'package:clock/clock.dart';
 import 'package:matrix/matrix.dart';
 
-void applyOptimisticRoomState(
+import 'membership/join_room.dart';
+
+Future<void> handleLocalRoomUpdate(
   Room room,
-  String type,
-  Map<String, Object?> content, {
-  String stateKey = '',
+  JoinedRoomUpdate update, {
+  Direction? direction,
 }) {
-  room.setState(
-    StrippedStateEvent(
-      type: type,
-      content: content,
-      senderId: room.client.userID ?? '',
-      stateKey: stateKey,
+  final client = room.client;
+  return client.database.transaction(
+    () => client.handleSync(
+      SyncUpdate(
+        nextBatch: '',
+        rooms: RoomsUpdate(join: {room.id: update}),
+      ),
+      direction: direction,
     ),
   );
 }
 
-void applyOptimisticMembership(
+Future<void> applyOptimisticRoomState(
+  Room room,
+  String type,
+  Map<String, Object?> content, {
+  String stateKey = '',
+  String? eventId,
+}) async {
+  final client = room.client;
+  final senderId = client.userID;
+  if (senderId == null || !stillJoined(room)) return;
+  await handleLocalRoomUpdate(
+    room,
+    JoinedRoomUpdate(
+      state: [
+        MatrixEvent(
+          type: type,
+          content: content,
+          senderId: senderId,
+          stateKey: stateKey,
+          eventId: eventId ?? client.generateUniqueTransactionId(),
+          originServerTs: clock.now(),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<void> applyOptimisticMembership(
   Room room,
   String userId,
   Membership membership,

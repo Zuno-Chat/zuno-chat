@@ -72,9 +72,6 @@ class SyncingFakeDatabaseApi extends FakeDatabaseApi {
   int cacheClears = 0;
 
   @override
-  Future<void> transaction(Future<void> Function() action) => action();
-
-  @override
   Future<void> storeSyncFilterId(String syncFilterId) async {}
 
   @override
@@ -97,7 +94,7 @@ T signInForSync<T extends Client>(T client) {
   client
     ..homeserver = Uri.parse('https://example.org')
     ..accessToken = 'token'
-    ..setUserId('@me:example.org')
+    ..userID = '@me:example.org'
     ..syncErrorTimeoutSec = 0;
   return client;
 }

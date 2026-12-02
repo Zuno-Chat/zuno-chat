@@ -86,9 +86,8 @@ void main() {
         }
         return null;
       };
-    source = server.room..partial = false;
-    target = buildTestRoom(server.client, id: '!target:example.org')
-      ..partial = false;
+    source = server.room;
+    target = buildTestRoom(server.client, id: '!target:example.org');
     server.client.rooms.addAll([source, target]);
     sender = await senderFor(target);
   });
@@ -226,8 +225,7 @@ void main() {
 
   test('forwarding to two unencrypted chats uploads it once and both use '
       'that upload', () async {
-    final other = buildTestRoom(server.client, id: '!other:example.org')
-      ..partial = false;
+    final other = buildTestRoom(server.client, id: '!other:example.org');
     server.client.rooms.add(other);
     final otherSender = await senderFor(other);
     final secret = secretPhoto();

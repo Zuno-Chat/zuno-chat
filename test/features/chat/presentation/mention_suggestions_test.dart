@@ -12,39 +12,49 @@ void main() {
   var loads = 0;
   var fetched = <User>[];
 
-  void join(String id, [String? name]) => room.setState(
-    User(id, membership: 'join', displayName: name, room: room),
-  );
+  User member(String id, [String? name]) =>
+      User(id, membership: 'join', displayName: name, room: room);
 
-  void completeSummary() {
+  Future<void> join(String id, [String? name]) =>
+      syncRoom(room, state: [member(id, name)]);
+
+  Future<void> completeSummary() {
     final members = room.getParticipants();
-    room.summary.mJoinedMemberCount = members
-        .where((u) => u.membership == Membership.join)
-        .length;
-    room.summary.mInvitedMemberCount = members
-        .where((u) => u.membership == Membership.invite)
-        .length;
+    return syncRoom(
+      room,
+      summary: RoomSummary.fromJson({
+        'm.joined_member_count': members
+            .where((u) => u.membership == Membership.join)
+            .length,
+        'm.invited_member_count': members
+            .where((u) => u.membership == Membership.invite)
+            .length,
+      }),
+    );
   }
 
-  setUp(() {
+  setUp(() async {
     final client = buildTestClient(userId: '@me:example.org');
-    room = buildTestRoom(client)..partial = false;
+    room = buildTestRoom(client);
     controller = TextEditingController();
     addTearDown(controller.dispose);
     loads = 0;
     fetched = [];
-    join('@me:example.org', 'Me');
-    join('@alice:example.org', 'Alice');
-    join('@bob:example.org', 'Bob');
-    room.setState(
-      User(
-        '@new:example.org',
-        membership: 'invite',
-        displayName: 'New',
-        room: room,
-      ),
+    await syncRoom(
+      room,
+      state: [
+        member('@me:example.org', 'Me'),
+        member('@alice:example.org', 'Alice'),
+        member('@bob:example.org', 'Bob'),
+        User(
+          '@new:example.org',
+          membership: 'invite',
+          displayName: 'New',
+          room: room,
+        ),
+      ],
     );
-    completeSummary();
+    await completeSummary();
   });
 
   Future<void> pump(WidgetTester tester) => tester.pumpWidget(
@@ -111,7 +121,10 @@ void main() {
   testWidgets(
     'fetches everyone once when the room is incomplete and a name is typed',
     (tester) async {
-      room.summary.mJoinedMemberCount = 10;
+      await syncRoom(
+        room,
+        summary: RoomSummary.fromJson({'m.joined_member_count': 10}),
+      );
       fetched = [
         User(
           '@zed:example.org',
@@ -147,10 +160,13 @@ void main() {
   });
 
   testWidgets('shows at most 30 rows', (tester) async {
-    for (var i = 0; i < 40; i++) {
-      join('@u$i:example.org', 'User $i');
-    }
-    completeSummary();
+    await syncRoom(
+      room,
+      state: [
+        for (var i = 0; i < 40; i++) member('@u$i:example.org', 'User $i'),
+      ],
+    );
+    await completeSummary();
     await pump(tester);
     type('@us');
     await tester.pumpAndSettle();
@@ -166,8 +182,8 @@ void main() {
     await tester.pump();
     expect(find.byType(ListTile), findsNothing);
 
-    join('@carol:example.org', 'Carol');
-    completeSummary();
+    await join('@carol:example.org', 'Carol');
+    await completeSummary();
     await tester.pump();
     await tester.pump();
 
@@ -180,7 +196,10 @@ void main() {
     await tester.pump();
     expect(find.text('Alice'), findsOneWidget);
 
-    room.setState(User('@alice:example.org', membership: 'leave', room: room));
+    await syncRoom(
+      room,
+      state: [User('@alice:example.org', membership: 'leave', room: room)],
+    );
     type('@ali');
     await tester.pump();
     await tester.pump();

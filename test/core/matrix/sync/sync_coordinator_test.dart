@@ -367,6 +367,21 @@ void main() {
       expect(sync.catchUp(), isNull);
     });
 
+    syncTest('still runs when only a local update landed moments ago, since '
+        'the server was not asked', () async {
+      await prime();
+      await time.advance(
+        const Duration(seconds: 20),
+        step: const Duration(seconds: 1),
+      );
+      act(() => client.onSync.add(SyncUpdate(nextBatch: '')));
+      await flush();
+
+      Future<void>? catchUp;
+      act(() => catchUp = sync.catchUp());
+      expect(catchUp, isNotNull);
+    });
+
     syncTest('leaves a running sync to itself', () async {
       await prime();
       await time.advance(

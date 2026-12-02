@@ -59,7 +59,7 @@ void main() {
     tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    harness = RoomPageHarness(
+    harness = await RoomPageHarness.create(
       db: SendingFakeDatabaseApi(),
       overrides: [
         roomMediaFeedProvider.overrideWith(
@@ -157,7 +157,7 @@ void main() {
   testWidgets('Forward on a gallery photo sends that photo alone and stays '
       'in the viewer', (tester) async {
     await openRoom(tester, gallery);
-    harness.addChat('!alice:example.org', 'Alice');
+    await harness.addChat('!alice:example.org', 'Alice');
     await openFirstGalleryPhoto(tester);
 
     await tapAndSettle(tester, find.byTooltip('Forward'));
@@ -199,7 +199,7 @@ void main() {
       tester,
       () => [photo(r'$p2', 5), ...editedPhoto(harness.room)],
     );
-    harness.addChat('!alice:example.org', 'Alice');
+    await harness.addChat('!alice:example.org', 'Alice');
     await tapAndSettle(
       tester,
       find.byWidgetPredicate(

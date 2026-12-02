@@ -94,5 +94,5 @@ Future<void> letIn(Room room, String userId) => inviteToRoom(room, userId);
 
 Future<void> declineJoinRequest(Room room, String userId) async {
   await room.kick(userId);
-  applyOptimisticMembership(room, userId, Membership.leave);
+  await applyOptimisticMembership(room, userId, Membership.leave);
 }

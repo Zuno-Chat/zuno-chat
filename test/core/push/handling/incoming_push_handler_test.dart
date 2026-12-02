@@ -57,7 +57,7 @@ class _ScriptedClient extends ZunoClient with TestDecryption {
   final catchUps = <Duration?>[];
   final stores = <bool>[];
   Future<void>? catchUpGate;
-  void Function()? onCaughtUp;
+  FutureOr<void> Function()? onCaughtUp;
   @override
   FakeRoomDecryption? decryption;
 
@@ -69,7 +69,7 @@ class _ScriptedClient extends ZunoClient with TestDecryption {
     steps.add('sync');
     catchUps.add(timeout);
     await catchUpGate;
-    onCaughtUp?.call();
+    await onCaughtUp?.call();
   }
 
   @override
@@ -98,12 +98,11 @@ class _ScriptedClient extends ZunoClient with TestDecryption {
   }
 }
 
-void caughtUp(Room room, {required Event lastEvent, required int unread}) {
-  room
-    ..lastEvent = lastEvent
-    ..notificationCount = unread;
-  if (room.client.getRoomById(room.id) == null) room.client.rooms.add(room);
-}
+Future<void> caughtUp(
+  Room room, {
+  required Event lastEvent,
+  required int unread,
+}) => syncRoom(room, timeline: [lastEvent], notificationCount: unread);
 
 Future<String?> storedSender(String roomId) async =>
     (await NotificationThreadStore.instance.read(roomId))
@@ -200,30 +199,25 @@ void main() {
     return readResolvedCallIds(prefs);
   }
 
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ringRateLimiter.clear();
     notifications = installFakeLocalNotifications();
     callStyle = installFakeCallStyleChannel();
     installSilentNotificationSideChannels();
     client = _ScriptedClient();
-    client.setUserId('@me:example.org');
+    client.userID = '@me:example.org';
     room = buildTestRoom(client);
-    for (final (id, name) in const [
-      ('@bob:example.org', 'Bob'),
-      ('@me:example.org', 'Me'),
-    ]) {
-      room.setState(
-        buildTestEvent(
-          room,
-          eventId: '\$member-$id',
-          senderId: id,
-          type: EventTypes.RoomMember,
-          stateKey: id,
-          content: {'membership': 'join', 'displayname': name},
-        ),
-      );
-    }
+    await syncRoom(
+      room,
+      state: [
+        for (final (id, name) in const [
+          ('@bob:example.org', 'Bob'),
+          ('@me:example.org', 'Me'),
+        ])
+          User(id, membership: 'join', displayName: name, room: room),
+      ],
+    );
   });
 
   group('when the event cannot be fetched', () {
@@ -1112,8 +1106,7 @@ void main() {
 
     test('names a chat placeholder after the partner as stored, not their '
         'username', () async {
-      final dm = buildTestRoom(client, id: '!dm:example.org')
-        ..membership = Membership.join;
+      final dm = buildTestRoom(client, id: '!dm:example.org', partial: true);
       client.rooms.add(dm);
       client.accountData['m.direct'] = BasicEvent(
         type: 'm.direct',
@@ -1706,8 +1699,8 @@ void main() {
     test('a read marker without a read receipt is not a read, as on '
         'iPhone', () async {
       final pushed = message();
-      client.onCaughtUp = () {
-        caughtUp(room, lastEvent: pushed, unread: 1);
+      client.onCaughtUp = () async {
+        await caughtUp(room, lastEvent: pushed, unread: 1);
         room.roomAccountData['m.fully_read'] = BasicEvent(
           type: 'm.fully_read',
           content: {'event_id': r'$event'},
@@ -1724,7 +1717,7 @@ void main() {
       await pumpEventQueue();
       client.firstSyncReceived = Future<void>.value();
       final read = message();
-      caughtUp(room, lastEvent: read, unread: 0);
+      await caughtUp(room, lastEvent: read, unread: 0);
       client.resolved = read;
 
       expect(await handle(), IncomingPushOutcome.ignored);
@@ -1828,7 +1821,7 @@ void main() {
       await pumpEventQueue();
       expect(notifications.shown, isEmpty);
 
-      caughtUp(room, lastEvent: read, unread: 0);
+      await caughtUp(room, lastEvent: read, unread: 0);
       firstSync.complete();
 
       expect(await outcome, IncomingPushOutcome.ignored);
@@ -1838,7 +1831,7 @@ void main() {
     test('notifies a message its first sync shows unread', () async {
       final unread = message();
       client.firstSyncReceived = Future<void>.value();
-      caughtUp(room, lastEvent: unread, unread: 2);
+      await caughtUp(room, lastEvent: unread, unread: 2);
       client.resolved = unread;
 
       expect(await handle(), IncomingPushOutcome.message);
@@ -1848,7 +1841,7 @@ void main() {
         'wait', () async {
       client.firstSyncReceived = Completer<void>().future;
       final read = message();
-      caughtUp(
+      await caughtUp(
         room,
         lastEvent: buildTestEvent(
           room,

@@ -11,11 +11,9 @@ import 'package:sqflite_sqlcipher/sqflite.dart' as sqflite;
 
 import '../../async/background_work.dart';
 import '../../async/elapsed.dart';
-import '../../calls/matrixrtc/call_member_state.dart' show callMemberEventType;
 import '../../errors/best_effort.dart';
 import '../../errors/caught_errors.dart';
 import '../../files/file_system.dart';
-import '../../location/live_location_protocol.dart' show liveLocationStateType;
 import '../../network/app_http_client.dart';
 import '../../platform/platform_capabilities.dart';
 import '../../push/nse/session_exporter.dart';
@@ -204,10 +202,6 @@ Future<Client> _startClient(
       started.syncCoordinator = SyncCoordinator(started, syncRequests);
     }
     await vodInitFuture;
-
-    started.importantStateEvents
-      ..add(callMemberEventType)
-      ..add(liveLocationStateType);
 
     await started.restoreSession(waitForStoreLoad: waitForStoreLoad);
     if (kDebugMode) {

@@ -114,38 +114,48 @@ void main() {
     });
   });
 
-  test('reads the name and photo from a joined room, with no request', () {
-    final room = buildTestRoom(client)..partial = false;
-    room.setState(
-      User(
-        '@alex:example.org',
-        membership: 'join',
-        displayName: 'Alex',
-        avatarUrl: 'mxc://example.org/me',
-        room: room,
-      ),
+  test(
+    'reads the name and photo from a joined room, with no request',
+    () async {
+      final room = buildTestRoom(client);
+      await syncRoom(
+        room,
+        state: [
+          User(
+            '@alex:example.org',
+            membership: 'join',
+            displayName: 'Alex',
+            avatarUrl: 'mxc://example.org/me',
+            room: room,
+          ),
+        ],
+      );
+
+      final profile = ownProfileFromMemory(client);
+
+      expect(profile.name, 'Alex');
+      expect(profile.avatar, Uri.parse('mxc://example.org/me'));
+      expect(requests, 0);
+    },
+  );
+
+  test('skips rooms that are only invitations', () async {
+    final invite = buildTestRoom(
+      client,
+      id: '!invite:example.org',
+      membership: Membership.invite,
     );
-    client.rooms.add(room);
-
-    final profile = ownProfileFromMemory(client);
-
-    expect(profile.name, 'Alex');
-    expect(profile.avatar, Uri.parse('mxc://example.org/me'));
-    expect(requests, 0);
-  });
-
-  test('skips rooms that are only invitations', () {
-    final invite = buildTestRoom(client, id: '!invite:example.org')
-      ..membership = Membership.invite;
-    invite.setState(
-      User(
-        '@alex:example.org',
-        membership: 'invite',
-        displayName: 'Wrong',
-        room: invite,
-      ),
+    await syncRoom(
+      invite,
+      state: [
+        User(
+          '@alex:example.org',
+          membership: 'invite',
+          displayName: 'Wrong',
+          room: invite,
+        ),
+      ],
     );
-    client.rooms.add(invite);
 
     expect(ownProfileFromMemory(client).name, 'alex');
   });
@@ -158,7 +168,7 @@ void main() {
   });
 
   test('a joined room without your member event asks nobody', () async {
-    final room = buildTestRoom(client)..partial = false;
+    final room = buildTestRoom(client);
     client.rooms.add(room);
 
     expect(ownProfileFromMemory(client).name, 'alex');

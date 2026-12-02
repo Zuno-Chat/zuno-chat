@@ -9,7 +9,7 @@ void main() {
   testWidgets('the floating call window keeps clear of the composer', (
     tester,
   ) async {
-    final harness = RoomPageHarness();
+    final harness = await RoomPageHarness.create();
     await harness.pumpRoomPage(tester);
 
     expect(

@@ -18,25 +18,28 @@ void main() {
   late List<String?> asked;
   late FutureOr<GetSpaceHierarchyResponse> Function(String? from) answer;
 
-  Room space(Client client) {
-    final room = buildTestRoom(client, id: _club)..membership = Membership.join;
-    room.setState(
-      buildTestEvent(
-        room,
-        eventId: r'$create',
-        senderId: _me,
-        type: EventTypes.RoomCreate,
-        stateKey: '',
-        content: {'type': RoomCreationTypes.mSpace},
-      ),
+  Future<Room> space(Client client) async {
+    final room = buildTestRoom(client, id: _club);
+    await syncRoom(
+      room,
+      state: [
+        buildTestEvent(
+          room,
+          eventId: r'$create',
+          senderId: _me,
+          type: EventTypes.RoomCreate,
+          stateKey: '',
+          content: {'type': RoomCreationTypes.mSpace},
+        ),
+      ],
     );
-    client.rooms.add(room);
     return room;
   }
 
-  void list(List<String> ids) {
-    for (final id in ids) {
-      club.setState(
+  Future<void> list(List<String> ids) => syncRoom(
+    club,
+    state: [
+      for (final id in ids)
         buildTestEvent(
           club,
           eventId: '\$child-$id',
@@ -47,13 +50,10 @@ void main() {
             'via': ['example.org'],
           },
         ),
-      );
-    }
-  }
-
-  void join(String id) => client.rooms.add(
-    buildTestRoom(client, id: id)..membership = Membership.join,
+    ],
   );
+
+  void join(String id) => client.rooms.add(buildTestRoom(client, id: id));
 
   Map<String, Object?> chunk(String id, {String? type}) => {
     'room_id': id,
@@ -87,11 +87,11 @@ void main() {
     for (final room in feed.rooms!) room.roomId,
   ];
 
-  setUp(() {
+  setUp(() async {
     client = buildTestClient(userId: _me);
-    club = space(client);
+    club = await space(client);
     asked = [];
-    list(['!a:example.org', '!b:example.org', '!c:example.org']);
+    await list(['!a:example.org', '!b:example.org', '!c:example.org']);
   });
 
   group('the first page', () {
@@ -145,8 +145,8 @@ void main() {
       );
       client.baseUri = Uri.parse('https://example.org');
       client.bearerToken = 'test-token';
-      club = space(client);
-      list(['!a:example.org', '!b:example.org']);
+      club = await space(client);
+      await list(['!a:example.org', '!b:example.org']);
       final rooms = JoinableRoomsFeed(club, loadPage: communityRoomsPage);
       addTearDown(rooms.dispose);
 

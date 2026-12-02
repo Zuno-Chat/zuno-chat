@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/encryption/utils/pickle_key.dart';
@@ -10,6 +9,7 @@ import 'package:vodozemac/vodozemac.dart' as vod;
 import 'package:zuno/core/matrix/client/matrix_client_provider.dart';
 import 'package:zuno/core/push/nse/session_exporter.dart';
 
+import '../../../../tool/ci/vodozemac_library.dart';
 import '../../../helpers/fake_matrix.dart';
 import '../../../helpers/fake_megolm_sessions.dart';
 import '../../../helpers/fixtures.dart';
@@ -59,26 +59,6 @@ class _HookedDatabase extends SessionStoreFakeDatabaseApi
 
   @override
   final InboundSessionEvents inboundSessionEvents;
-}
-
-final Object _needsMacLibrary = Platform.isMacOS
-    ? false
-    : 'needs the macOS vodozemac build';
-
-String _macLibrary() {
-  final config = jsonDecode(
-    File('.dart_tool/package_config.json').readAsStringSync(),
-  ) as Map<String, dynamic>;
-  final package = (config['packages'] as List)
-      .cast<Map<String, dynamic>>()
-      .firstWhere((package) => package['name'] == 'flutter_vodozemac');
-  final root = Directory('.dart_tool').absolute.uri
-      .resolve('${package['rootUri']}/');
-  return root
-      .resolve(
-        'macos/flutter_vodozemac/flutter_vodozemac.xcframework/macos-arm64_x86_64/',
-      )
-      .toFilePath();
 }
 
 String _indexes(Map<int, int> decrypted) => jsonEncode({
@@ -452,13 +432,18 @@ void main() {
       exporter.sessionStored(roomId: room.id, sessionId: 's1', content: '{}');
 
       final denied = await exporter.roomFields(room, allowed: false);
-      room.lastEvent = Event(
-        type: EventTypes.Message,
-        content: {'body': 'old'},
-        senderId: '@a:zuno.im',
-        eventId: r'$old',
-        originServerTs: now.subtract(const Duration(days: 31)),
-        room: room,
+      await syncRoom(
+        room,
+        timeline: [
+          Event(
+            type: EventTypes.Message,
+            content: {'body': 'old'},
+            senderId: '@a:zuno.im',
+            eventId: r'$old',
+            originServerTs: now.subtract(const Duration(days: 31)),
+            room: room,
+          ),
+        ],
       );
       final idle = await exporter.roomFields(room, allowed: true);
 
@@ -780,13 +765,13 @@ void main() {
     );
   });
 
-  group('with the real library', skip: _needsMacLibrary, () {
+  group('with the real library', () {
     late Map<String, dynamic> golden;
 
     setUpAll(() async {
       golden = pushFixture('megolm_golden_v1.json');
       if (vod.isInitialized()) return;
-      await vod.init(libraryPath: _macLibrary(), stem: 'flutter_vodozemac');
+      await vod.init(libraryPath: fetchedVodozemacLibrary());
     });
 
     test(

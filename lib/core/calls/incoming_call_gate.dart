@@ -99,9 +99,11 @@ class IncomingCallGate extends Notifier<void> {
       ),
     );
     ref.read(resolvedCallIdsProvider.notifier).markResolved(call.callId);
-    final callerName = call.room
-        .unsafeGetUserFromMemoryOrFallback(call.callerId)
-        .calcDisplayname();
+    final callerName =
+        call.callerName ??
+        call.room
+            .unsafeGetUserFromMemoryOrFallback(call.callerId)
+            .calcDisplayname();
     globalScaffoldMessengerKey.currentState?.say(
       deviceLocalizations().callsMissedCallFrom(callerName),
     );

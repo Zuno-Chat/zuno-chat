@@ -1,4 +1,3 @@
-import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 
@@ -129,10 +128,10 @@ final _cases = <_Case>[
   ),
   _Case(
     'redacted message',
-    build: (room) => _msg(room, {'msgtype': MessageTypes.Text, 'body': 'hello'})
-      ..setRedactionEvent(
-        buildTestEvent(room, eventId: r'$r', senderId: '@a:x'),
-      ),
+    build: (room) => redactedTestEvent(
+      _msg(room, {'msgtype': MessageTypes.Text, 'body': 'hello'}),
+      senderId: '@a:x',
+    ),
     visible: true,
     visibleWhenShowingHidden: true,
     kind: MessageKind.deleted,
@@ -366,17 +365,17 @@ final _cases = <_Case>[
   ),
   _Case(
     'a removed room update, which is no deleted message',
-    build: (room) =>
-        buildTestEvent(
-          room,
-          eventId: r'$e',
-          senderId: '@a:x',
-          type: EventTypes.RoomName,
-          stateKey: '',
-          content: {'name': 'Book club'},
-        )..setRedactionEvent(
-          buildTestEvent(room, eventId: r'$r', senderId: '@a:x'),
-        ),
+    build: (room) => redactedTestEvent(
+      buildTestEvent(
+        room,
+        eventId: r'$e',
+        senderId: '@a:x',
+        type: EventTypes.RoomName,
+        stateKey: '',
+        content: {'name': 'Book club'},
+      ),
+      senderId: '@a:x',
+    ),
     visible: false,
     visibleWhenShowingHidden: true,
     kind: MessageKind.nonMessage,
@@ -463,19 +462,12 @@ void main() {
   late Client client;
   late Room room;
 
-  setUp(() {
+  setUp(() async {
     client = buildTestClient(userId: '@me:x');
     room = buildTestRoom(client);
-    room.setState(
-      Event(
-        eventId: r'$m',
-        type: EventTypes.RoomMember,
-        senderId: '@a:x',
-        stateKey: '@a:x',
-        originServerTs: clock.now(),
-        content: {'membership': 'join', 'displayname': 'Ada'},
-        room: room,
-      ),
+    await syncRoom(
+      room,
+      state: [User('@a:x', membership: 'join', displayName: 'Ada', room: room)],
     );
   });
 
@@ -615,7 +607,7 @@ void main() {
       final db = StoredEventsFakeDatabaseApi();
       final edits = buildTestRoom(
         buildTestClient(userId: '@me:x', database: db),
-      )..partial = false;
+      );
       db.events = editedPhoto(edits, originalExtra: originalExtra);
       final timeline = await edits.getTimeline();
       addTearDown(timeline.cancelSubscriptions);

@@ -10,49 +10,35 @@ import 'package:zuno/core/matrix/rooms/room_access.dart';
 import '../../../helpers/fake_http.dart';
 import '../../../helpers/fake_matrix.dart';
 
-void setJoinRule(Room room, String rule) => room.setState(
-  buildTestEvent(
-    room,
-    eventId: r'$join',
-    senderId: '@creator:example.org',
-    type: EventTypes.RoomJoinRules,
-    stateKey: '',
-    content: {'join_rule': rule},
-  ),
-);
-
-void setPowerLevels(Room room, Map<String, Object?> content) => room.setState(
-  buildTestEvent(
-    room,
-    eventId: r'$powerlevels',
-    senderId: '@creator:example.org',
-    type: EventTypes.RoomPowerLevels,
-    stateKey: '',
-    content: content,
-  ),
-);
-
 void main() {
   group('roomAccessOf', () {
     for (final (name, rule, access) in [
-      ('reads a public join rule as public', 'public', RoomAccess.public),
-      ('reads an invite join rule as private', 'invite', RoomAccess.private),
+      (
+        'reads a public join rule as public',
+        JoinRules.public,
+        RoomAccess.public,
+      ),
+      (
+        'reads an invite join rule as private',
+        JoinRules.invite,
+        RoomAccess.private,
+      ),
       (
         'reads a join rule restricted to a community as community',
-        'restricted',
+        JoinRules.restricted,
         RoomAccess.community,
       ),
       (
         'reads knock-restricted as community too',
-        'knock_restricted',
+        JoinRules.knockRestricted,
         RoomAccess.community,
       ),
-      ('reads knock as ask to join', 'knock', RoomAccess.askToJoin),
+      ('reads knock as ask to join', JoinRules.knock, RoomAccess.askToJoin),
       ('treats a missing join rule as private', null, RoomAccess.private),
     ]) {
-      test(name, () {
+      test(name, () async {
         final room = buildTestRoom(buildTestClient(userId: '@me:example.org'));
-        if (rule != null) setJoinRule(room, rule);
+        if (rule != null) await setJoinRule(room, rule);
 
         expect(roomAccessOf(room), access);
       });
@@ -61,14 +47,12 @@ void main() {
 
   group('allowedRoomIdsOf', () {
     test('reads the rooms whose members may join, skipping anything '
-        'else', () {
+        'else', () async {
       final room = buildTestRoom(buildTestClient(userId: '@me:example.org'));
-      room.setState(
-        StrippedStateEvent(
-          type: EventTypes.RoomJoinRules,
-          senderId: '@admin:example.org',
-          stateKey: '',
-          content: {
+      await syncRoom(
+        room,
+        state: [
+          roomState(room, EventTypes.RoomJoinRules, {
             'join_rule': 'restricted',
             'allow': [
               {'type': 'm.room_membership', 'room_id': '!club:example.org'},
@@ -77,8 +61,8 @@ void main() {
               'junk',
               {'type': 'm.room_membership', 'room_id': '!hall:example.org'},
             ],
-          },
-        ),
+          }, senderId: '@admin:example.org'),
+        ],
       );
 
       expect(allowedRoomIdsOf(room), [
@@ -87,9 +71,9 @@ void main() {
       ]);
     });
 
-    test('a room without an allow list allows no room', () {
+    test('a room without an allow list allows no room', () async {
       final room = buildTestRoom(buildTestClient(userId: '@me:example.org'));
-      setJoinRule(room, 'public');
+      await setJoinRule(room, JoinRules.public);
 
       expect(allowedRoomIdsOf(room), isEmpty);
     });
@@ -114,28 +98,28 @@ void main() {
   });
 
   group('canChangeRoomAccess', () {
-    test('admins of a group can', () {
+    test('admins of a group can', () async {
       final room = buildTestRoom(buildTestClient(userId: '@me:example.org'));
-      setPowerLevels(room, {
+      await setPowerLevels(room, {
         'users': {'@me:example.org': 100},
       });
 
       expect(canChangeRoomAccess(room), isTrue);
     });
 
-    test('moderators cannot', () {
+    test('moderators cannot', () async {
       final room = buildTestRoom(buildTestClient(userId: '@me:example.org'));
-      setPowerLevels(room, {
+      await setPowerLevels(room, {
         'users': {'@me:example.org': 50},
       });
 
       expect(canChangeRoomAccess(room), isFalse);
     });
 
-    test('nobody can in a direct chat', () {
+    test('nobody can in a direct chat', () async {
       final client = buildTestClient(userId: '@me:example.org');
       final room = buildTestRoom(client);
-      setPowerLevels(room, {
+      await setPowerLevels(room, {
         'users': {'@me:example.org': 100},
       });
       client.accountData['m.direct'] = BasicEvent(
@@ -172,34 +156,37 @@ void main() {
       client.baseUri = Uri.parse('https://example.org');
       client.bearerToken = 'test-token';
       room = buildTestRoom(client);
+      client.rooms.add(room);
     });
 
-    Room addListingCommunity(String id, {required String sender}) {
-      final community = buildTestRoom(room.client, id: id)
-        ..membership = Membership.join;
-      community.setState(
-        buildTestEvent(
-          community,
-          eventId: r'$create',
-          senderId: sender,
-          type: EventTypes.RoomCreate,
-          stateKey: '',
-          content: {'type': 'm.space'},
-        ),
+    Future<Room> addListingCommunity(
+      String id, {
+      required String sender,
+    }) async {
+      final community = buildTestRoom(room.client, id: id);
+      await syncRoom(
+        community,
+        state: [
+          buildTestEvent(
+            community,
+            eventId: r'$create',
+            senderId: sender,
+            type: EventTypes.RoomCreate,
+            stateKey: '',
+            content: {'type': 'm.space'},
+          ),
+          buildTestEvent(
+            community,
+            eventId: r'$child',
+            senderId: sender,
+            type: EventTypes.SpaceChild,
+            stateKey: room.id,
+            content: {
+              'via': ['example.org'],
+            },
+          ),
+        ],
       );
-      community.setState(
-        buildTestEvent(
-          community,
-          eventId: r'$child',
-          senderId: sender,
-          type: EventTypes.SpaceChild,
-          stateKey: room.id,
-          content: {
-            'via': ['example.org'],
-          },
-        ),
-      );
-      room.client.rooms.add(community);
       return community;
     }
 
@@ -216,7 +203,7 @@ void main() {
     });
 
     test('private sets an invite join rule, then unlists the room', () async {
-      setJoinRule(room, 'public');
+      await setJoinRule(room, JoinRules.public);
 
       await setRoomAccess(room, RoomAccess.private);
 
@@ -229,23 +216,26 @@ void main() {
 
     test('community opens the room to members of its communities, then '
         'unlists it', () async {
-      final club = addListingCommunity(
+      final club = await addListingCommunity(
         '!club:example.org',
         sender: '@me:example.org',
       );
-      room.setState(
-        buildTestEvent(
-          room,
-          eventId: r'$parent',
-          senderId: '@me:example.org',
-          type: EventTypes.SpaceParent,
-          stateKey: club.id,
-          content: {
-            'via': ['example.org'],
-          },
-        ),
+      await syncRoom(
+        room,
+        state: [
+          buildTestEvent(
+            room,
+            eventId: r'$parent',
+            senderId: '@me:example.org',
+            type: EventTypes.SpaceParent,
+            stateKey: club.id,
+            content: {
+              'via': ['example.org'],
+            },
+          ),
+        ],
       );
-      setJoinRule(room, 'public');
+      await setJoinRule(room, JoinRules.public);
 
       await setRoomAccess(room, RoomAccess.community);
 
@@ -262,7 +252,7 @@ void main() {
     });
 
     test('ask to join lets people knock, then unlists the room', () async {
-      setJoinRule(room, 'restricted');
+      await setJoinRule(room, JoinRules.restricted);
 
       await setRoomAccess(room, RoomAccess.askToJoin);
 
@@ -283,7 +273,7 @@ void main() {
 
     test('a community listing the room without the room naming it is never '
         'let in', () async {
-      addListingCommunity(
+      await addListingCommunity(
         '!mallory:example.org',
         sender: '@mallory:example.org',
       );
@@ -413,11 +403,6 @@ void main() {
     );
 
     test('a direct chat is encrypted and readable from the invite', () async {
-      client.rooms.add(
-        buildTestRoom(client, id: '!new:example.org')
-          ..membership = Membership.join,
-      );
-
       final roomId = await startEncryptedDirectChat(client, '@bob:example.org');
 
       expect(roomId, '!new:example.org');

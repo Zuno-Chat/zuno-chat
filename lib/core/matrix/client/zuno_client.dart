@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart' show Request;
 import 'package:matrix/matrix.dart';
 
+import '../../calls/matrixrtc/call_member_state.dart' show callMemberEventType;
+import '../../location/live_location_protocol.dart' show liveLocationStateType;
 import '../http/typed_server_answers.dart';
 import '../sending/send_keep_awake.dart';
 import '../sync/sync_coordinator.dart';
@@ -14,6 +16,8 @@ Future<void>? syncForKey(Client client, {required Duration wait}) {
       : client.oneShotSync(timeout: wait);
   return sync?.then<void>((_) {}, onError: (_) {});
 }
+
+const zunoImportantStateEvents = {callMemberEventType, liveLocationStateType};
 
 class ZunoClient extends Client with TypedServerAnswers {
   ZunoClient(
@@ -28,7 +32,7 @@ class ZunoClient extends Client with TypedServerAnswers {
     this.appClient = true,
     this.lease,
     this.keepAwake,
-  });
+  }) : super(importantStateEvents: {...zunoImportantStateEvents});
 
   final bool appClient;
   final ClientLease? lease;

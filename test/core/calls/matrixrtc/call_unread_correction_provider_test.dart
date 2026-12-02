@@ -149,27 +149,29 @@ void main() {
 
   test('a room read on another device drops its correction, so the next '
       'message shows', () async {
-    room.notificationCount = 1;
+    await syncRoom(room, notificationCount: 1);
     await receive({'msgtype': callInviteMsgtype});
     expect(shown(), 0);
 
-    room.notificationCount = 0;
-    await sync();
-    room.notificationCount = 1;
+    await syncRoom(room, notificationCount: 0);
+    await pumpEventQueue();
+    await syncRoom(room, notificationCount: 1);
+    await pumpEventQueue();
 
     expect(shown(), 1);
   });
 
   test('a room read elsewhere while a new hidden message arrives keeps only '
       'what the server still counts', () async {
-    room.notificationCount = 1;
+    await syncRoom(room, notificationCount: 1);
     await receive({'msgtype': callInviteMsgtype});
 
     await receive({'msgtype': callInviteMsgtype});
-    room.notificationCount = 1;
-    await sync();
+    await syncRoom(room, notificationCount: 1);
+    await pumpEventQueue();
     expect(shown(), 0);
-    room.notificationCount = 2;
+    await syncRoom(room, notificationCount: 2);
+    await pumpEventQueue();
 
     expect(shown(), 1);
   });

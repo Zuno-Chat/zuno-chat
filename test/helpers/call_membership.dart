@@ -6,7 +6,7 @@ import 'package:zuno/core/calls/matrixrtc/call_removed_event.dart';
 
 import 'fake_matrix.dart';
 
-void joinCall(
+Future<void> joinCall(
   Room room, {
   required String userId,
   required String deviceId,
@@ -14,16 +14,23 @@ void joinCall(
   String kind = 'voice',
   Duration expiresIn = const Duration(seconds: 30),
   int createdAtMs = 0,
-}) => room.setState(
-  callMemberEvent(
-    room,
-    userId: userId,
-    deviceId: deviceId,
-    callId: callId,
-    kind: kind,
-    expiresIn: expiresIn,
-    createdAtMs: createdAtMs,
-  ),
+  Map<String, Object?> fociActive = const {},
+  String? eventId,
+}) => syncRoom(
+  room,
+  state: [
+    callMemberEvent(
+      room,
+      userId: userId,
+      deviceId: deviceId,
+      callId: callId,
+      kind: kind,
+      expiresIn: expiresIn,
+      createdAtMs: createdAtMs,
+      fociActive: fociActive,
+      eventId: eventId,
+    ),
+  ],
 );
 
 Event callMemberEvent(
@@ -56,44 +63,53 @@ Event callMemberEvent(
   },
 );
 
-void leaveCalls(Room room, {required String userId}) => room.setState(
-  buildTestEvent(
-    room,
-    eventId: '\$left-$userId',
-    senderId: userId,
-    stateKey: userId,
-    type: callMemberEventType,
-    content: {'memberships': <Object?>[]},
-  ),
+Future<void> leaveCalls(Room room, {required String userId}) => syncRoom(
+  room,
+  state: [
+    buildTestEvent(
+      room,
+      eventId: '\$left-$userId',
+      senderId: userId,
+      stateKey: userId,
+      type: callMemberEventType,
+      content: {'memberships': <Object?>[]},
+    ),
+  ],
 );
 
-void hangUpFromCall(
+Future<void> hangUpFromCall(
   Room room, {
   required String userId,
   required String callId,
-}) => room.setState(
-  buildTestEvent(
-    room,
-    eventId: '\$hung-up-$userId-$callId',
-    senderId: userId,
-    stateKey: userId,
-    type: callMemberEventType,
-    content: leavingCallMembership(callId),
-  ),
+}) => syncRoom(
+  room,
+  state: [
+    buildTestEvent(
+      room,
+      eventId: '\$hung-up-$userId-$callId',
+      senderId: userId,
+      stateKey: userId,
+      type: callMemberEventType,
+      content: leavingCallMembership(callId),
+    ),
+  ],
 );
 
-void setCallRemoval(
+Future<void> setCallRemoval(
   Room room,
   String userId, {
   required String by,
   String callId = 'call1',
-}) => room.setState(
-  buildTestEvent(
-    room,
-    eventId: '\$removed-$userId-$callId',
-    senderId: by,
-    type: callRemovedEventType,
-    stateKey: callRemovedStateKey(userId),
-    content: {'call_id': callId},
-  ),
+}) => syncRoom(
+  room,
+  state: [
+    buildTestEvent(
+      room,
+      eventId: '\$removed-$userId-$callId',
+      senderId: by,
+      type: callRemovedEventType,
+      stateKey: callRemovedStateKey(userId),
+      content: {'call_id': callId},
+    ),
+  ],
 );

@@ -18,12 +18,12 @@ import '../../../helpers/fake_live_location.dart';
 void main() {
   late LiveLocationHarness harness;
 
-  setUp(() {
-    harness = LiveLocationHarness();
+  setUp(() async {
+    harness = await LiveLocationHarness.create();
     setSelfSignedTestDevices(harness.client, '@alex:x', ['PHONE']);
     setSelfSignedTestDevices(harness.client, '@bea:x', ['TABLET']);
-    harness.member('@alex:x', 'Alex');
-    harness.member('@bea:x', 'Bea');
+    await harness.member('@alex:x', 'Alex');
+    await harness.member('@bea:x', 'Bea');
   });
 
   tearDown(() => harness.dispose());
@@ -80,8 +80,8 @@ void main() {
   testWidgets('lists everyone who shares with how fresh they are', (
     tester,
   ) async {
-    harness.shareFrom('@alex:x');
-    harness.shareFrom('@bea:x', deviceId: 'TABLET');
+    await harness.shareFrom('@alex:x');
+    await harness.shareFrom('@bea:x', deviceId: 'TABLET');
     harness.positionFrom('@alex:x', deviceId: 'PHONE');
     await tester.pump();
 
@@ -111,7 +111,7 @@ void main() {
   });
 
   testWidgets('watches the room while open', (tester) async {
-    harness.shareFrom('@bea:x', deviceId: 'TABLET');
+    await harness.shareFrom('@bea:x', deviceId: 'TABLET');
 
     await pumpMap(tester);
 
@@ -126,9 +126,9 @@ void main() {
     const munich = GeoUri(latitude: 48.137, longitude: 11.575);
     const berlinNorth = GeoUri(latitude: 52.574, longitude: 13.405);
 
-    void bothShare() {
-      harness.shareFrom('@alex:x');
-      harness.shareFrom('@bea:x', deviceId: 'TABLET');
+    Future<void> bothShare() async {
+      await harness.shareFrom('@alex:x');
+      await harness.shareFrom('@bea:x', deviceId: 'TABLET');
       final earlier = clock.now().subtract(const Duration(seconds: 30));
       harness.positionFrom(
         '@alex:x',
@@ -145,7 +145,7 @@ void main() {
     }
 
     testWidgets('zooms out far enough to see everyone sharing', (tester) async {
-      bothShare();
+      await bothShare();
       await tester.pump();
       await pumpMap(tester);
 
@@ -156,7 +156,7 @@ void main() {
     });
 
     testWidgets('a lone sharer keeps the map at city scale', (tester) async {
-      harness.shareFrom('@bea:x', deviceId: 'TABLET');
+      await harness.shareFrom('@bea:x', deviceId: 'TABLET');
       harness.positionFrom('@bea:x', deviceId: 'TABLET', geo: berlin);
       await tester.pump();
       await pumpMap(tester);
@@ -165,7 +165,7 @@ void main() {
     });
 
     testWidgets('pans no further than the people sharing', (tester) async {
-      bothShare();
+      await bothShare();
       await tester.pump();
       await pumpMap(tester);
 
@@ -181,7 +181,7 @@ void main() {
     testWidgets('waits for a first location before showing a map', (
       tester,
     ) async {
-      harness.shareFrom('@bea:x', deviceId: 'TABLET');
+      await harness.shareFrom('@bea:x', deviceId: 'TABLET');
 
       await pumpMap(tester);
 
@@ -190,7 +190,7 @@ void main() {
     });
 
     testWidgets('opens on the person it was asked to show', (tester) async {
-      bothShare();
+      await bothShare();
       await tester.pump();
 
       await pumpMap(tester, focus: '@bea:x');
@@ -200,7 +200,7 @@ void main() {
     });
 
     testWidgets('follows that person as they move', (tester) async {
-      bothShare();
+      await bothShare();
       await tester.pump();
       await pumpMap(tester, focus: '@alex:x');
 
@@ -211,7 +211,7 @@ void main() {
     });
 
     testWidgets('stops following once the map is dragged', (tester) async {
-      bothShare();
+      await bothShare();
       await tester.pump();
       await pumpMap(tester, focus: '@alex:x');
 
@@ -227,7 +227,7 @@ void main() {
     testWidgets('a tap in the list goes to that person and follows again', (
       tester,
     ) async {
-      bothShare();
+      await bothShare();
       await tester.pump();
       await pumpMap(tester, focus: '@alex:x');
       await tester.drag(find.byType(FlutterMap), const Offset(0, 120));
@@ -248,7 +248,7 @@ void main() {
     testWidgets('a stale sharer shows as updating until a fresh fix lands', (
       tester,
     ) async {
-      harness.shareFrom('@bea:x', deviceId: 'TABLET');
+      await harness.shareFrom('@bea:x', deviceId: 'TABLET');
       harness.positionFrom(
         '@bea:x',
         deviceId: 'TABLET',
@@ -286,7 +286,7 @@ void main() {
     });
 
     Future<void> beaShares() async {
-      harness.shareFrom('@bea:x', deviceId: 'TABLET');
+      await harness.shareFrom('@bea:x', deviceId: 'TABLET');
       harness.positionFrom('@bea:x', deviceId: 'TABLET', geo: berlin);
     }
 

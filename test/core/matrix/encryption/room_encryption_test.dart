@@ -14,11 +14,11 @@ void main() {
   late Client client;
   late Room room;
 
-  void openRoom({bool encrypting = true}) {
+  Future<void> openRoom({bool encrypting = true}) async {
     db = StoredEventsFakeDatabaseApi();
     client = buildTestClient(userId: _me, database: db, encrypting: encrypting);
-    room = buildTestRoom(client)..partial = false;
-    encryptRoom(room);
+    room = buildTestRoom(client);
+    await encryptRoom(room);
   }
 
   setUp(openRoom);
@@ -28,19 +28,23 @@ void main() {
     String sender = _bob,
     bool encrypted = false,
     Map<String, Object?>? content,
+    EventStatus status = EventStatus.synced,
   }) => buildTestEvent(
     room,
     eventId: id,
     senderId: sender,
     originServerTs: DateTime(2026, 10, 28, 12),
-    status: EventStatus.synced,
+    status: status,
     encrypted: encrypted,
     content: content ?? {'msgtype': 'm.text', 'body': 'hi'},
   );
 
-  Event localCopy({String sender = _me}) => text(r'$m', sender: sender)
-    ..status = EventStatus.sending
-    ..unsigned = {messageSendingStatusKey: EventStatus.sending.intValue};
+  Event localCopy({
+    String sender = _me,
+    EventStatus status = EventStatus.sending,
+  }) =>
+      text(r'$m', sender: sender, status: status)
+        ..unsigned = {messageSendingStatusKey: EventStatus.sending.intValue};
 
   Event edit(String target, {bool encrypted = false}) => text(
     r'$e',
@@ -69,13 +73,13 @@ void main() {
   });
 
   test('nothing in an unencrypted chat is marked', () async {
-    room = buildTestRoom(client, id: '!plain:example.org')..partial = false;
+    room = buildTestRoom(client, id: '!plain:example.org');
 
     expect(await inClear([text(r'$m')]), isFalse);
   });
 
   test('a message that cannot be decrypted is not marked', () async {
-    openRoom(encrypting: false);
+    await openRoom(encrypting: false);
 
     expect(
       await inClear([lockedTestEvent(room, eventId: r'$m', senderId: _bob)]),
@@ -84,8 +88,7 @@ void main() {
   });
 
   test('a deleted message is not marked', () async {
-    final deleted = text(r'$m')
-      ..setRedactionEvent(buildTestRedaction(room, r'$m', senderId: _bob));
+    final deleted = redactedTestEvent(text(r'$m'), senderId: _bob);
 
     expect(await inClear([deleted]), isFalse);
   });
@@ -109,13 +112,13 @@ void main() {
     });
 
     test('is marked from a device that cannot encrypt', () async {
-      openRoom(encrypting: false);
+      await openRoom(encrypting: false);
 
       expect(await inClear([localCopy()]), isTrue);
     });
 
     test('is not marked when it outlives the synced copy', () async {
-      final raced = localCopy()..status = EventStatus.synced;
+      final raced = localCopy(status: EventStatus.synced);
 
       expect(await inClear([raced]), isFalse);
     });

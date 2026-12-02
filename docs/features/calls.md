@@ -878,7 +878,8 @@ sequenceDiagram
   push, or takes it back only when the call must not ring at all (signed
   out, my own call, a room where I cannot join calls, a call already over),
   never because I'm busy, so a waiting call keeps its ring. A room this
-  device does not know yet is named from the payload.
+  device does not know yet is named from the payload, which the incoming
+  call carries, since that room has no state to hold it.
 - **With Zuno in front, a server ring goes through `IncomingCallGate`**
   like an invite from sync, one ring per call whichever arrives first.
 - **The call's message push still rings too**, and is the only ring under

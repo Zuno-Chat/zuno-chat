@@ -59,13 +59,16 @@ class RoomPageHarness {
   late ProviderContainer container;
   late final Room room;
 
-  RoomPageHarness({
+  RoomPageHarness._({
     StoredEventsFakeDatabaseApi? db,
     this.capabilities,
     this.overrides = const [],
     this.encrypting = false,
     this.sendsGiveUpAtOnce = false,
     this.preferences = const {},
+    String? prevBatch,
+    Membership membership = Membership.join,
+    bool partial = false,
   }) : db = db ?? StoredEventsFakeDatabaseApi() {
     installRoomOpeningChannels();
 
@@ -103,39 +106,61 @@ class RoomPageHarness {
     );
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
-    room = buildTestRoom(client)..partial = false;
-    room.setState(
-      User(
-        '@bob:example.org',
-        membership: 'join',
-        displayName: 'Bob',
-        room: room,
-      ),
-    );
-    room.setState(
-      User(
-        '@me:example.org',
-        membership: 'join',
-        displayName: 'Me',
-        room: room,
-      ),
-    );
-    client.rooms.add(room);
+    room = Room(
+      id: '!room:example.org',
+      client: client,
+      prev_batch: prevBatch,
+      membership: membership,
+    )..partial = partial;
   }
 
-  void blockPosting() => room.setState(
-    buildTestEvent(
+  static Future<RoomPageHarness> create({
+    StoredEventsFakeDatabaseApi? db,
+    PlatformCapabilities? capabilities,
+    List<Override> overrides = const [],
+    bool encrypting = false,
+    bool sendsGiveUpAtOnce = false,
+    Map<String, Object> preferences = const {},
+    String? prevBatch,
+    Membership membership = Membership.join,
+    bool partial = false,
+  }) async {
+    final harness = RoomPageHarness._(
+      db: db,
+      capabilities: capabilities,
+      overrides: overrides,
+      encrypting: encrypting,
+      sendsGiveUpAtOnce: sendsGiveUpAtOnce,
+      preferences: preferences,
+      prevBatch: prevBatch,
+      membership: membership,
+      partial: partial,
+    );
+    final room = harness.room;
+    await syncRoom(
       room,
-      eventId: r'$pl',
-      senderId: '@bob:example.org',
-      type: EventTypes.RoomPowerLevels,
-      stateKey: '',
-      content: {
-        'events_default': 50,
-        'users': {'@bob:example.org': 100},
-      },
-    ),
-  );
+      state: [
+        User(
+          '@bob:example.org',
+          membership: 'join',
+          displayName: 'Bob',
+          room: room,
+        ),
+        User(
+          '@me:example.org',
+          membership: 'join',
+          displayName: 'Me',
+          room: room,
+        ),
+      ],
+    );
+    return harness;
+  }
+
+  Future<void> blockPosting() => setPowerLevels(room, {
+    'events_default': 50,
+    'users': {'@bob:example.org': 100},
+  }, senderId: '@bob:example.org');
 
   Event message(String id, {String body = 'hello', DateTime? at}) =>
       buildTestEvent(
@@ -147,8 +172,7 @@ class RoomPageHarness {
         content: {'msgtype': 'm.text', 'body': body},
       );
 
-  void addChat(String id, String name) =>
-      client.rooms.add(namedRoom(client, id, name));
+  Future<void> addChat(String id, String name) => namedRoom(client, id, name);
 
   List<Map<String, Object?>> sentTo(String roomId) => [
     for (final request in httpRequests)

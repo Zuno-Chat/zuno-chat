@@ -98,16 +98,13 @@ void main() {
       deviceId: 'PHONE',
       database: database,
     )..homeserver = Uri.parse('https://zuno.im');
-    room = Room(id: '!r:zuno.im', client: client, membership: Membership.join)
-      ..setState(
-        StrippedStateEvent(
-          type: EventTypes.RoomName,
-          senderId: '@mwong:zuno.im',
-          stateKey: '',
-          content: {'name': 'Design team'},
-        ),
-      );
-    client.rooms.add(room);
+    room = Room(id: '!r:zuno.im', client: client);
+    await syncRoom(
+      room,
+      state: [
+        roomState(room, EventTypes.RoomName, {'name': 'Design team'}),
+      ],
+    );
     publisher = ReadModelPublisher();
     await publisher.start(client, _meta);
     calls.clear();

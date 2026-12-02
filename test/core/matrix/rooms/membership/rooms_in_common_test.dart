@@ -15,7 +15,7 @@ void main() {
   late Map<String, Object?> versions;
   late List<Map<String, Object?>> pages;
 
-  setUp(() {
+  setUp(() async {
     requests = [];
     versions = {
       'versions': ['v1.17'],
@@ -40,21 +40,29 @@ void main() {
     );
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
-    here = namedRoom(client, '!here:example.org', 'Here');
-    client.rooms.add(here);
+    here = await namedRoom(client, '!here:example.org', 'Here');
   });
 
-  Room addRoom(String id, String name, {DateTime? active}) {
-    final room = namedRoom(client, id, name);
+  Future<Room> addRoom(
+    String id,
+    String name, {
+    DateTime? active,
+    Membership membership = Membership.join,
+  }) async {
+    final room = await namedRoom(client, id, name, membership: membership);
     if (active != null) {
-      room.lastEvent = buildTestEvent(
+      await syncRoom(
         room,
-        eventId: '\$last-$id',
-        senderId: '@ann:example.org',
-        originServerTs: active,
+        timeline: [
+          buildTestEvent(
+            room,
+            eventId: '\$last-$id',
+            senderId: '@ann:example.org',
+            originServerTs: active,
+          ),
+        ],
       );
     }
-    client.rooms.add(room);
     return room;
   }
 
@@ -62,8 +70,8 @@ void main() {
       requests.where((r) => r.url.path.endsWith('/mutual_rooms'));
 
   test('lists the other rooms you share, newest activity first', () async {
-    addRoom('!old:example.org', 'Old', active: DateTime(2026, 1, 1));
-    addRoom('!new:example.org', 'New', active: DateTime(2026, 6, 1));
+    await addRoom('!old:example.org', 'Old', active: DateTime(2026, 1, 1));
+    await addRoom('!new:example.org', 'New', active: DateTime(2026, 6, 1));
     pages.add({
       'joined': ['!here:example.org', '!old:example.org', '!new:example.org'],
       'count': 3,
@@ -82,26 +90,33 @@ void main() {
   });
 
   test('leaves out chats, communities and rooms Zuno does not know', () async {
-    addRoom('!group:example.org', 'Group');
-    final chat = addRoom('!chat:example.org', 'Chat');
+    await addRoom('!group:example.org', 'Group');
+    final chat = await addRoom('!chat:example.org', 'Chat');
     client.accountData['m.direct'] = BasicEvent(
       type: 'm.direct',
       content: {
         '@ann:example.org': [chat.id],
       },
     );
-    final community = addRoom('!community:example.org', 'Community');
-    community.setState(
-      buildTestEvent(
-        community,
-        eventId: r'$create',
-        senderId: '@ann:example.org',
-        type: EventTypes.RoomCreate,
-        stateKey: '',
-        content: {'type': RoomCreationTypes.mSpace},
-      ),
+    final community = await addRoom('!community:example.org', 'Community');
+    await syncRoom(
+      community,
+      state: [
+        buildTestEvent(
+          community,
+          eventId: r'$create',
+          senderId: '@ann:example.org',
+          type: EventTypes.RoomCreate,
+          stateKey: '',
+          content: {'type': RoomCreationTypes.mSpace},
+        ),
+      ],
     );
-    addRoom('!invited:example.org', 'Invited').membership = Membership.invite;
+    await addRoom(
+      '!invited:example.org',
+      'Invited',
+      membership: Membership.invite,
+    );
     pages.add({
       'joined': [
         '!group:example.org',
@@ -119,8 +134,8 @@ void main() {
   });
 
   test('follows every page the server hands out', () async {
-    addRoom('!a:example.org', 'A');
-    addRoom('!b:example.org', 'B');
+    await addRoom('!a:example.org', 'A');
+    await addRoom('!b:example.org', 'B');
     pages
       ..add({
         'joined': ['!a:example.org'],
@@ -145,7 +160,7 @@ void main() {
     versions = {
       'versions': ['v1.18', 'v1.19'],
     };
-    addRoom('!a:example.org', 'A');
+    await addRoom('!a:example.org', 'A');
     pages.add({
       'joined': ['!a:example.org'],
       'count': 1,
@@ -163,7 +178,7 @@ void main() {
         'uk.half-shot.msc2666.query_mutual_rooms.stable': false,
       },
     };
-    addRoom('!a:example.org', 'A');
+    await addRoom('!a:example.org', 'A');
 
     final rooms = await roomsInCommon(here, '@ann:example.org');
 

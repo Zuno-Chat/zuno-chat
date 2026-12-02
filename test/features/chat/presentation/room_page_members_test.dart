@@ -32,8 +32,7 @@ class _StoredMembersDb extends StoredEventsFakeDatabaseApi {
 void main() {
   testWidgets('opening a room loads no members', (tester) async {
     final db = _StoredMembersDb();
-    final harness = RoomPageHarness(db: db);
-    harness.room.partial = true;
+    final harness = await RoomPageHarness.create(db: db, partial: true);
 
     await harness.pumpRoomPage(tester);
     await harness.settle(tester);
@@ -43,7 +42,7 @@ void main() {
 
   testWidgets('tapping a face opens that person, and only then asks which '
       'rooms you share', (tester) async {
-    final harness = RoomPageHarness(db: SendingFakeDatabaseApi());
+    final harness = await RoomPageHarness.create(db: SendingFakeDatabaseApi());
     harness.respond = (request) {
       if (request.url.path.endsWith('/versions')) {
         return http.Response(

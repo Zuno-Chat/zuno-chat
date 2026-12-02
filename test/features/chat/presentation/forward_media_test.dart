@@ -55,7 +55,7 @@ void main() {
     bool encrypting = false,
     List<Override> overrides = const [],
   }) async {
-    harness = RoomPageHarness(
+    harness = await RoomPageHarness.create(
       db: SendingFakeDatabaseApi(),
       encrypting: encrypting,
       overrides: overrides,
@@ -76,9 +76,8 @@ void main() {
       }
       return null;
     };
-    harness
-      ..addChat(_alice, 'Alice')
-      ..addChat(_cleo, 'Cleo');
+    await harness.addChat(_alice, 'Alice');
+    await harness.addChat(_cleo, 'Cleo');
     harness.db.events = events();
     await harness.pumpRoomPage(tester);
   }
@@ -238,7 +237,7 @@ void main() {
     'from an encrypted chat the picker warns about an unencrypted one',
     (tester) async {
       await openRoom(tester, () => [photo('p1')], encrypting: true);
-      encryptRoom(harness.room);
+      await encryptRoom(harness.room);
 
       await tester.longPress(find.byType(ImageMessage));
       await harness.settle(tester);

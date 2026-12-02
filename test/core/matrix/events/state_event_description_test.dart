@@ -9,10 +9,15 @@ import '../../../helpers/fake_matrix.dart';
 void main() {
   late Room room;
 
-  setUp(() {
+  setUp(() async {
     room = buildTestRoom(buildTestClient());
-    room.setState(User('@alice:example.org', displayName: 'Alice', room: room));
-    room.setState(User('@bob:example.org', displayName: 'Bob', room: room));
+    await syncRoom(
+      room,
+      state: [
+        User('@alice:example.org', displayName: 'Alice', room: room),
+        User('@bob:example.org', displayName: 'Bob', room: room),
+      ],
+    );
   });
 
   Event stateEvent(
@@ -87,16 +92,10 @@ void main() {
   });
 
   test('a deleted state event falls back to null', () {
-    final event = stateEvent(EventTypes.RoomName, content: {'name': 'X'});
-    event.unsigned = {
-      'redacted_because': {
-        'event_id': r'$r',
-        'type': EventTypes.Redaction,
-        'sender': '@alice:example.org',
-        'origin_server_ts': 0,
-        'content': <String, Object?>{},
-      },
-    };
+    final event = redactedTestEvent(
+      stateEvent(EventTypes.RoomName, content: {'name': 'X'}),
+      senderId: '@alice:example.org',
+    );
 
     expect(describe(event), isNull);
   });

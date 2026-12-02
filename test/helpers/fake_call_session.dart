@@ -180,28 +180,18 @@ CallEngineParticipant remoteParticipant({
   sendingMedia: sendingMedia,
 );
 
-Room buildCallRoom() {
+Future<Room> buildCallRoom() async {
   final room = buildTestRoom(buildTestClient(userId: '@me:example.org'));
-  room.setState(
-    StrippedStateEvent(
-      type: EventTypes.RoomName,
-      senderId: '@me:example.org',
-      stateKey: '',
-      content: {'name': 'Weekend hike'},
-    ),
+  await syncRoom(
+    room,
+    state: [
+      roomState(room, EventTypes.RoomName, {'name': 'Weekend hike'}),
+      for (final (userId, name) in [
+        ('@me:example.org', 'Me'),
+        ('@ann:example.org', 'Ann'),
+      ])
+        User(userId, membership: 'join', displayName: name, room: room),
+    ],
   );
-  for (final (userId, name) in [
-    ('@me:example.org', 'Me'),
-    ('@ann:example.org', 'Ann'),
-  ]) {
-    room.setState(
-      StrippedStateEvent(
-        type: EventTypes.RoomMember,
-        senderId: userId,
-        stateKey: userId,
-        content: {'membership': 'join', 'displayname': name},
-      ),
-    );
-  }
   return room;
 }

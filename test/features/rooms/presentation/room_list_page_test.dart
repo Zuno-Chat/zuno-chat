@@ -46,7 +46,7 @@ void main() {
   late List<http.Request> requests;
   late bool offline;
 
-  setUp(() {
+  setUp(() async {
     installRoomOpeningChannels();
     requests = [];
     offline = false;
@@ -59,25 +59,29 @@ void main() {
         return http.Response('{}', 200);
       }),
     );
-    client.setUserId('@me:example.org');
+    client.userID = '@me:example.org';
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
-    room = buildTestRoom(client, notificationCount: 2)..partial = false;
-    room.setState(
-      StrippedStateEvent(
-        type: EventTypes.RoomName,
-        senderId: '@bob:example.org',
-        stateKey: '',
-        content: {'name': 'Book club'},
-      ),
-    );
-    room.lastEvent = buildTestEvent(
+    room = buildTestRoom(client, notificationCount: 2);
+    await syncRoom(
       room,
-      eventId: r'$last',
-      senderId: '@bob:example.org',
-      content: {'msgtype': 'm.text', 'body': 'See you at 8'},
+      state: [
+        StrippedStateEvent(
+          type: EventTypes.RoomName,
+          senderId: '@bob:example.org',
+          stateKey: '',
+          content: {'name': 'Book club'},
+        ),
+      ],
+      timeline: [
+        buildTestEvent(
+          room,
+          eventId: r'$last',
+          senderId: '@bob:example.org',
+          content: {'msgtype': 'm.text', 'body': 'See you at 8'},
+        ),
+      ],
     );
-    client.rooms.add(room);
   });
 
   Future<ProviderContainer> pumpRoomList(
@@ -184,7 +188,7 @@ void main() {
     });
 
     testWidgets('a read chat offers no mark as read', (tester) async {
-      room.notificationCount = 0;
+      await syncRoom(room, notificationCount: 0);
       await pumpRoomList(tester);
       await openActions(tester);
 
@@ -335,25 +339,25 @@ void main() {
   group('communities', () {
     late Room club;
 
-    setUp(() {
-      club = buildTestRoom(client, id: '!club:example.org')..partial = false;
-      for (final state in [
-        StrippedStateEvent(
-          type: EventTypes.RoomCreate,
-          senderId: '@me:example.org',
-          stateKey: '',
-          content: {'type': 'm.space'},
-        ),
-        StrippedStateEvent(
-          type: EventTypes.RoomName,
-          senderId: '@me:example.org',
-          stateKey: '',
-          content: {'name': 'Climbing club'},
-        ),
-      ]) {
-        club.setState(state);
-      }
-      client.rooms.add(club);
+    setUp(() async {
+      club = buildTestRoom(client, id: '!club:example.org');
+      await syncRoom(
+        club,
+        state: [
+          StrippedStateEvent(
+            type: EventTypes.RoomCreate,
+            senderId: '@me:example.org',
+            stateKey: '',
+            content: {'type': 'm.space'},
+          ),
+          StrippedStateEvent(
+            type: EventTypes.RoomName,
+            senderId: '@me:example.org',
+            stateKey: '',
+            content: {'name': 'Climbing club'},
+          ),
+        ],
+      );
     });
 
     Future<void> openCommunities(WidgetTester tester) async {

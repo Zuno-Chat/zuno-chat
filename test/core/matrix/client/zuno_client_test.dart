@@ -15,6 +15,7 @@ import 'package:zuno/core/matrix/sync/sync_coordinator.dart';
 import '../../../helpers/fake_encryption.dart';
 import '../../../helpers/fake_http.dart';
 import '../../../helpers/fake_matrix.dart';
+import '../../../helpers/fake_sync_server.dart';
 import '../../../helpers/platform_capabilities.dart';
 
 class _BrokenSessionStore extends FakeDatabaseApi {
@@ -163,39 +164,21 @@ class _PushFetchClient extends ZunoClient with TestDecryption {
       onServer!;
 }
 
-class _SyncingDatabase extends FakeDatabaseApi with SendCapableDatabase {
-  @override
-  Future<void> forgetRoom(String roomId) async {}
-
-  @override
-  Future<void> deleteTimelineForRoom(String roomId) async {}
-
-  @override
-  Future<void> storeSyncFilterId(String syncFilterId) async {}
-
-  @override
-  Future<void> storePrevBatch(String? prevBatch) async {}
-
-  @override
-  Future<void> deleteOldFiles(int savedAt) async {}
-}
-
 ZunoClient _syncClient(FakeHttpHandler serve) {
   final client = ZunoClient(
     'Zuno',
-    database: _SyncingDatabase(),
+    database: SyncingFakeDatabaseApi(),
     httpClient: FakeHttpClient(
       (request) async => request.url.path.endsWith('/filter')
           ? http.Response(jsonEncode({'filter_id': 'f1'}), 200)
           : serve(request),
     ),
-  )..setUserId('@me:example.org');
+  )..userID = '@me:example.org';
   client
     ..homeserver = Uri.parse('https://example.org')
     ..bearerToken = 'token'
     ..backgroundSync = false
-    ..syncErrorTimeoutSec = 0
-    ..importantStateEvents.add('m.call.member');
+    ..syncErrorTimeoutSec = 0;
   return client;
 }
 
@@ -360,7 +343,7 @@ void main() {
     );
 
     setUp(() {
-      client = _PushFetchClient()..setUserId('@me:example.org');
+      client = _PushFetchClient()..userID = '@me:example.org';
       room = buildTestRoom(client, id: '!room:example.org');
       client.onServer = MatrixEvent(
         type: EventTypes.Encrypted,

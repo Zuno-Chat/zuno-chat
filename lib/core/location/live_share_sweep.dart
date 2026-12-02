@@ -22,7 +22,11 @@ class LiveShareSweep {
   final bool Function(String roomId) _isActive;
   final Future<String> Function(String roomId, Map<String, Object?> content)
   _writeState;
-  final void Function(Room room, String eventId, Map<String, Object?> content)
+  final Future<void> Function(
+    Room room,
+    String eventId,
+    Map<String, Object?> content,
+  )
   _echoState;
   final _sweptAt = <String, DateTime>{};
   final _refusedClears = <String, _Refusal>{};
@@ -96,7 +100,7 @@ class LiveShareSweep {
       if (content['device_id'] != deviceId) return;
       if (_isActive(room.id)) return;
       final eventId = await _writeState(room.id, const {});
-      if (!_isActive(room.id)) _echoState(room, eventId, const {});
+      if (!_isActive(room.id)) await _echoState(room, eventId, const {});
     } on MatrixException catch (error, stack) {
       if (error.error == MatrixError.M_FORBIDDEN) {
         _refusedClears[room.id] = (

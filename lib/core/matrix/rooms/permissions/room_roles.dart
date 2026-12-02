@@ -124,7 +124,7 @@ Future<void> setUserRoomRole(Room room, String userId, RoomRole role) async {
     '',
     content,
   );
-  applyOptimisticRoomState(room, EventTypes.RoomPowerLevels, content);
+  await applyOptimisticRoomState(room, EventTypes.RoomPowerLevels, content);
 }
 
 bool isRoomOwner(Room room, String userId) =>

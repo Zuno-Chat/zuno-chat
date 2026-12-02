@@ -28,13 +28,17 @@ void main() {
   late Map<String, UserTrustState> trust;
   late List<String> trustReads;
 
-  setUp(() {
+  setUp(() async {
     client = buildTestClient(userId: _me);
     room = buildTestRoom(client);
     other = buildTestRoom(client, id: '!other:example.org');
-    client.rooms.addAll([room, other]);
-    room.setState(User(_me, membership: 'join', room: room));
-    room.setState(User(_bob, membership: 'join', room: room));
+    await syncRoom(
+      room,
+      state: [
+        User(_me, membership: 'join', room: room),
+        User(_bob, membership: 'join', room: room),
+      ],
+    );
     trust = {_carol: UserTrustState.identityChanged};
     trustReads = [];
   });
@@ -73,7 +77,10 @@ void main() {
     final seen = await watch(tester);
     expect(seen.last, isEmpty);
 
-    room.setState(User(_carol, membership: 'join', room: room));
+    await syncRoom(
+      room,
+      state: [User(_carol, membership: 'join', room: room)],
+    );
     await settle(tester);
 
     expect(seen.last, const [IdentityChangedAlert(_carol)]);
@@ -87,16 +94,22 @@ void main() {
     final builds = seen.length;
     trustReads.clear();
 
-    other.setState(User(_carol, membership: 'join', room: other));
-    room.setState(
-      buildTestEvent(
-        room,
-        eventId: r'$topic',
-        senderId: _bob,
-        type: EventTypes.RoomTopic,
-        stateKey: '',
-        content: {'topic': 'Plans'},
-      ),
+    await syncRoom(
+      other,
+      state: [User(_carol, membership: 'join', room: other)],
+    );
+    await syncRoom(
+      room,
+      state: [
+        buildTestEvent(
+          room,
+          eventId: r'$topic',
+          senderId: _bob,
+          type: EventTypes.RoomTopic,
+          stateKey: '',
+          content: {'topic': 'Plans'},
+        ),
+      ],
     );
     await settle(tester);
 

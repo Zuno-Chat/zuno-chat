@@ -326,7 +326,7 @@ Future<void> setRoomPermissionLevel(
     '',
     content,
   );
-  applyOptimisticRoomState(room, EventTypes.RoomPowerLevels, content);
+  await applyOptimisticRoomState(room, EventTypes.RoomPowerLevels, content);
 }
 
 enum RoomPermissionsAccess { edit, readOnly, hidden }

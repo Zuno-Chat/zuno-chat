@@ -34,11 +34,23 @@ class _MessageClient extends PushTestClient {
   PushruleEvaluator get pushruleEvaluator => notifyOnMessagesEvaluator();
 }
 
-_MessageClient _messageClient({String? avatarUrl, http.Client? httpClient}) {
-  final client = _MessageClient(httpClient: httpClient)..setUserId('@me:x');
+Future<_MessageClient> _messageClient({
+  String? avatarUrl,
+  http.Client? httpClient,
+}) async {
+  final client = _MessageClient(httpClient: httpClient)..userID = '@me:x';
   final room = client.room = buildTestRoom(client);
-  room.setState(
-    User('@a:x', displayName: 'Alice', avatarUrl: avatarUrl, room: room),
+  await syncRoom(
+    room,
+    state: [
+      User(
+        '@a:x',
+        membership: 'join',
+        displayName: 'Alice',
+        avatarUrl: avatarUrl,
+        room: room,
+      ),
+    ],
   );
   client.pushedEvent = (notification) => buildTestEvent(
     room,
@@ -65,7 +77,7 @@ PushTestClient _lockedClient({
   String userId = '@me:x',
   String senderId = '@a:x',
 }) {
-  final client = _SyncingClient()..setUserId(userId);
+  final client = _SyncingClient()..userID = userId;
   final room = buildTestRoom(client);
   client.pushedEvent = (notification) =>
       lockedTestEvent(room, eventId: notification.eventId!, senderId: senderId);
@@ -770,7 +782,7 @@ void main() {
       'screen stays silent', () async {
     final notifications = installFakeLocalNotifications();
     installSilentNotificationSideChannels();
-    final client = _messageClient();
+    final client = await _messageClient();
     final runner = HeadlessPushRunner()
       ..liveClient = client
       ..currentlyOpenRoomId = () => client.room.id;
@@ -787,7 +799,7 @@ void main() {
       final notifications = installFakeLocalNotifications();
       installSilentNotificationSideChannels();
       final runner = HeadlessPushRunner()
-        ..liveClient = _messageClient()
+        ..liveClient = await _messageClient()
         ..isAppSyncing = () => true;
 
       await runner.deliver(_push(), appInFront: false);
@@ -801,7 +813,7 @@ void main() {
       final notifications = installFakeLocalNotifications();
       installSilentNotificationSideChannels();
       final runner = HeadlessPushRunner()
-        ..liveClient = _messageClient()
+        ..liveClient = await _messageClient()
         ..isAppSyncing = () => true;
 
       await runner.deliver(_push(), appInFront: true);
@@ -816,7 +828,7 @@ void main() {
       var asked = 0;
       var inFront = false;
       final runner = HeadlessPushRunner()
-        ..liveClient = _messageClient()
+        ..liveClient = await _messageClient()
         ..isAppSyncing = (() => true)
         ..nativeAppInFront = () async {
           asked++;
@@ -837,7 +849,7 @@ void main() {
       installSilentNotificationSideChannels();
       var asked = 0;
       final runner = HeadlessPushRunner()
-        ..liveClient = _messageClient()
+        ..liveClient = await _messageClient()
         ..nativeAppInFront = () async {
           asked++;
           return true;
@@ -853,7 +865,7 @@ void main() {
     test('never fetches or posts anything', () async {
       final notifications = installFakeLocalNotifications();
       installSilentNotificationSideChannels();
-      final client = _messageClient()..signedIn = false;
+      final client = (await _messageClient())..signedIn = false;
       final runner = HeadlessPushRunner()..liveClient = client;
 
       await runner.deliver(_push());
@@ -864,7 +876,7 @@ void main() {
     });
 
     test('takes back the instant notice the push put up', () async {
-      final client = _messageClient()..signedIn = false;
+      final client = (await _messageClient())..signedIn = false;
       final runner = HeadlessPushRunner()..liveClient = client;
 
       await runner.deliver(_push(eventId: r'$abc'));
@@ -928,25 +940,14 @@ void main() {
     test(
       'takes back a ring for a call in a room I may not join calls in',
       () async {
-        PushTestClient unjoinable() {
-          final client = ringingPushClient();
-          final room = buildTestRoom(client, id: '!room:example.org');
-          client.rooms.add(room);
-          room.setState(
-            buildTestEvent(
-              room,
-              eventId: r'$powerlevels',
-              senderId: '@creator:example.org',
-              type: EventTypes.RoomPowerLevels,
-              stateKey: '',
-              content: {'state_default': 50, 'users_default': 0},
-            ),
-          );
-          return client;
-        }
+        final unjoinable = ringingPushClient();
+        await setPowerLevels(
+          buildTestRoom(unjoinable, id: '!room:example.org'),
+          {'state_default': 50, 'users_default': 0},
+        );
 
         final built = <PushTestClient>[];
-        final runner = _recordingRunner(built, newClient: unjoinable);
+        final runner = _recordingRunner(built, newClient: () => unjoinable);
 
         await runner.deliverRing(ring());
 
@@ -1193,7 +1194,7 @@ void main() {
     test('a push that does not ring starts no hold', () async {
       var holds = 0;
       final runner = HeadlessPushRunner()
-        ..liveClient = _messageClient()
+        ..liveClient = await _messageClient()
         ..onRinging = () {
           holds++;
           return null;
@@ -1212,13 +1213,13 @@ void main() {
       installSilentNotificationSideChannels();
       final locks = recordMethodChannel('zuno/wake_lock');
       final avatarFetch = Completer<void>();
-      final client = _messageClient(
+      final client = (await _messageClient(
         avatarUrl: 'mxc://x/alice',
         httpClient: FakeHttpClient((_) async {
           await avatarFetch.future;
           return http.Response('', 404);
         }),
-      )..accessToken = 'token';
+      ))..accessToken = 'token';
       final runner = HeadlessPushRunner()..liveClient = client;
 
       await runner.deliver(_push());

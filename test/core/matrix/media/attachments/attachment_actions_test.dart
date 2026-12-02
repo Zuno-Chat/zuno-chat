@@ -489,16 +489,20 @@ void main() {
       server = installAttachmentServer(database: database);
     });
 
-    Event unsent({EventStatus status = EventStatus.sending}) =>
-        server.attachment(
-            eventId: 'txn1',
-            msgtype: MessageTypes.Audio,
-            body: 'Voice message.ogg',
-            filename: 'Voice message.ogg',
-            mimetype: 'audio/ogg',
-          )
-          ..status = status
-          ..unsigned = {'transaction_id': 'txn1'};
+    Event unsent({EventStatus status = EventStatus.sending}) {
+      final recorded = server.attachment(
+        eventId: 'txn1',
+        msgtype: MessageTypes.Audio,
+        body: 'Voice message.ogg',
+        filename: 'Voice message.ogg',
+        mimetype: 'audio/ogg',
+      );
+      return Event.fromJson({
+        ...recorded.toJson(),
+        'status': status.intValue,
+        'unsigned': {'transaction_id': 'txn1'},
+      }, recorded.room);
+    }
 
     test('opens from the copy kept for sending it', () async {
       await database.storeFile(

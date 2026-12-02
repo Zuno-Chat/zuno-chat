@@ -98,12 +98,12 @@ void main() {
     }
   });
 
-  FakeCallSession sessionFor(
+  Future<FakeCallSession> sessionFor(
     CallKind kind, {
     CallSessionRole role = CallSessionRole.callee,
     CallSessionPhase phase = CallSessionPhase.connecting,
-  }) => FakeCallSession(
-    room: CallPageHarness.buildRoom(),
+  }) async => FakeCallSession(
+    room: await CallPageHarness.buildRoom(),
     kind: kind,
     role: role,
     phase: phase,
@@ -113,7 +113,7 @@ void main() {
     CallPageHarness harness,
     CallKind kind,
   ) async {
-    final session = sessionFor(kind);
+    final session = await sessionFor(kind);
     await harness.open(session);
     session.engine.participants = [localParticipant(), remoteParticipant()];
     session.moveTo(CallSessionPhase.active);
@@ -125,7 +125,7 @@ void main() {
     testWidgets('a voice call stays at the ear: earpiece, screen off near the '
         'face, no wakelock, and the ongoing-call notice shown', (tester) async {
       final harness = CallPageHarness(tester);
-      await harness.open(sessionFor(CallKind.voice));
+      await harness.open(await sessionFor(CallKind.voice));
 
       expect(harness.argsOf('startCallAudio'), [
         {'route': 'earpiece'},
@@ -148,7 +148,7 @@ void main() {
       tester,
     ) async {
       final harness = CallPageHarness(tester);
-      await harness.open(sessionFor(CallKind.video));
+      await harness.open(await sessionFor(CallKind.video));
 
       expect(harness.argsOf('startCallAudio'), [
         {'route': 'speaker'},
@@ -167,7 +167,7 @@ void main() {
     testWidgets('a headset already connected takes the sound, even on a video '
         'call', (tester) async {
       final harness = CallPageHarness(tester)..headsets = ['bluetooth'];
-      await harness.open(sessionFor(CallKind.video));
+      await harness.open(await sessionFor(CallKind.video));
 
       expect(harness.argsOf('startCallAudio'), [
         {'route': 'bluetooth'},
@@ -180,7 +180,8 @@ void main() {
     testWidgets('without the microphone nothing starts: no notice, no route, '
         'no screen handling', (tester) async {
       final harness = CallPageHarness(tester);
-      final session = sessionFor(CallKind.voice)..microphoneGranted = false;
+      final session = await sessionFor(CallKind.voice)
+        ..microphoneGranted = false;
       await harness.open(session);
 
       expect(harness.count('startCallForegroundService'), 0);
@@ -195,7 +196,7 @@ void main() {
     ) async {
       final harness = CallPageHarness(tester);
       await harness.open(
-        sessionFor(CallKind.voice, phase: CallSessionPhase.ended),
+        await sessionFor(CallKind.voice, phase: CallSessionPhase.ended),
       );
 
       expect(find.byType(CallPage), findsNothing);
@@ -461,7 +462,7 @@ void main() {
       tester,
     ) async {
       final harness = CallPageHarness(tester);
-      final session = sessionFor(CallKind.video);
+      final session = await sessionFor(CallKind.video);
       await harness.open(session);
       session.moveTo(CallSessionPhase.active);
       await harness.settle();
@@ -523,7 +524,7 @@ void main() {
   group('before the call connects', () {
     testWidgets('every button acts the moment the call starts', (tester) async {
       final harness = CallPageHarness(tester);
-      final session = sessionFor(CallKind.video);
+      final session = await sessionFor(CallKind.video);
       session.engine.participants = [localParticipant(camera: true)];
       await harness.open(session);
 
@@ -552,7 +553,10 @@ void main() {
       tester,
     ) async {
       final harness = CallPageHarness(tester);
-      final session = sessionFor(CallKind.voice, role: CallSessionRole.caller);
+      final session = await sessionFor(
+        CallKind.voice,
+        role: CallSessionRole.caller,
+      );
       await harness.open(session);
       expect(harness.ringbackPlaying, isTrue);
 
@@ -565,7 +569,7 @@ void main() {
 
     testWidgets('the one being called hears no ringback', (tester) async {
       final harness = CallPageHarness(tester);
-      await harness.open(sessionFor(CallKind.voice));
+      await harness.open(await sessionFor(CallKind.voice));
 
       expect(harness.count('startRingbackTone'), 0);
       await harness.close();
@@ -695,7 +699,7 @@ void main() {
           ),
         ],
       );
-      final session = sessionFor(CallKind.voice);
+      final session = await sessionFor(CallKind.voice);
       if (directChat) {
         session.room.client.accountData['m.direct'] = BasicEvent(
           type: 'm.direct',
@@ -722,7 +726,7 @@ void main() {
         tester,
         unvouchedPeople: {'@ann:example.org'},
       );
-      final session = sessionFor(CallKind.voice);
+      final session = await sessionFor(CallKind.voice);
       await harness.open(session);
       session.engine.participants = [localParticipant(), remoteParticipant()];
       session.moveTo(CallSessionPhase.active);

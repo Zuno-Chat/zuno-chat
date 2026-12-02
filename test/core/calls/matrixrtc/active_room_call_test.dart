@@ -16,7 +16,7 @@ void main() {
     room = buildTestRoom(client);
   });
 
-  void publishMembership(
+  Future<void> publishMembership(
     String userId, {
     required String callId,
     String kind = 'voice',
@@ -28,35 +28,41 @@ void main() {
     kind: kind,
   );
 
-  test('a malformed membership in the room is passed over, not thrown on', () {
-    room.setState(
-      buildTestEvent(
+  test(
+    'a malformed membership in the room is passed over, not thrown on',
+    () async {
+      await syncRoom(
         room,
-        eventId: r'$broken',
-        senderId: '@broken:x',
-        type: callMemberEventType,
-        stateKey: '@broken:x',
-        content: {
-          'memberships': [<String, Object?>{}],
-        },
-      ),
-    );
-    publishMembership('@ann:x', callId: 'c1');
+        state: [
+          buildTestEvent(
+            room,
+            eventId: r'$broken',
+            senderId: '@broken:x',
+            type: callMemberEventType,
+            stateKey: '@broken:x',
+            content: {
+              'memberships': [<String, Object?>{}],
+            },
+          ),
+        ],
+      );
+      await publishMembership('@ann:x', callId: 'c1');
 
-    expect(findActiveRoomCall(room, excludeUserId: '@me:x')?.callId, 'c1');
-  });
+      expect(findActiveRoomCall(room, excludeUserId: '@me:x')?.callId, 'c1');
+    },
+  );
 
-  test('no m.call.member state at all returns null', () {
+  test('no m.call.member state at all returns null', () async {
     expect(findActiveRoomCall(room, excludeUserId: '@me:x'), isNull);
   });
 
-  test('only my own membership returns null — nothing to join', () {
-    publishMembership('@me:x', callId: 'c1');
+  test('only my own membership returns null — nothing to join', () async {
+    await publishMembership('@me:x', callId: 'c1');
     expect(findActiveRoomCall(room, excludeUserId: '@me:x'), isNull);
   });
 
-  test('another participant\'s membership is surfaced for joining', () {
-    publishMembership('@alice:x', callId: 'c1', kind: 'video');
+  test('another participant\'s membership is surfaced for joining', () async {
+    await publishMembership('@alice:x', callId: 'c1', kind: 'video');
     final call = findActiveRoomCall(room, excludeUserId: '@me:x');
     expect(call?.callId, 'c1');
     expect(call?.kind, 'video');
@@ -65,9 +71,9 @@ void main() {
 
   test(
     'my own membership is excluded even alongside others\' in the same call',
-    () {
-      publishMembership('@me:x', callId: 'c1');
-      publishMembership('@alice:x', callId: 'c1');
+    () async {
+      await publishMembership('@me:x', callId: 'c1');
+      await publishMembership('@alice:x', callId: 'c1');
       final call = findActiveRoomCall(room, excludeUserId: '@me:x');
       expect(call!.participantUserIds, ['@alice:x']);
     },
@@ -75,10 +81,10 @@ void main() {
 
   test(
     'two distinct concurrent calls: the one with more participants wins',
-    () {
-      publishMembership('@alice:x', callId: 'small');
-      publishMembership('@bob:x', callId: 'big');
-      publishMembership('@carol:x', callId: 'big');
+    () async {
+      await publishMembership('@alice:x', callId: 'small');
+      await publishMembership('@bob:x', callId: 'big');
+      await publishMembership('@carol:x', callId: 'big');
       final call = findActiveRoomCall(room, excludeUserId: '@me:x');
       expect(call!.callId, 'big');
       expect(call.participantUserIds.toSet(), {'@bob:x', '@carol:x'});

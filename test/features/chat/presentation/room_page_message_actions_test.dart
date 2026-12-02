@@ -80,12 +80,12 @@ void main() {
     bool encrypted = false,
     bool launched = false,
   }) async {
-    harness = RoomPageHarness(
+    harness = await RoomPageHarness.create(
       db: SendingFakeDatabaseApi(),
       overrides: overrides,
     );
-    if (!canPost) harness.blockPosting();
-    if (encrypted) encryptRoom(harness.room);
+    if (!canPost) await harness.blockPosting();
+    if (encrypted) await encryptRoom(harness.room);
     harness.respond = (request) {
       final path = request.url.path;
       if (path.contains('/state/$liveLocationStateType/')) {
@@ -646,20 +646,23 @@ void main() {
           ),
         ],
       );
-      harness.room.setState(
-        buildTestEvent(
-          harness.room,
-          eventId: r'$state',
-          senderId: me,
-          type: liveLocationStateType,
-          stateKey: me,
-          originServerTs: now,
-          content: LiveShareState(
-            shareId: 'share1',
-            deviceId: 'LAPTOP',
-            endsAt: now.add(const Duration(hours: 1)),
-          ).toContent(),
-        ),
+      await syncRoom(
+        harness.room,
+        state: [
+          buildTestEvent(
+            harness.room,
+            eventId: r'$state',
+            senderId: me,
+            type: liveLocationStateType,
+            stateKey: me,
+            originServerTs: now,
+            content: LiveShareState(
+              shareId: 'share1',
+              deviceId: 'LAPTOP',
+              endsAt: now.add(const Duration(hours: 1)),
+            ).toContent(),
+          ),
+        ],
       );
     }
 
@@ -1044,16 +1047,10 @@ void main() {
         await openRoom(
           tester,
           () => [
-            harness.message(r'$m1', body: 'hello')
-              ..unsigned = {
-                'redacted_because': {
-                  'event_id': r'$redaction',
-                  'type': EventTypes.Redaction,
-                  'sender': '@bob:example.org',
-                  'content': {},
-                  'origin_server_ts': 0,
-                },
-              },
+            redactedTestEvent(
+              harness.message(r'$m1', body: 'hello'),
+              senderId: '@bob:example.org',
+            ),
           ],
         );
 
@@ -1065,20 +1062,10 @@ void main() {
   });
 
   group('the facts shown', () {
-    void seenByBobAt(DateTime at) =>
-        harness.room.receiptState = LatestReceiptState(
-          global: LatestReceiptStateForTimeline(
-            ownPrivate: null,
-            ownPublic: null,
-            latestOwnReceipt: null,
-            otherUsers: {
-              '@bob:example.org': LatestReceiptStateData(
-                r'$mine',
-                at.millisecondsSinceEpoch,
-              ),
-            },
-          ),
-        );
+    Future<void> seenByBobAt(DateTime at) => syncRoom(
+      harness.room,
+      ephemeral: [readReceipt(r'$mine', '@bob:example.org', at: at)],
+    );
 
     testWidgets('your own message says it has not been seen', (tester) async {
       await openRoom(tester, () => [own(r'$mine', 'anyone?')]);
@@ -1094,7 +1081,7 @@ void main() {
 
     testWidgets('and later who saw it and when', (tester) async {
       await openRoom(tester, () => [own(r'$mine', 'anyone?')]);
-      seenByBobAt(DateTime(2026, 9, 20, 12, 7));
+      await seenByBobAt(DateTime(2026, 9, 20, 12, 7));
 
       await openActions(tester, 'anyone?');
 
@@ -1112,19 +1099,7 @@ void main() {
       await openActions(tester, 'anyone?');
       expect(find.text('Not seen yet'), findsOneWidget);
 
-      seenByBobAt(DateTime(2026, 9, 20, 12, 9));
-      harness.client.onSync.add(
-        SyncUpdate(
-          nextBatch: 'next',
-          rooms: RoomsUpdate(
-            join: {
-              harness.room.id: JoinedRoomUpdate(
-                ephemeral: [BasicEvent(type: 'm.receipt', content: const {})],
-              ),
-            },
-          ),
-        ),
-      );
+      await seenByBobAt(DateTime(2026, 9, 20, 12, 9));
       await harness.settle(tester);
 
       expect(

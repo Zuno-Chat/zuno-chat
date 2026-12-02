@@ -49,7 +49,7 @@ class _Keys extends DeviceKeys {
 
 class _DevicesClient extends Client {
   _DevicesClient() : super('test', database: FakeDatabaseApi()) {
-    setUserId(_me);
+    userID = _me;
   }
 
   @override
@@ -412,11 +412,12 @@ void main() {
     ) async {
       threeDevices();
       await pumpPage(tester);
+      final callRoom = await buildCallRoom();
       ProviderScope.containerOf(tester.element(find.byType(ActiveSessionsPage)))
           .read(activeCallProvider.notifier)
           .set(
             FakeCallSession(
-              room: buildCallRoom(),
+              room: callRoom,
               kind: CallKind.voice,
               journal: client.journal,
             ),

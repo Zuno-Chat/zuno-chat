@@ -94,10 +94,15 @@ void main() {
     notifications = installFakeLocalNotifications();
     installSilentNotificationSideChannels();
     client = _DecryptingClient();
-    client.setUserId('@me:x');
+    client.userID = '@me:x';
     room = buildTestRoom(client);
-    room.setState(User('@a:x', displayName: 'Alice', room: room));
-    room.setState(User('@me:x', displayName: 'Me', room: room));
+    await syncRoom(
+      room,
+      state: [
+        for (final (userId, name) in [('@a:x', 'Alice'), ('@me:x', 'Me')])
+          User(userId, membership: 'join', displayName: name, room: room),
+      ],
+    );
     ring = _ScriptedRing();
     await startNotifier();
   });
@@ -279,7 +284,6 @@ void main() {
 
   group('the room directory', () {
     Future<String?> syncedDirectory() async {
-      client.rooms.add(room..membership = Membership.join);
       client.onSync.add(SyncUpdate(nextBatch: 's1'));
       await pumpEventQueue();
       final prefs = await SharedPreferences.getInstance();
@@ -312,14 +316,19 @@ void main() {
       final db = client.database as StoredMembersFakeDatabaseApi;
       final lookups = Completer<void>();
       db.heldLookups = lookups.future;
-      room.summary.mHeroes = ['@c:x'];
-      client.rooms.add(room..membership = Membership.join);
-      client.onSync.add(SyncUpdate(nextBatch: 's1'));
+      room.partial = true;
+      await syncRoom(
+        room,
+        summary: RoomSummary.fromJson({
+          'm.heroes': ['@c:x'],
+        }),
+      );
       await pumpEventQueue();
 
       await container
           .read(notificationPreviewProvider.notifier)
           .set(NotificationPreview.nothing);
+      expect(db.lookups, ['@c:x']);
       lookups.complete();
       await pumpEventQueue();
 
@@ -329,8 +338,6 @@ void main() {
 
     test('switching level before any write still writes the room '
         'directory at that level', () async {
-      client.rooms.add(room..membership = Membership.join);
-
       await container
           .read(notificationPreviewProvider.notifier)
           .set(NotificationPreview.nothing);
@@ -349,7 +356,6 @@ void main() {
 
   test('a message read elsewhere in the same sync is taken down after it '
       'posts, never before', () async {
-    client.rooms.add(room..membership = Membership.join);
     client.onSync.add(SyncUpdate(nextBatch: 's1'));
     await pumpEventQueue();
     notifications.active = [
@@ -501,7 +507,6 @@ void main() {
     );
 
     Future<void> appStartsWithNoLine() async {
-      client.rooms.add(room);
       (client.database as StoredMembersFakeDatabaseApi).events.add(locked());
       container.dispose();
       await startNotifier();
@@ -509,7 +514,6 @@ void main() {
     }
 
     Future<void> appStarts() async {
-      client.rooms.add(room);
       (client.database as StoredMembersFakeDatabaseApi).events.add(locked());
       container.dispose();
       await anotherEngineLeavesALine();
@@ -556,6 +560,22 @@ void main() {
       expect(notifications.shown.last.lineTexts, ['are you around?']);
     });
 
+    test('a local update before the first sync leaves the take-over to that '
+        'sync', () async {
+      roomShowing();
+      await appStartsWithNoLine();
+      client.onSync.add(SyncUpdate(nextBatch: ''));
+      await pumpEventQueue();
+      await anotherEngineLeavesALine();
+      client.decryption.decrypted.add(textEvent(body: 'are you around?'));
+
+      client.onSync.add(SyncUpdate(nextBatch: 's1'));
+      await pumpEventQueue();
+
+      expect(notifications.shown, isNotEmpty);
+      expect(notifications.shown.last.lineTexts, ['are you around?']);
+    });
+
     test('one another engine leaves after the app started is taken over '
         'once the app comes back to the front', () async {
       final binding = TestWidgetsFlutterBinding.instance;
@@ -589,7 +609,6 @@ void main() {
     test('several lines whose keys came are upgraded a quarter second apart, '
         'so Android drops none of the updates', () async {
       roomShowing();
-      client.rooms.add(room);
       final database = client.database as StoredMembersFakeDatabaseApi;
       for (final eventId in [r'$1', r'$2', r'$3']) {
         database.events.add(
@@ -664,8 +683,7 @@ void main() {
     }
 
     Room joinedDm() {
-      final dm = buildTestRoom(client, id: '!dm:x')
-        ..membership = Membership.join;
+      final dm = buildTestRoom(client, id: '!dm:x', partial: true);
       client.rooms.add(dm);
       client.accountData['m.direct'] = BasicEvent(
         type: 'm.direct',
@@ -1126,13 +1144,17 @@ void main() {
       addTearDown(
         () => NotificationAvatarCache.instance = NotificationAvatarCache(),
       );
-      room.setState(
-        User(
-          '@a:x',
-          displayName: 'Alice',
-          avatarUrl: 'mxc://x/alice',
-          room: room,
-        ),
+      await syncRoom(
+        room,
+        state: [
+          User(
+            '@a:x',
+            membership: 'join',
+            displayName: 'Alice',
+            avatarUrl: 'mxc://x/alice',
+            room: room,
+          ),
+        ],
       );
       showRoomNotification();
 

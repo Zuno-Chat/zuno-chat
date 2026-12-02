@@ -108,14 +108,9 @@ void main() {
     });
 
     test('does not group a lone survivor of a redacted pair', () {
-      final redacted = media('b', groupId: 'g1', index: 1);
-      redacted.setRedactionEvent(
-        buildTestEvent(
-          room,
-          eventId: 'r',
-          senderId: '@me:example.org',
-          type: EventTypes.Redaction,
-        ),
+      final redacted = redactedTestEvent(
+        media('b', groupId: 'g1', index: 1),
+        senderId: '@me:example.org',
       );
       final result = groupGalleries([redacted, media('a', groupId: 'g1')]);
 

@@ -24,7 +24,7 @@ void main() {
     Map<String, Object?> content, {
     int ts = 0,
     String type = EventTypes.Message,
-    EventStatus? status,
+    EventStatus status = Event.defaultStatus,
     Room? inRoom,
   }) => buildTestEvent(
     inRoom ?? room,
@@ -452,7 +452,7 @@ void main() {
 
     test('a photo whose key arrives late joins in date order', () async {
       final decryption = FakeRoomDecryption();
-      client = DecryptingTestClient(decryption)..setUserId('@me:example.org');
+      client = DecryptingTestClient(decryption)..userID = '@me:example.org';
       room = buildTestRoom(client);
       final late = RoomMediaFeed(
         room,

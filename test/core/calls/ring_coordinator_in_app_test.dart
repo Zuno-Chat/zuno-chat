@@ -96,7 +96,7 @@ void main() {
     client = buildTestClient(
       userId: '@me:example.org',
       deviceId: 'THISPHONE',
-      database: SendCapableFakeDatabaseApi(),
+      database: FakeDatabaseApi(),
       httpClient: FakeHttpClient((request) async {
         declines.record(request);
         return http.Response(jsonEncode({'event_id': r'$evt'}), 200);

@@ -19,6 +19,7 @@ import 'package:zuno/core/notifications/settings/notification_preview.dart';
 import '../../helpers/caught_reports.dart';
 import '../../helpers/fake_device_keys.dart';
 import '../../helpers/fake_live_location.dart';
+import '../../helpers/fake_matrix.dart';
 import '../../helpers/test_clock.dart';
 
 void main() {
@@ -43,25 +44,15 @@ void main() {
 
   LivePosition at(GeoUri geo) => LivePosition(geo: geo, at: now);
 
-  void member(LiveLocationTestRoom target, String userId, String membership) =>
-      target.setState(
-        Event(
-          type: EventTypes.RoomMember,
-          stateKey: userId,
-          senderId: userId,
-          eventId: '\$member-$userId-$membership',
-          originServerTs: now,
-          content: {'membership': membership},
-          room: target,
-        ),
-      );
-
-  LiveLocationTestRoom addRoom(String id) {
-    final added = LiveLocationTestRoom(id: id, client: client);
-    client.rooms.add(added);
-    for (final userId in ['@me:x', '@alex:x', '@bea:x']) {
-      member(added, userId, 'join');
-    }
+  Future<LiveLocationTestRoom> addRoom(String id) async {
+    final added = LiveLocationTestRoom(id: id, client: client)..partial = false;
+    await syncRoom(
+      added,
+      state: [
+        for (final userId in ['@me:x', '@alex:x', '@bea:x'])
+          User(userId, membership: 'join', room: added),
+      ],
+    );
     return added;
   }
 
@@ -73,10 +64,10 @@ void main() {
     recipients: (_) async => recipients,
   );
 
-  setUp(() {
+  setUp(() async {
     client = LiveLocationTestClient();
     now = DateTime.utc(2026, 10, 7, 12);
-    room = addRoom('!family:x');
+    room = await addRoom('!family:x');
     capture = FakeLiveLocationCapture();
     offline = false;
     preview = NotificationPreview.full;
@@ -141,27 +132,30 @@ void main() {
     content: content,
   );
 
-  void ownShareFrom(
+  Future<void> ownShareFrom(
     String deviceId, {
     String shareId = 'old',
     Duration lasting = const Duration(hours: 1),
-  }) {
+  }) async {
     final content = LiveShareState(
       shareId: shareId,
       deviceId: deviceId,
       endsAt: now.add(lasting),
     ).toContent();
     client.serverState[room.id] = content;
-    room.setState(
-      Event(
-        type: liveLocationStateType,
-        stateKey: '@me:x',
-        senderId: '@me:x',
-        eventId: '\$own-$shareId',
-        originServerTs: now,
-        content: content,
-        room: room,
-      ),
+    await syncRoom(
+      room,
+      state: [
+        Event(
+          type: liveLocationStateType,
+          stateKey: '@me:x',
+          senderId: '@me:x',
+          eventId: '\$own-$shareId',
+          originServerTs: now,
+          content: content,
+          room: room,
+        ),
+      ],
     );
   }
 
@@ -450,8 +444,10 @@ void main() {
       client.onToDeviceEvent.add(watch());
       await pumpEventQueue();
 
-      member(room, '@bea:x', 'ban');
-      sync(roomId: '!family:x');
+      await syncRoom(
+        room,
+        state: [User('@bea:x', membership: 'ban', room: room)],
+      );
       await pumpEventQueue();
       now = start.add(const Duration(minutes: 6));
       capture.fix(at(northBy(300)), 1);
@@ -739,7 +735,7 @@ void main() {
     clockedTest(
       'several shares run on one capture until the last stops',
       () async {
-        final other = addRoom('!alex:x')
+        final other = (await addRoom('!alex:x'))
           ..direct = true
           ..title = 'Alex';
         await startSharing();
@@ -850,9 +846,8 @@ void main() {
       () async {
         await startSharing();
         final writes = client.stateWrites.length;
-        room.membership = Membership.leave;
 
-        sync(roomId: '!family:x');
+        await syncRoom(room, membership: Membership.leave);
         await pumpEventQueue();
 
         expect(sharing.shares.value, isEmpty);
@@ -1011,7 +1006,7 @@ void main() {
     });
 
     clockedTest('ends a share this account runs on another device', () async {
-      ownShareFrom('LAPTOP', shareId: 'elsewhere');
+      await ownShareFrom('LAPTOP', shareId: 'elsewhere');
 
       await sharing.stopIn('!family:x');
 
@@ -1044,7 +1039,7 @@ void main() {
     });
 
     clockedTest('ends the share this account runs on another device', () async {
-      ownShareFrom('LAPTOP', shareId: 'elsewhere');
+      await ownShareFrom('LAPTOP', shareId: 'elsewhere');
 
       await sharing.stopShareStartedBy(startMessage(shareId: 'elsewhere'));
 
@@ -1075,7 +1070,7 @@ void main() {
   group('leftovers from an earlier run', () {
     clockedTest('an open share naming this device is cleared once', () async {
       sharing.dispose();
-      ownShareFrom('MINE');
+      await ownShareFrom('MINE');
 
       sharing = build();
       await pumpEventQueue();
@@ -1088,7 +1083,7 @@ void main() {
 
     clockedTest('an expired leftover is left alone', () async {
       sharing.dispose();
-      ownShareFrom('MINE', lasting: const Duration(minutes: -1));
+      await ownShareFrom('MINE', lasting: const Duration(minutes: -1));
 
       sharing = build();
       await pumpEventQueue();
@@ -1100,7 +1095,7 @@ void main() {
       'a refused clear is not retried until permissions change',
       () async {
         sharing.dispose();
-        ownShareFrom('MINE');
+        await ownShareFrom('MINE');
         client.stateWriteError = MatrixException.fromJson({
           'errcode': 'M_FORBIDDEN',
           'error': 'no',
@@ -1113,19 +1108,21 @@ void main() {
         await pumpEventQueue();
         expect(client.serverStateReads, hasLength(1));
 
-        room.setState(
-          Event(
-            type: EventTypes.RoomPowerLevels,
-            stateKey: '',
-            senderId: '@admin:x',
-            eventId: r'$power',
-            originServerTs: now,
-            content: const {},
-            room: room,
-          ),
-        );
         now = now.add(const Duration(minutes: 2));
-        sync();
+        await syncRoom(
+          room,
+          state: [
+            Event(
+              type: EventTypes.RoomPowerLevels,
+              stateKey: '',
+              senderId: '@admin:x',
+              eventId: r'$power',
+              originServerTs: now,
+              content: const {},
+              room: room,
+            ),
+          ],
+        );
         await pumpEventQueue();
         expect(client.serverStateReads, hasLength(2));
       },
@@ -1133,7 +1130,7 @@ void main() {
 
     clockedTest('a share from another of my devices is left alone', () async {
       sharing.dispose();
-      ownShareFrom('LAPTOP');
+      await ownShareFrom('LAPTOP');
 
       sharing = build();
       await pumpEventQueue();
@@ -1144,7 +1141,7 @@ void main() {
     clockedTest(
       'after rejoining, a share left over from before is cleared',
       () async {
-        ownShareFrom('LAPTOP');
+        await ownShareFrom('LAPTOP');
 
         sync(
           roomId: '!family:x',
@@ -1171,7 +1168,7 @@ void main() {
     clockedTest(
       'a profile change while joined is not taken for a rejoin',
       () async {
-        ownShareFrom('LAPTOP');
+        await ownShareFrom('LAPTOP');
 
         sync(
           roomId: '!family:x',
@@ -1234,8 +1231,8 @@ void main() {
 
     clockedTest(
       'without chat names, a single chat is counted like several',
-      () {
-        final alex = addRoom('!alex:x')
+      () async {
+        final alex = (await addRoom('!alex:x'))
           ..direct = true
           ..title = 'Alex';
         final ends = now.add(const Duration(hours: 1));
@@ -1249,11 +1246,11 @@ void main() {
       },
     );
 
-    clockedTest('names the chat, the room, or counts them', () {
-      final alex = addRoom('!alex:x')
+    clockedTest('names the chat, the room, or counts them', () async {
+      final alex = (await addRoom('!alex:x'))
         ..direct = true
         ..title = 'Alex';
-      final bea = addRoom('!bea:x')
+      final bea = (await addRoom('!bea:x'))
         ..direct = true
         ..title = 'Bea';
       final ends = now.add(const Duration(hours: 1));
@@ -1295,7 +1292,7 @@ void main() {
         ]).text,
         'In 2 chats',
       );
-      final other = addRoom('!other:x')..title = 'Other';
+      final other = (await addRoom('!other:x'))..title = 'Other';
       expect(
         liveLocationNotice(englishLocalizations, [
           (room: room, endsAt: ends),
@@ -1307,27 +1304,35 @@ void main() {
   });
 
   group('who may receive', () {
-    clockedTest('joined, trusted, not blocked, and never this device', () {
-      setSelfSignedTestDevices(client, '@me:x', ['MINE', 'LAPTOP']);
-      setTestDevices(client, '@carl:x', {'UNSIGNED': null});
-      member(room, '@carl:x', 'join');
-      member(room, '@eve:x', 'invite');
-      client.ignored.add('@bea:x');
-      final ignored = client.ignoredUsers.toSet();
+    clockedTest(
+      'joined, trusted, not blocked, and never this device',
+      () async {
+        setSelfSignedTestDevices(client, '@me:x', ['MINE', 'LAPTOP']);
+        setTestDevices(client, '@carl:x', {'UNSIGNED': null});
+        await syncRoom(
+          room,
+          state: [
+            User('@carl:x', membership: 'join', room: room),
+            User('@eve:x', membership: 'invite', room: room),
+          ],
+        );
+        client.ignored.add('@bea:x');
+        final ignored = client.ignoredUsers.toSet();
 
-      bool peer(String userId, String deviceId) => isLiveLocationPeer(
-        room,
-        client.userDeviceKeys[userId]!.deviceKeys[deviceId]!,
-        ignored: ignored,
-      );
+        bool peer(String userId, String deviceId) => isLiveLocationPeer(
+          room,
+          client.userDeviceKeys[userId]!.deviceKeys[deviceId]!,
+          ignored: ignored,
+        );
 
-      expect(peer('@me:x', 'LAPTOP'), true);
-      expect(peer('@alex:x', 'PHONE'), true);
-      expect(peer('@me:x', 'MINE'), false);
-      expect(peer('@bea:x', 'TABLET'), false);
-      expect(peer('@carl:x', 'UNSIGNED'), false);
-      expect(peer('@eve:x', 'LAPTOP'), false);
-    });
+        expect(peer('@me:x', 'LAPTOP'), true);
+        expect(peer('@alex:x', 'PHONE'), true);
+        expect(peer('@me:x', 'MINE'), false);
+        expect(peer('@bea:x', 'TABLET'), false);
+        expect(peer('@carl:x', 'UNSIGNED'), false);
+        expect(peer('@eve:x', 'LAPTOP'), false);
+      },
+    );
 
     clockedTest('a member whose membership is not loaded is not a peer', () {
       expect(

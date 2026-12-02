@@ -22,7 +22,7 @@ void main() {
     bool muted = false,
   }) async {
     final session = FakeCallSession(
-      room: CallPageHarness.buildRoom(),
+      room: await CallPageHarness.buildRoom(),
       kind: remoteCamera ? CallKind.video : CallKind.voice,
     );
     await harness.open(session);

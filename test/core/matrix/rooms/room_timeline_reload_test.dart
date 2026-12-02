@@ -9,7 +9,7 @@ import 'package:zuno/core/matrix/sync/sync_coordinator.dart';
 import '../../../helpers/fake_http.dart';
 import '../../../helpers/fake_matrix.dart';
 
-class _RoomStore extends StoredEventsFakeDatabaseApi with SendCapableDatabase {
+class _RoomStore extends StoredEventsFakeDatabaseApi {
   final storedPrevBatches = <String?>[];
   var deletes = 0;
   bool Function() idle = () => true;
@@ -27,7 +27,20 @@ class _RoomStore extends StoredEventsFakeDatabaseApi with SendCapableDatabase {
     String? prevBatch,
     String roomId,
     Client client,
-  ) async => storedPrevBatches.add(prevBatch);
+  ) async {}
+
+  @override
+  Future<void> storeRoomUpdate(
+    String roomId,
+    SyncRoomUpdate roomUpdate,
+    Event? lastEvent,
+    Client client,
+  ) async {
+    if (roomUpdate is JoinedRoomUpdate &&
+        roomUpdate.timeline?.limited == true) {
+      storedPrevBatches.add(roomUpdate.timeline?.prevBatch);
+    }
+  }
 
   @override
   Future<void> storeEventUpdate(
@@ -94,6 +107,9 @@ void main() {
         if (!request.url.path.endsWith('/messages')) {
           return http.Response('{}', 200);
         }
+        if (request.url.queryParameters['limit'] == '1') {
+          return http.Response(jsonEncode({'start': 'x', 'chunk': []}), 200);
+        }
         messageRequests.add(request);
         expect(db.idle(), isTrue, reason: 'a sync could land mid-reload');
         return messageRequests.length == 1
@@ -103,9 +119,8 @@ void main() {
     );
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'token';
-    room = buildTestRoom(client)
-      ..partial = false
-      ..prev_batch = 't_stale';
+    room = Room(id: '!room:example.org', client: client, prev_batch: 't_stale')
+      ..partial = false;
     client.rooms.add(room);
     db.events = [
       buildTestEvent(
@@ -156,10 +171,12 @@ void main() {
       );
 
       await reloadRoomTimeline(room, sync: null);
+      final timeline = await room.getTimeline();
+      addTearDown(timeline.cancelSubscriptions);
+      await timeline.requestHistory();
 
-      expect(room.prev_batch, isNull);
-      expect(db.storedPrevBatches, [null]);
-      expect(await timelineIds(), [r'$only']);
+      expect(timeline.events.map((e) => e.eventId), [r'$only']);
+      expect(timeline.canRequestHistory, isFalse);
     },
   );
 
@@ -175,7 +192,7 @@ void main() {
 
   test('a room you are no longer in stays out of the chat list', () async {
     room.client.rooms.remove(room);
-    room.membership = Membership.leave;
+    room = Room(id: room.id, client: room.client, membership: Membership.leave);
 
     await expectLater(
       reloadRoomTimeline(room, sync: null),

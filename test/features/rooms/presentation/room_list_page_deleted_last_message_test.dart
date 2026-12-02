@@ -20,8 +20,7 @@ void main() {
     );
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
-    room = buildTestRoom(client)..partial = false;
-    client.rooms.add(room);
+    room = buildTestRoom(client);
     client.accountData['m.direct'] = BasicEvent(
       type: 'm.direct',
       content: {
@@ -51,19 +50,18 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
-  Future<void> sync(WidgetTester tester) async {
-    client.onSync.add(SyncUpdate(nextBatch: 'next'));
+  Future<void> sync(WidgetTester tester, List<MatrixEvent> timeline) async {
+    await syncRoom(room, timeline: timeline);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
   }
 
   testWidgets('a deleted last message stops showing its text', (tester) async {
-    room.lastEvent = message();
+    await syncRoom(room, timeline: [message()]);
     await pumpRoomList(tester);
     expect(find.text('Secret plan'), findsOneWidget);
 
-    room.lastEvent!.setRedactionEvent(redactionOf(r'$msg'));
-    await sync(tester);
+    await sync(tester, [redactionOf(r'$msg')]);
 
     expect(find.text('Secret plan'), findsNothing);
     expect(find.text('Message deleted'), findsOneWidget);
@@ -73,15 +71,13 @@ void main() {
     'a deleted last message stops showing its text after the synced copy '
     'replaced the sent one',
     (tester) async {
-      room.lastEvent = message();
+      await syncRoom(room, timeline: [message()]);
       await pumpRoomList(tester);
 
-      room.lastEvent = message();
-      await sync(tester);
+      await sync(tester, [message()]);
       expect(find.text('Secret plan'), findsOneWidget);
 
-      room.lastEvent!.setRedactionEvent(redactionOf(r'$msg'));
-      await sync(tester);
+      await sync(tester, [redactionOf(r'$msg')]);
 
       expect(find.text('Secret plan'), findsNothing);
       expect(find.text('Message deleted'), findsOneWidget);
@@ -91,18 +87,18 @@ void main() {
   testWidgets('a new message after a deleted one takes over the preview', (
     tester,
   ) async {
-    room.lastEvent = message();
+    await syncRoom(room, timeline: [message()]);
     await pumpRoomList(tester);
 
-    room.lastEvent!.setRedactionEvent(redactionOf(r'$msg'));
-    await sync(tester);
-    room.lastEvent = buildTestEvent(
-      room,
-      eventId: r'$next',
-      senderId: '@bob:example.org',
-      content: {'msgtype': 'm.text', 'body': 'Fresh start'},
-    );
-    await sync(tester);
+    await sync(tester, [redactionOf(r'$msg')]);
+    await sync(tester, [
+      buildTestEvent(
+        room,
+        eventId: r'$next',
+        senderId: '@bob:example.org',
+        content: {'msgtype': 'm.text', 'body': 'Fresh start'},
+      ),
+    ]);
 
     expect(find.text('Message deleted'), findsNothing);
     expect(find.text('Fresh start'), findsOneWidget);

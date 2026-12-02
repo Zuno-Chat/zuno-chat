@@ -135,20 +135,8 @@ class LateDecryptions {
   }, label: 'late key decrypt');
 
   void _announce(Event opened, {required bool onTimeline}) {
-    _mendLastEvent(opened);
     _decrypted.add(opened);
     if (onTimeline) _timeline.add(opened);
-  }
-
-  void _mendLastEvent(Event opened) {
-    final room = opened.room;
-    final last = room.lastEvent;
-    if (last == null ||
-        last.eventId != opened.eventId ||
-        !isUndecryptableEvent(last)) {
-      return;
-    }
-    room.lastEvent = opened;
   }
 
   void _forgetExpired() {

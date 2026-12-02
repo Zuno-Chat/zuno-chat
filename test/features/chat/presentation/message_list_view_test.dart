@@ -31,14 +31,16 @@ void main() {
   late void Function() rebuild;
   final noon = DateTime(2026, 9, 20, 12);
 
-  setUp(() {
+  setUp(() async {
     db = StoredEventsFakeDatabaseApi();
-    room = buildTestRoom(buildTestClient(userId: me, database: db))
-      ..partial = false;
-    room.setState(
-      User(bob, membership: 'join', displayName: 'Bob', room: room),
+    room = buildTestRoom(buildTestClient(userId: me, database: db));
+    await syncRoom(
+      room,
+      state: [
+        User(bob, membership: 'join', displayName: 'Bob', room: room),
+        User(me, membership: 'join', displayName: 'Me', room: room),
+      ],
     );
-    room.setState(User(me, membership: 'join', displayName: 'Me', room: room));
     pendingSend = ValueNotifier(null);
     addTearDown(pendingSend.dispose);
   });
@@ -140,30 +142,11 @@ void main() {
     final other = tile(tester, r'$m1');
     expect(tile(tester, r'$m2').data.isRead, isFalse);
 
-    room.receiptState = LatestReceiptState(
-      global: LatestReceiptStateForTimeline(
-        ownPrivate: null,
-        ownPublic: null,
-        latestOwnReceipt: null,
-        otherUsers: {
-          bob: LatestReceiptStateData(
-            r'$m2',
-            noon.add(const Duration(hours: 1)).millisecondsSinceEpoch,
-          ),
-        },
-      ),
-    );
-    room.client.onSync.add(
-      SyncUpdate(
-        nextBatch: 's2',
-        rooms: RoomsUpdate(
-          join: {
-            room.id: JoinedRoomUpdate(
-              ephemeral: [BasicEvent(type: 'm.receipt', content: const {})],
-            ),
-          },
-        ),
-      ),
+    await syncRoom(
+      room,
+      ephemeral: [
+        readReceipt(r'$m2', bob, at: noon.add(const Duration(hours: 1))),
+      ],
     );
     await tester.pump();
     await tester.pump();
@@ -178,8 +161,9 @@ void main() {
     await pumpList(tester, () => timeline);
     expect(tile(tester, r'$m1').data.senderName, 'Bob');
 
-    room.setState(
-      User(bob, membership: 'join', displayName: 'Robert', room: room),
+    await syncRoom(
+      room,
+      state: [User(bob, membership: 'join', displayName: 'Robert', room: room)],
     );
     await tester.pump();
     await tester.pump();
@@ -283,8 +267,7 @@ void main() {
         },
       },
     );
-    timeline.events.insert(0, reaction);
-    timeline.addAggregatedEvent(reaction);
+    await syncRoom(room, timeline: [reaction]);
     rebuild();
     await tester.pump();
 
@@ -338,7 +321,7 @@ void main() {
   testWidgets('a chat with nothing to show has the empty notice', (
     tester,
   ) async {
-    encryptRoom(room);
+    await encryptRoom(room);
     final timeline = await timelineOf(tester, [
       buildTestEvent(
         room,
@@ -372,13 +355,16 @@ void main() {
   testWidgets('room updates in a row show as one row between messages', (
     tester,
   ) async {
-    room.setState(
-      User(
-        '@sam:example.org',
-        membership: 'join',
-        displayName: 'Sam',
-        room: room,
-      ),
+    await syncRoom(
+      room,
+      state: [
+        User(
+          '@sam:example.org',
+          membership: 'join',
+          displayName: 'Sam',
+          room: room,
+        ),
+      ],
     );
     final timeline = await timelineOf(tester, [
       text(r'$m2'),

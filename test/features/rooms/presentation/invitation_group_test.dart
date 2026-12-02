@@ -29,7 +29,7 @@ void main() {
 
     client = Client(
       'test',
-      database: ForgettingFakeDatabaseApi(),
+      database: TimelineCapableFakeDatabaseApi(),
       httpClient: FakeHttpClient((request) async {
         requests.add(request);
         await gate?.future;
@@ -39,52 +39,43 @@ void main() {
         return http.Response('{"room_id":"!room:example.org"}', 200);
       }),
     );
-    client.setUserId('@me:example.org');
+    client.userID = '@me:example.org';
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
   });
 
-  Room invitation({
+  Future<Room> invitation({
     String id = '!room:example.org',
     String? name,
     bool direct = false,
     String? inviter,
-  }) {
-    final room = buildTestRoom(client, id: id)
-      ..membership = Membership.invite
-      ..partial = false;
-    if (inviter != null) {
-      room.setState(
-        StrippedStateEvent(
-          type: EventTypes.RoomMember,
-          senderId: inviter,
-          stateKey: '@me:example.org',
-          content: {
-            'membership': 'invite',
-            'is_direct': ?(direct ? true : null),
-          },
-        ),
-      );
-      room.setState(
-        StrippedStateEvent(
-          type: EventTypes.RoomMember,
-          senderId: inviter,
-          stateKey: inviter,
-          content: {'membership': 'join', 'displayname': 'Bob'},
-        ),
-      );
-    }
-    if (name != null) {
-      room.setState(
-        StrippedStateEvent(
-          type: EventTypes.RoomName,
-          senderId: inviter ?? '@x:example.org',
-          stateKey: '',
-          content: {'name': name},
-        ),
-      );
-    }
-    client.rooms.add(room);
+  }) async {
+    client.rooms.removeWhere((room) => room.id == id);
+    final room = buildTestRoom(client, id: id, membership: Membership.invite);
+    await syncRoom(
+      room,
+      state: [
+        if (inviter != null) ...[
+          StrippedStateEvent(
+            type: EventTypes.RoomMember,
+            senderId: inviter,
+            stateKey: '@me:example.org',
+            content: {
+              'membership': 'invite',
+              'is_direct': ?(direct ? true : null),
+            },
+          ),
+          User(inviter, membership: 'join', displayName: 'Bob', room: room),
+        ],
+        if (name != null)
+          StrippedStateEvent(
+            type: EventTypes.RoomName,
+            senderId: inviter ?? '@x:example.org',
+            stateKey: '',
+            content: {'name': name},
+          ),
+      ],
+    );
     return room;
   }
 
@@ -108,7 +99,7 @@ void main() {
 
   testWidgets('a chat invitation is named after the person', (tester) async {
     await pumpGroup(tester, [
-      invitation(direct: true, inviter: '@bob:example.org'),
+      await invitation(direct: true, inviter: '@bob:example.org'),
     ]);
 
     expect(find.text('Bob'), findsOneWidget);
@@ -122,7 +113,7 @@ void main() {
   testWidgets('invitations sit on their own tinted ink surface', (
     tester,
   ) async {
-    await pumpGroup(tester, [invitation()]);
+    await pumpGroup(tester, [await invitation()]);
 
     final surface = tester.widget<Material>(
       find
@@ -138,7 +129,10 @@ void main() {
 
   testWidgets('a room invitation is named after the room and says who sent '
       'it', (tester) async {
-    final room = invitation(name: 'Book club', inviter: '@bob:example.org');
+    final room = await invitation(
+      name: 'Book club',
+      inviter: '@bob:example.org',
+    );
     await pumpGroup(tester, [room]);
 
     expect(find.text('Book club'), findsOneWidget);
@@ -148,14 +142,20 @@ void main() {
 
   testWidgets('a community invitation says so and wears the community '
       'shape', (tester) async {
-    final room = invitation(name: 'Climbing club', inviter: '@bob:example.org');
-    room.setState(
-      StrippedStateEvent(
-        type: EventTypes.RoomCreate,
-        senderId: '@bob:example.org',
-        stateKey: '',
-        content: {'type': 'm.space'},
-      ),
+    final room = await invitation(
+      name: 'Climbing club',
+      inviter: '@bob:example.org',
+    );
+    await syncRoom(
+      room,
+      state: [
+        StrippedStateEvent(
+          type: EventTypes.RoomCreate,
+          senderId: '@bob:example.org',
+          stateKey: '',
+          content: {'type': 'm.space'},
+        ),
+      ],
     );
     await pumpGroup(tester, [room]);
 
@@ -168,17 +168,20 @@ void main() {
   });
 
   testWidgets('an invitation from nobody known says Someone', (tester) async {
-    await pumpGroup(tester, [invitation()]);
+    await pumpGroup(tester, [await invitation()]);
     expect(find.text('Someone'), findsOneWidget);
 
-    await pumpGroup(tester, [invitation(name: 'Book club')]);
+    await pumpGroup(tester, [await invitation(name: 'Book club')]);
     expect(find.text('Someone invited you'), findsOneWidget);
   });
 
   testWidgets('only the invitations in view are built', (tester) async {
     await pumpGroup(tester, [
       for (var i = 0; i < 200; i++)
-        invitation(id: '!spam$i:example.org', inviter: '@bob:example.org'),
+        await invitation(
+          id: '!spam$i:example.org',
+          inviter: '@bob:example.org',
+        ),
     ]);
 
     expect(
@@ -190,7 +193,7 @@ void main() {
   testWidgets('a sync that changes nothing rebuilds no invitation', (
     tester,
   ) async {
-    final rooms = [invitation(inviter: '@bob:example.org')];
+    final rooms = [await invitation(inviter: '@bob:example.org')];
     await pumpGroup(tester, rooms);
     InkWell row() => tester.widget<InkWell>(
       find.ancestor(of: find.text('Bob'), matching: find.byType(InkWell)),
@@ -203,16 +206,22 @@ void main() {
   });
 
   testWidgets('a renamed invitation shows its new name', (tester) async {
-    final room = invitation(name: 'Book club', inviter: '@bob:example.org');
+    final room = await invitation(
+      name: 'Book club',
+      inviter: '@bob:example.org',
+    );
     await pumpGroup(tester, [room]);
 
-    room.setState(
-      StrippedStateEvent(
-        type: EventTypes.RoomName,
-        senderId: '@bob:example.org',
-        stateKey: '',
-        content: {'name': 'Reading circle'},
-      ),
+    await syncRoom(
+      room,
+      state: [
+        StrippedStateEvent(
+          type: EventTypes.RoomName,
+          senderId: '@bob:example.org',
+          stateKey: '',
+          content: {'name': 'Reading circle'},
+        ),
+      ],
     );
     await pumpGroup(tester, [room]);
 
@@ -224,9 +233,9 @@ void main() {
     tester,
   ) async {
     await pumpGroup(tester, [
-      invitation(id: '!a:example.org', name: 'First'),
-      invitation(id: '!b:example.org', name: 'Middle'),
-      invitation(id: '!c:example.org', name: 'Last'),
+      await invitation(id: '!a:example.org', name: 'First'),
+      await invitation(id: '!b:example.org', name: 'Middle'),
+      await invitation(id: '!c:example.org', name: 'Last'),
     ]);
     BorderRadiusGeometry? radiusOf(String name) => tester
         .widget<Material>(
@@ -243,7 +252,7 @@ void main() {
   });
 
   testWidgets('tapping it opens the invitation', (tester) async {
-    await pumpGroup(tester, [invitation(inviter: '@bob:example.org')]);
+    await pumpGroup(tester, [await invitation(inviter: '@bob:example.org')]);
 
     await tester.tap(find.text('Bob'));
     await tester.pumpAndSettle();
@@ -253,7 +262,7 @@ void main() {
 
   testWidgets('Join joins and clears the notification', (tester) async {
     await pumpGroup(tester, [
-      invitation(name: 'Book club', inviter: '@bob:example.org'),
+      await invitation(name: 'Book club', inviter: '@bob:example.org'),
     ]);
 
     await tester.tap(find.text('Join'));
@@ -266,7 +275,7 @@ void main() {
 
   testWidgets('Decline leaves, and forgets a chat', (tester) async {
     await pumpGroup(tester, [
-      invitation(direct: true, inviter: '@bob:example.org'),
+      await invitation(direct: true, inviter: '@bob:example.org'),
     ]);
 
     await tester.tap(find.text('Decline'));
@@ -277,7 +286,7 @@ void main() {
   });
 
   testWidgets('both answers wait while one is on its way', (tester) async {
-    await pumpGroup(tester, [invitation(inviter: '@bob:example.org')]);
+    await pumpGroup(tester, [await invitation(inviter: '@bob:example.org')]);
     gate = Completer<void>();
 
     await tester.tap(find.text('Join'));
@@ -315,7 +324,7 @@ void main() {
       tester,
     ) async {
       await pumpGroup(tester, [
-        invitation(name: 'Book club', inviter: '@bob:example.org'),
+        await invitation(name: 'Book club', inviter: '@bob:example.org'),
       ]);
       offline = true;
 

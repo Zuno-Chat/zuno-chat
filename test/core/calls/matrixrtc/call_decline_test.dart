@@ -19,22 +19,25 @@ void main() {
     room = buildTestRoom(client);
   });
 
-  test('references the caller\'s membership so the decline does not push', () {
-    joinCall(room, userId: '@caller:x', deviceId: 'DEV', callId: 'c1');
+  test(
+    'references the caller\'s membership so the decline does not push',
+    () async {
+      await joinCall(room, userId: '@caller:x', deviceId: 'DEV', callId: 'c1');
 
-    final content = callDeclineContent(room, 'c1');
+      final content = callDeclineContent(room, 'c1');
 
-    expect(content['msgtype'], callDeclineMsgtype);
-    expect(content['call_id'], 'c1');
-    expect(content['m.relates_to'], {
-      'rel_type': 'm.reference',
-      'event_id': r'$member-@caller:x-DEV-c1',
-    });
-  });
+      expect(content['msgtype'], callDeclineMsgtype);
+      expect(content['call_id'], 'c1');
+      expect(content['m.relates_to'], {
+        'rel_type': 'm.reference',
+        'event_id': r'$member-@caller:x-DEV-c1',
+      });
+    },
+  );
 
-  test('ignores your own membership and other calls', () {
-    joinCall(room, userId: '@me:x', deviceId: 'DEV', callId: 'c1');
-    joinCall(
+  test('ignores your own membership and other calls', () async {
+    await joinCall(room, userId: '@me:x', deviceId: 'DEV', callId: 'c1');
+    await joinCall(
       room,
       userId: '@caller:x',
       deviceId: 'DEV',
@@ -71,7 +74,7 @@ void main() {
     Room roomAnswering(int status) {
       final client = buildTestClient(
         userId: '@me:x',
-        database: SendCapableFakeDatabaseApi(),
+        database: FakeDatabaseApi(),
         httpClient: FakeHttpClient((request) async {
           paths.add(request.url.path);
           return status == 200

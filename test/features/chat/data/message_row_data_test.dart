@@ -16,16 +16,16 @@ void main() {
   late StoredEventsFakeDatabaseApi db;
   final noon = DateTime(2026, 9, 20, 12);
 
-  setUp(() {
+  setUp(() async {
     db = StoredEventsFakeDatabaseApi();
-    room = buildTestRoom(buildTestClient(userId: me, database: db))
-      ..partial = false;
-    room.setState(
-      User(bob, membership: 'join', displayName: 'Bob', room: room),
-    );
-    room.setState(User(me, membership: 'join', displayName: 'Me', room: room));
-    room.setState(
-      User(cat, membership: 'join', displayName: 'Cat', room: room),
+    room = buildTestRoom(buildTestClient(userId: me, database: db));
+    await syncRoom(
+      room,
+      state: [
+        User(bob, membership: 'join', displayName: 'Bob', room: room),
+        User(me, membership: 'join', displayName: 'Me', room: room),
+        User(cat, membership: 'join', displayName: 'Cat', room: room),
+      ],
     );
   });
 
@@ -64,7 +64,7 @@ void main() {
     String id,
     String target, {
     String sender = bob,
-    EventStatus? status,
+    EventStatus status = Event.defaultStatus,
   }) => buildTestEvent(
     room,
     eventId: id,
@@ -154,16 +154,7 @@ void main() {
   test('a redaction changes the record', () async {
     final event = text(r'$m1');
     final before = await record(event);
-    event.setRedactionEvent(
-      buildTestEvent(
-        room,
-        eventId: r'$r',
-        senderId: bob,
-        type: EventTypes.Redaction,
-        originServerTs: noon,
-      ),
-    );
-    final after = await record(event);
+    final after = await record(redactedTestEvent(event));
     expect(before.redacted, isFalse);
     expect(after.redacted, isTrue);
     expect(before, isNot(equals(after)));
@@ -278,8 +269,9 @@ void main() {
   test('a sender rename changes the record', () async {
     final event = text(r'$m1');
     final before = await record(event);
-    room.setState(
-      User(bob, membership: 'join', displayName: 'Robert', room: room),
+    await syncRoom(
+      room,
+      state: [User(bob, membership: 'join', displayName: 'Robert', room: room)],
     );
     final after = await record(event);
     expect(before.senderName, 'Bob');
@@ -290,14 +282,17 @@ void main() {
   test('a new sender avatar changes the record', () async {
     final event = text(r'$m1');
     final before = await record(event);
-    room.setState(
-      User(
-        bob,
-        membership: 'join',
-        displayName: 'Bob',
-        avatarUrl: 'mxc://example.org/bob',
-        room: room,
-      ),
+    await syncRoom(
+      room,
+      state: [
+        User(
+          bob,
+          membership: 'join',
+          displayName: 'Bob',
+          avatarUrl: 'mxc://example.org/bob',
+          room: room,
+        ),
+      ],
     );
     final after = await record(event);
     expect(before.senderAvatar, isNull);
@@ -440,8 +435,11 @@ void main() {
       final reply = replyTo(r'$m1');
       final target = text(r'$m1');
       final before = await record(reply, events: [reply, target]);
-      room.setState(
-        User(bob, membership: 'join', displayName: 'Robert', room: room),
+      await syncRoom(
+        room,
+        state: [
+          User(bob, membership: 'join', displayName: 'Robert', room: room),
+        ],
       );
       final after = await record(reply, events: [reply, target]);
       expect(after.replySenderName, 'Robert');
@@ -452,16 +450,10 @@ void main() {
       final reply = replyTo(r'$m1');
       final target = text(r'$m1');
       final before = await record(reply, events: [reply, target]);
-      target.setRedactionEvent(
-        buildTestEvent(
-          room,
-          eventId: r'$r',
-          senderId: bob,
-          type: EventTypes.Redaction,
-          originServerTs: noon,
-        ),
+      final after = await record(
+        reply,
+        events: [reply, redactedTestEvent(target)],
       );
-      final after = await record(reply, events: [reply, target]);
       expect(after.replyRedacted, isTrue);
       expect(before, isNot(equals(after)));
     });
@@ -506,18 +498,11 @@ void main() {
       expect(last.showReadTick, isTrue);
       expect(last.metaStatus, MetaStatus.sent);
 
-      room.receiptState = LatestReceiptState(
-        global: LatestReceiptStateForTimeline(
-          ownPrivate: null,
-          ownPublic: null,
-          latestOwnReceipt: null,
-          otherUsers: {
-            bob: LatestReceiptStateData(
-              r'$later',
-              noon.millisecondsSinceEpoch + 1000,
-            ),
-          },
-        ),
+      await syncRoom(
+        room,
+        ephemeral: [
+          readReceipt(r'$later', bob, at: noon.add(const Duration(seconds: 1))),
+        ],
       );
       final read = await record(own, isLastOwn: true);
       expect(read.isRead, isTrue);
@@ -538,13 +523,15 @@ void main() {
     expect(pair.galleryStatuses, [EventStatus.sent, EventStatus.sending]);
     expect(single, isNot(equals(pair)));
 
-    b.status = EventStatus.sent;
-    expect(pair, isNot(equals(await record(a, gallery: [a, b]))));
+    final bSent = text(r'$g2', sender: me, status: EventStatus.sent);
+    expect(pair, isNot(equals(await record(a, gallery: [a, bSent]))));
 
     expect(
-      await record(a, gallery: [a, b]),
+      await record(a, gallery: [a, bSent]),
       isNot(
-        equals(await record(a, gallery: [a, b], galleryFailureIndexes: [2])),
+        equals(
+          await record(a, gallery: [a, bSent], galleryFailureIndexes: [2]),
+        ),
       ),
     );
   });
@@ -555,7 +542,7 @@ void main() {
     final before = await record(event);
     expect(before.sentInClear, isFalse);
 
-    encryptRoom(room);
+    await encryptRoom(room);
     final after = await record(event);
     expect(after.sentInClear, isTrue);
     expect(after, isNot(equals(before)));

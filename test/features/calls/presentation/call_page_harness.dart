@@ -65,7 +65,7 @@ class CallPageHarness extends CallChannelMocks {
   ActiveCallController get call =>
       container.read(activeCallControllerProvider)!;
 
-  static Room buildRoom() => buildCallRoom();
+  static Future<Room> buildRoom() => buildCallRoom();
 
   Future<void> open(FakeCallSession session) async {
     await showChat();

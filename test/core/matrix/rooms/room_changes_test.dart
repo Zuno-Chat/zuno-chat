@@ -168,16 +168,17 @@ void main() {
       builds = 0;
     });
 
-    void rename(Room target, String name) => target.setState(
-      buildTestEvent(
-        target,
-        eventId: '\$name-$name',
-        senderId: '@bob:example.org',
-        type: EventTypes.RoomName,
-        stateKey: '',
-        content: {'name': name},
-      ),
+    Event named(Room target, String name) => buildTestEvent(
+      target,
+      eventId: '\$name-$name',
+      senderId: '@bob:example.org',
+      type: EventTypes.RoomName,
+      stateKey: '',
+      content: {'name': name},
     );
+
+    Future<void> rename(Room target, String name) =>
+        syncRoom(target, state: [named(target, name)]);
 
     Future<void> settle(WidgetTester tester) async {
       await tester.pump();
@@ -196,8 +197,7 @@ void main() {
       await tester.pumpWidget(counted(RoomChanges.state(room)));
       builds = 0;
 
-      rename(room, 'a');
-      rename(room, 'b');
+      await syncRoom(room, state: [named(room, 'a'), named(room, 'b')]);
       await settle(tester);
 
       expect(builds, 1);
@@ -209,7 +209,7 @@ void main() {
       await tester.pumpWidget(counted(RoomChanges.state(room)));
       builds = 0;
 
-      rename(other, 'a');
+      await rename(other, 'a');
       client.onSync.add(
         joined(
           roomId,
@@ -246,9 +246,8 @@ void main() {
           (_) async => http.Response('{"errcode":"M_FORBIDDEN"}', 403),
         ),
       );
-      final muted = buildTestRoom(refusing)..membership = Membership.join;
-      final elsewhere = buildTestRoom(refusing, id: otherId)
-        ..membership = Membership.join;
+      final muted = buildTestRoom(refusing);
+      final elsewhere = buildTestRoom(refusing, id: otherId);
       await tester.pumpWidget(counted(RoomChanges.state(muted)));
       builds = 0;
 
@@ -282,9 +281,9 @@ void main() {
       );
       builds = 0;
 
-      rename(room, 'a');
+      await rename(room, 'a');
       await settle(tester);
-      rename(room, 'b');
+      await rename(room, 'b');
       await settle(tester);
       expect(builds, 0);
 
@@ -309,7 +308,10 @@ void main() {
         ),
       );
 
-      rename(room, 'a');
+      await syncRoom(
+        room,
+        summary: RoomSummary.fromJson({'m.joined_member_count': 2}),
+      );
       await settle(tester);
 
       expect(seen, [1]);
@@ -323,7 +325,7 @@ void main() {
       await tester.pumpWidget(counted(RoomChanges.state(room)));
       builds = 0;
 
-      rename(room, 'a');
+      await rename(room, 'a');
       await settle(tester);
 
       expect(builds, 1);

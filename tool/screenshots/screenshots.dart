@@ -133,37 +133,14 @@ void _mockChannels() {
 class _ShotDatabase extends StoredEventsFakeDatabaseApi {
   @override
   int get maxFileSize => 0;
-
-  @override
-  Future<void> storeEventUpdate(
-    String roomId,
-    StrippedStateEvent event,
-    EventUpdateType type,
-    Client client,
-  ) async {}
-
-  @override
-  Future<void> storeRoomUpdate(
-    String roomId,
-    SyncRoomUpdate roomUpdate,
-    Event? lastEvent,
-    Client client,
-  ) async {}
-
-  @override
-  Future<({Map<String, Object?> content, DateTime savedAt})?>
-  getCustomCacheObject(String cacheKey) async => null;
-
-  @override
-  Future<void> cacheCustomObject(
-    String cacheKey,
-    Map<String, Object?> content,
-  ) async {}
 }
 
 class _ShotClient extends Client {
   _ShotClient({required super.database, required super.httpClient})
     : super('screenshots');
+
+  @override
+  String? get userID => _me;
 
   @override
   bool get encryptionEnabled => true;
@@ -185,56 +162,43 @@ class _World {
 
   _World() {
     client = _ShotClient(database: db, httpClient: httpClient);
-    client.setUserId(_me);
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'token';
   }
 
-  Room room(
+  Future<Room> room(
     String id, {
     String? name,
     required Map<String, String> members,
     int unread = 0,
     bool direct = false,
-  }) {
-    final room = Room(
-      id: id,
-      client: client,
-      notificationCount: unread,
-      highlightCount: 0,
-    )..partial = false;
-    room.setState(
-      StrippedStateEvent(
-        type: EventTypes.Encryption,
-        senderId: _me,
-        stateKey: '',
-        content: {'algorithm': 'm.megolm.v1.aes-sha2'},
-      ),
+    List<MatrixEvent> Function(Room room)? timeline,
+    List<BasicEvent> ephemeral = const [],
+  }) async {
+    final room = buildTestRoom(client, id: id, notificationCount: unread);
+    await syncRoom(
+      room,
+      state: [
+        roomState(room, EventTypes.Encryption, {
+          'algorithm': AlgorithmTypes.megolmV1AesSha2,
+        }),
+        if (name != null) roomState(room, EventTypes.RoomName, {'name': name}),
+        for (final entry in {_me: 'Alex', ...members}.entries)
+          User(
+            entry.key,
+            membership: 'join',
+            displayName: entry.value,
+            room: room,
+          ),
+      ],
+      timeline: timeline?.call(room) ?? const [],
+      ephemeral: ephemeral,
+      summary: RoomSummary.fromJson({
+        'm.joined_member_count': members.length + 1,
+        'm.heroes': members.keys.toList(),
+      }),
     );
-    if (name != null) {
-      room.setState(
-        StrippedStateEvent(
-          type: EventTypes.RoomName,
-          senderId: _me,
-          stateKey: '',
-          content: {'name': name},
-        ),
-      );
-    }
-    for (final entry in {_me: 'Alex', ...members}.entries) {
-      room.setState(
-        User(
-          entry.key,
-          membership: 'join',
-          displayName: entry.value,
-          room: room,
-        ),
-      );
-    }
-    room.summary.mJoinedMemberCount = members.length + 1;
-    room.summary.mHeroes = members.keys.toList();
     if (direct) directChats[members.keys.single] = [id];
-    client.rooms.add(room);
     return room;
   }
 
@@ -251,6 +215,7 @@ class _World {
     originServerTs: now.subtract(ago),
     status: EventStatus.synced,
     content: content,
+    encrypted: true,
   );
 
   Event text(
@@ -277,30 +242,27 @@ class _World {
   }
 }
 
-void _seedChatList(_World w) {
-  void last(Room room, String sender, String body, Duration ago) =>
-      room.lastEvent = w.text(
-        room,
-        '\$${room.id}-last',
-        sender,
-        body,
-        ago: ago,
-      );
+Future<void> _seedChatList(_World w) async {
+  List<MatrixEvent> Function(Room room) last(
+    String sender,
+    String body,
+    Duration ago,
+  ) =>
+      (room) => [w.text(room, '\$${room.id}-last', sender, body, ago: ago)];
 
-  final maya = w.room(
+  await w.room(
     '!maya:example.org',
     members: {'@maya:example.org': 'Maya Chen'},
     unread: 2,
     direct: true,
-  );
-  last(
-    maya,
-    '@maya:example.org',
-    'Landed. Call you after dinner?',
-    const Duration(minutes: 2),
+    timeline: last(
+      '@maya:example.org',
+      'Landed. Call you after dinner?',
+      const Duration(minutes: 2),
+    ),
   );
 
-  final hike = w.room(
+  await w.room(
     '!hike:example.org',
     name: 'Weekend hike',
     members: {
@@ -309,15 +271,14 @@ void _seedChatList(_World w) {
       '@lena:example.org': 'Lena',
     },
     unread: 4,
-  );
-  last(
-    hike,
-    '@lena:example.org',
-    'Thank you, see you then',
-    const Duration(minutes: 7),
+    timeline: last(
+      '@lena:example.org',
+      'Thank you, see you then',
+      const Duration(minutes: 7),
+    ),
   );
 
-  final family = w.room(
+  await w.room(
     '!family:example.org',
     name: 'Family',
     members: {
@@ -326,27 +287,25 @@ void _seedChatList(_World w) {
       '@leo:example.org': 'Leo',
     },
     unread: 1,
-  );
-  last(
-    family,
-    '@mum:example.org',
-    'Dinner at ours on Sunday, 6 pm',
-    const Duration(minutes: 34),
+    timeline: last(
+      '@mum:example.org',
+      'Dinner at ours on Sunday, 6 pm',
+      const Duration(minutes: 34),
+    ),
   );
 
-  final jonas = w.room(
+  await w.room(
     '!jonas:example.org',
     members: {'@jonas:example.org': 'Jonas Weber'},
     direct: true,
-  );
-  last(
-    jonas,
-    _me,
-    'Sounds good, see you at 8',
-    const Duration(hours: 1, minutes: 12),
+    timeline: last(
+      _me,
+      'Sounds good, see you at 8',
+      const Duration(hours: 1, minutes: 12),
+    ),
   );
 
-  final books = w.room(
+  await w.room(
     '!books:example.org',
     name: 'Book club',
     members: {
@@ -354,76 +313,76 @@ void _seedChatList(_World w) {
       '@marco:example.org': 'Marco',
       '@ruth:example.org': 'Ruth',
     },
-  );
-  last(
-    books,
-    '@ines:example.org',
-    'Chapters 9 and 10 for Thursday',
-    const Duration(hours: 1, minutes: 40),
+    timeline: last(
+      '@ines:example.org',
+      'Chapters 9 and 10 for Thursday',
+      const Duration(hours: 1, minutes: 40),
+    ),
   );
 
-  final lena = w.room(
+  await w.room(
     '!lena:example.org',
     members: {'@lena:example.org': 'Lena Okafor'},
     direct: true,
+    timeline: (room) => [
+      w.message(room, r'$lena-voice', '@lena:example.org', {
+        'msgtype': 'm.audio',
+        'body': 'Voice message',
+        'url': 'mxc://example.org/voice',
+        'info': {'duration': 14000, 'mimetype': 'audio/ogg'},
+        'org.matrix.msc3245.voice': <String, Object?>{},
+      }, ago: const Duration(hours: 2, minutes: 10)),
+    ],
   );
-  lena.lastEvent = w.message(lena, r'$lena-voice', '@lena:example.org', {
-    'msgtype': 'm.audio',
-    'body': 'Voice message',
-    'url': 'mxc://example.org/voice',
-    'info': {'duration': 14000, 'mimetype': 'audio/ogg'},
-    'org.matrix.msc3245.voice': <String, Object?>{},
-  }, ago: const Duration(hours: 2, minutes: 10));
 
-  final flat = w.room(
+  await w.room(
     '!flat:example.org',
     name: 'Flat 4B',
     members: {'@kai:example.org': 'Kai', '@zoe:example.org': 'Zoe'},
-  );
-  last(
-    flat,
-    '@kai:example.org',
-    'Rent is in. Whose turn is it for the bins?',
-    const Duration(hours: 15),
+    timeline: last(
+      '@kai:example.org',
+      'Rent is in. Whose turn is it for the bins?',
+      const Duration(hours: 15),
+    ),
   );
 
-  final rosa = w.room(
+  await w.room(
     '!rosa:example.org',
     members: {'@rosa:example.org': 'Grandma Rosa'},
     direct: true,
-  );
-  last(
-    rosa,
-    '@rosa:example.org',
-    'Thank you for the flowers, they are lovely',
-    const Duration(days: 1, hours: 2),
+    timeline: last(
+      '@rosa:example.org',
+      'Thank you for the flowers, they are lovely',
+      const Duration(days: 1, hours: 2),
+    ),
   );
 
-  final climb = w.room(
+  await w.room(
     '!climb:example.org',
     name: 'Climbing',
     members: {'@omar:example.org': 'Omar', '@jess:example.org': 'Jess'},
-  );
-  last(
-    climb,
-    '@omar:example.org',
-    'The wall is open until 10 tonight',
-    const Duration(days: 1, hours: 5),
+    timeline: last(
+      '@omar:example.org',
+      'The wall is open until 10 tonight',
+      const Duration(days: 1, hours: 5),
+    ),
   );
 
-  final tom = w.room(
+  await w.room(
     '!tom:example.org',
     members: {'@tom:example.org': 'Tom Alvarez'},
     direct: true,
+    timeline: (room) => [
+      w.message(room, r'$tom-photo', '@tom:example.org', {
+        'msgtype': 'm.image',
+        'body': 'IMG_2041.jpg',
+        'url': 'mxc://example.org/photo',
+        'info': {'w': 1200, 'h': 900, 'mimetype': 'image/jpeg'},
+      }, ago: const Duration(days: 2)),
+    ],
   );
-  tom.lastEvent = w.message(tom, r'$tom-photo', '@tom:example.org', {
-    'msgtype': 'm.image',
-    'body': 'IMG_2041.jpg',
-    'url': 'mxc://example.org/photo',
-    'info': {'w': 1200, 'h': 900, 'mimetype': 'image/jpeg'},
-  }, ago: const Duration(days: 2));
 
-  final garden = w.room(
+  await w.room(
     '!garden:example.org',
     name: 'Community garden',
     members: {
@@ -431,86 +390,84 @@ void _seedChatList(_World w) {
       '@eli:example.org': 'Eli',
       '@ade:example.org': 'Ade',
     },
-  );
-  last(
-    garden,
-    '@hana:example.org',
-    'Tomatoes are ready to pick',
-    const Duration(days: 3),
+    timeline: last(
+      '@hana:example.org',
+      'Tomatoes are ready to pick',
+      const Duration(days: 3),
+    ),
   );
 
-  final ana = w.room(
+  await w.room(
     '!ana:example.org',
     members: {'@ana:example.org': 'Ana Ribeiro'},
     direct: true,
+    timeline: last(
+      _me,
+      'Happy birthday. Have a great day',
+      const Duration(days: 4),
+    ),
   );
-  last(ana, _me, 'Happy birthday. Have a great day', const Duration(days: 4));
 
-  final noah = w.room(
+  await w.room(
     '!noah:example.org',
     members: {'@noah:example.org': 'Noah Kim'},
     direct: true,
-  );
-  last(
-    noah,
-    '@noah:example.org',
-    'Did you get the tickets?',
-    const Duration(days: 5),
+    timeline: last(
+      '@noah:example.org',
+      'Did you get the tickets?',
+      const Duration(days: 5),
+    ),
   );
 
-  final run = w.room(
+  await w.room(
     '!run:example.org',
     name: 'Sunday run',
     members: {'@ben:example.org': 'Ben', '@cleo:example.org': 'Cleo'},
-  );
-  last(
-    run,
-    '@ben:example.org',
-    '10 km, easy pace, meet at the park gate',
-    const Duration(days: 6),
+    timeline: last(
+      '@ben:example.org',
+      '10 km, easy pace, meet at the park gate',
+      const Duration(days: 6),
+    ),
   );
 
-  final mia = w.room(
+  await w.room(
     '!mia:example.org',
     members: {'@mia:example.org': 'Mia Novak'},
     direct: true,
-  );
-  last(
-    mia,
-    '@mia:example.org',
-    'Can you send me that soup recipe?',
-    const Duration(days: 7),
+    timeline: last(
+      '@mia:example.org',
+      'Can you send me that soup recipe?',
+      const Duration(days: 7),
+    ),
   );
 
-  final choir = w.room(
+  await w.room(
     '!choir:example.org',
     name: 'Choir',
     members: {'@ida:example.org': 'Ida', '@raf:example.org': 'Raf'},
-  );
-  last(
-    choir,
-    '@ida:example.org',
-    'Rehearsal moves to Wednesday this week',
-    const Duration(days: 8),
+    timeline: last(
+      '@ida:example.org',
+      'Rehearsal moves to Wednesday this week',
+      const Duration(days: 8),
+    ),
   );
 
-  final dev = w.room(
+  await w.room(
     '!dev:example.org',
     members: {'@dev:example.org': 'Dev Patel'},
     direct: true,
+    timeline: last(
+      _me,
+      'Thanks for the help with the move',
+      const Duration(days: 9),
+    ),
   );
-  last(dev, _me, 'Thanks for the help with the move', const Duration(days: 9));
 }
 
-Room _seedRoom(_World w) {
+Future<Room> _seedRoom(_World w) async {
   const priya = '@priya:example.org';
   const sam = '@sam:example.org';
   const lena = '@lena:example.org';
-  final room = w.room(
-    '!hike:example.org',
-    name: 'Weekend hike',
-    members: {priya: 'Priya', sam: 'Sam', lena: 'Lena'},
-  );
   final lines = <(String, String, Duration, String?)>[
     (
       lena,
@@ -587,24 +544,32 @@ Room _seedRoom(_World w) {
     (sam, 'I can pick you up at 7:30', const Duration(minutes: 9), r'$hike-16'),
     (lena, 'Thank you, see you then', const Duration(minutes: 7), null),
   ];
-  final events = [
-    for (final (i, (sender, body, ago, replyTo)) in lines.indexed)
-      w.text(room, '\$hike-$i', sender, body, ago: ago, replyTo: replyTo),
-  ];
-  w.db.events = events.reversed.toList();
-  room.lastEvent = events.last;
-  room.ephemerals['m.typing'] = BasicEvent(
-    type: 'm.typing',
-    content: {
-      'user_ids': [priya],
+  return w.room(
+    '!hike:example.org',
+    name: 'Weekend hike',
+    members: {priya: 'Priya', sam: 'Sam', lena: 'Lena'},
+    timeline: (room) {
+      final events = [
+        for (final (i, (sender, body, ago, replyTo)) in lines.indexed)
+          w.text(room, '\$hike-$i', sender, body, ago: ago, replyTo: replyTo),
+      ];
+      w.db.events = events.reversed.toList();
+      return [events.last];
     },
+    ephemeral: [
+      BasicEvent(
+        type: 'm.typing',
+        content: {
+          'user_ids': [priya],
+        },
+      ),
+    ],
   );
-  return room;
 }
 
-Widget _voiceCall(_World w) {
+Future<Widget> _voiceCall(_World w) async {
   const maya = '@maya:example.org';
-  final room = w.room(
+  final room = await w.room(
     '!maya:example.org',
     members: {maya: 'Maya Chen'},
     direct: true,
@@ -739,7 +704,7 @@ void screenshotTests(ScreenshotDevice device) {
       tester,
     ) async {
       final w = _World();
-      _seedChatList(w);
+      await _seedChatList(w);
       await _pump(tester, device, w, const RoomListPage(), mode);
       await _capture(tester, device, 'chat-list-$suffix');
     });
@@ -748,7 +713,7 @@ void screenshotTests(ScreenshotDevice device) {
       tester,
     ) async {
       final w = _World();
-      final room = _seedRoom(w);
+      final room = await _seedRoom(w);
       await _pump(
         tester,
         device,
@@ -758,12 +723,13 @@ void screenshotTests(ScreenshotDevice device) {
         pushed: RoomPage(room: room),
       );
       await _capture(tester, device, 'room-$suffix');
+      await tester.pump(w.client.typingIndicatorTimeout);
     });
   }
 
   testWidgets('${device.name} voice call', variant: variant, (tester) async {
     final w = _World();
-    await _pump(tester, device, w, _voiceCall(w), ThemeMode.dark);
+    await _pump(tester, device, w, await _voiceCall(w), ThemeMode.dark);
     await _capture(tester, device, 'voice-call');
   });
 

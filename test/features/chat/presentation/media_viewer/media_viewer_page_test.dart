@@ -47,9 +47,9 @@ void main() {
     platform = recordChannel(SystemChannels.platform);
     replies = [];
     fetches = [];
-    timeline = await (buildTestRoom(
+    timeline = await buildTestRoom(
       buildTestClient(database: TimelineCapableFakeDatabaseApi()),
-    )..partial = false).getTimeline();
+    ).getTimeline();
     addTearDown(timeline.cancelSubscriptions);
   });
 
@@ -625,7 +625,7 @@ void main() {
     testWidgets('without posting rights React and Reply are hidden', (
       tester,
     ) async {
-      setPowerLevels(server.room, {
+      await setPowerLevels(server.room, {
         'events_default': 50,
         'users': {'@creator:example.org': 100},
       });
@@ -1004,9 +1004,9 @@ void main() {
 
     Future<Timeline> timelineOf(List<Event> events) async {
       final db = StoredEventsFakeDatabaseApi()..events = events;
-      final loaded = await (buildTestRoom(
+      final loaded = await buildTestRoom(
         buildTestClient(userId: '@me:example.org', database: db),
-      )..partial = false).getTimeline();
+      ).getTimeline();
       addTearDown(loaded.cancelSubscriptions);
       return loaded;
     }

@@ -51,7 +51,7 @@ void main() {
     client = buildTestClient(
       userId: '@me:example.org',
       deviceId: 'THISPHONE',
-      database: SendCapableFakeDatabaseApi(),
+      database: FakeDatabaseApi(),
       httpClient: FakeHttpClient((request) async {
         declines.record(request);
         if (request.method == 'PUT' &&
@@ -185,7 +185,12 @@ void main() {
       'ends as answered elsewhere', (tester) async {
     final container = await pumpGate(tester);
     onACall(container);
-    joinCall(room, userId: '@me:example.org', deviceId: 'LAPTOP', callId: 'c2');
+    await joinCall(
+      room,
+      userId: '@me:example.org',
+      deviceId: 'LAPTOP',
+      callId: 'c2',
+    );
     final declined = declines.watch();
 
     expect(await admit(tester, container, callFrom('c2')), isFalse);
@@ -241,6 +246,33 @@ void main() {
       expect(declined, ['call2']);
       expect(find.text('Missed call from Carol'), findsOneWidget);
       expect(SystemRing.instance.ringing.value?.callId, 'ringing');
+      SystemRing.instance.clear('ringing');
+    });
+
+    testWidgets('names the caller a server ring named, for a room this '
+        'client does not know', (tester) async {
+      final container = await pumpGate(tester);
+      SystemRing.instance.set(roomId: room.id, callId: 'ringing');
+      final declined = declines.watch();
+
+      expect(
+        await admit(
+          tester,
+          container,
+          IncomingCall(
+            room: Room(id: '!unknown:example.org', client: client),
+            callId: 'call2',
+            callerId: '@carol:example.org',
+            kind: CallKind.voice,
+            roomName: 'Book club',
+            callerName: 'Carol Danvers',
+          ),
+        ),
+        isFalse,
+      );
+
+      expect(declined, ['call2']);
+      expect(find.text('Missed call from Carol Danvers'), findsOneWidget);
       SystemRing.instance.clear('ringing');
     });
   });

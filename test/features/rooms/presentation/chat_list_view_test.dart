@@ -27,34 +27,43 @@ void main() {
       database: TimelineCapableFakeDatabaseApi(),
       httpClient: FakeHttpClient((_) async => http.Response('{}', 200)),
     );
-    client.setUserId('@me:example.org');
+    client.userID = '@me:example.org';
   });
 
-  Room joined(String id, String body, {DateTime? at, int unread = 0}) {
-    final room = buildTestRoom(client, id: id, notificationCount: unread)
-      ..partial = false;
-    room.setState(
-      buildTestEvent(
-        room,
-        eventId: '\$name-$id',
-        senderId: '@me:example.org',
-        type: EventTypes.RoomName,
-        stateKey: '',
-        content: {'name': 'Room $id'},
-      ),
-    );
-    room.lastEvent = buildTestEvent(
+  Future<Room> joined(
+    String id,
+    String body, {
+    DateTime? at,
+    int unread = 0,
+  }) async {
+    final room = buildTestRoom(client, id: id, notificationCount: unread);
+    await syncRoom(
       room,
-      eventId: '\$msg-$id',
-      senderId: '@bob:example.org',
-      content: {'msgtype': 'm.text', 'body': body},
-      originServerTs: at ?? DateTime(2026, 9, 20, 9, 41),
+      state: [
+        buildTestEvent(
+          room,
+          eventId: '\$name-$id',
+          senderId: '@me:example.org',
+          type: EventTypes.RoomName,
+          stateKey: '',
+          content: {'name': 'Room $id'},
+        ),
+      ],
+      timeline: [
+        buildTestEvent(
+          room,
+          eventId: '\$msg-$id',
+          senderId: '@bob:example.org',
+          content: {'msgtype': 'm.text', 'body': body},
+          originServerTs: at ?? DateTime(2026, 9, 20, 9, 41),
+        ),
+      ],
     );
     return room;
   }
 
   Room invitation(String id) =>
-      buildTestRoom(client, id: id)..membership = Membership.invite;
+      buildTestRoom(client, id: id, membership: Membership.invite);
 
   Future<void> pump(
     WidgetTester tester,
@@ -109,7 +118,7 @@ void main() {
   });
 
   testWidgets('chats alone get no labels', (tester) async {
-    await pump(tester, [joined('!a:example.org', 'hello')]);
+    await pump(tester, [await joined('!a:example.org', 'hello')]);
 
     expect(find.byType(ChatRow), findsOneWidget);
     expect(find.text('hello'), findsOneWidget);
@@ -121,7 +130,7 @@ void main() {
     tester,
   ) async {
     await pump(tester, [
-      joined('!a:example.org', 'hello'),
+      await joined('!a:example.org', 'hello'),
       invitation('!i:example.org'),
     ]);
 
@@ -150,7 +159,7 @@ void main() {
   testWidgets('an unchanged room keeps the identical row across rebuilds', (
     tester,
   ) async {
-    final rooms = [joined('!a:example.org', 'hello')];
+    final rooms = [await joined('!a:example.org', 'hello')];
     await pump(tester, rooms);
     final before = tester.widget<ChatRow>(find.byType(ChatRow));
 
@@ -161,15 +170,20 @@ void main() {
   });
 
   testWidgets('a new message gives that room a new row', (tester) async {
-    final room = joined('!a:example.org', 'hello');
+    final room = await joined('!a:example.org', 'hello');
     await pump(tester, [room]);
     final before = tester.widget<ChatRow>(find.byType(ChatRow));
 
-    room.lastEvent = buildTestEvent(
+    await syncRoom(
       room,
-      eventId: r'$newer',
-      senderId: '@bob:example.org',
-      content: {'msgtype': 'm.text', 'body': 'are you there'},
+      timeline: [
+        buildTestEvent(
+          room,
+          eventId: r'$newer',
+          senderId: '@bob:example.org',
+          content: {'msgtype': 'm.text', 'body': 'are you there'},
+        ),
+      ],
     );
     await pump(tester, [room]);
 
@@ -183,7 +197,7 @@ void main() {
   testWidgets('tapping and long-pressing a row report its room', (
     tester,
   ) async {
-    final room = joined('!a:example.org', 'hello');
+    final room = await joined('!a:example.org', 'hello');
     Room? opened;
     Room? actedOn;
     await pump(
@@ -204,14 +218,16 @@ void main() {
       'row reads the same', (tester) async {
     Room? opened;
     Room? actedOn;
+    final original = await joined('!a:example.org', 'hello');
     await pump(
       tester,
-      [joined('!a:example.org', 'hello')],
+      [original],
       onOpen: (r) => opened = r,
       onActions: (r) => actedOn = r,
     );
 
-    final rebuilt = joined('!a:example.org', 'hello');
+    client.rooms.remove(original);
+    final rebuilt = await joined('!a:example.org', 'hello');
     await pump(
       tester,
       [rebuilt],
@@ -225,67 +241,70 @@ void main() {
     expect(actedOn, same(rebuilt));
   });
 
-  Room community(String id, String name, List<Room> rooms) {
-    final space = buildTestRoom(client, id: id)..partial = false;
-    space.setState(
-      buildTestEvent(
-        space,
-        eventId: '\$create-$id',
-        senderId: '@me:example.org',
-        type: EventTypes.RoomCreate,
-        stateKey: '',
-        content: {'type': 'm.space'},
-        originServerTs: DateTime(2026, 1, 1),
-      ),
-    );
-    space.setState(
-      buildTestEvent(
-        space,
-        eventId: '\$name-$id',
-        senderId: '@me:example.org',
-        type: EventTypes.RoomName,
-        stateKey: '',
-        content: {'name': name},
-      ),
-    );
-    for (final room in rooms) {
-      space.setState(
+  Future<Room> community(
+    String id,
+    String name,
+    List<Room> rooms, {
+    Membership membership = Membership.join,
+  }) async {
+    final space = buildTestRoom(client, id: id, membership: membership);
+    await syncRoom(
+      space,
+      state: [
         buildTestEvent(
           space,
-          eventId: '\$child-${room.id}',
+          eventId: '\$create-$id',
           senderId: '@me:example.org',
-          type: EventTypes.SpaceChild,
-          stateKey: room.id,
-          content: {
-            'via': ['example.org'],
-          },
+          type: EventTypes.RoomCreate,
+          stateKey: '',
+          content: {'type': 'm.space'},
+          originServerTs: DateTime(2026, 1, 1),
         ),
-      );
-      room.setState(
         buildTestEvent(
-          room,
-          eventId: '\$parent-${room.id}',
+          space,
+          eventId: '\$name-$id',
           senderId: '@me:example.org',
-          type: EventTypes.SpaceParent,
-          stateKey: id,
-          content: {
-            'via': ['example.org'],
-          },
+          type: EventTypes.RoomName,
+          stateKey: '',
+          content: {'name': name},
         ),
+        for (final room in rooms)
+          buildTestEvent(
+            space,
+            eventId: '\$child-${room.id}',
+            senderId: '@me:example.org',
+            type: EventTypes.SpaceChild,
+            stateKey: room.id,
+            content: {
+              'via': ['example.org'],
+            },
+          ),
+      ],
+    );
+    for (final room in rooms) {
+      await syncRoom(
+        room,
+        state: [
+          buildTestEvent(
+            room,
+            eventId: '\$parent-${room.id}',
+            senderId: '@me:example.org',
+            type: EventTypes.SpaceParent,
+            stateKey: id,
+            content: {
+              'via': ['example.org'],
+            },
+          ),
+        ],
       );
     }
-    client.rooms.addAll([
-      for (final room in [...rooms, space])
-        if (!client.rooms.contains(room)) room,
-    ]);
     return space;
   }
 
   testWidgets('chats never show a community or its rooms', (tester) async {
-    final chat = joined('a', 'hello');
-    final gear = joined('gear', 'spare shoes in 41');
-    community('!club', 'Climbing club', [gear]);
-    client.rooms.add(chat);
+    await joined('a', 'hello');
+    final gear = await joined('gear', 'spare shoes in 41');
+    await community('!club', 'Climbing club', [gear]);
 
     await pump(tester, client.rooms);
 
@@ -308,11 +327,18 @@ void main() {
 
   testWidgets('each community is a card of every room joined in it, newest '
       'first, and no chats', (tester) async {
-    final chat = joined('a', 'hello');
-    final gear = joined('gear', 'spare shoes in 41', at: DateTime(2026, 9, 20));
-    final news = joined('news', 'wall 3 is closed', at: DateTime(2026, 9, 21));
-    community('!club', 'Climbing club', [gear, news]);
-    client.rooms.add(chat);
+    await joined('a', 'hello');
+    final gear = await joined(
+      'gear',
+      'spare shoes in 41',
+      at: DateTime(2026, 9, 20),
+    );
+    final news = await joined(
+      'news',
+      'wall 3 is closed',
+      at: DateTime(2026, 9, 21),
+    );
+    await community('!club', 'Climbing club', [gear, news]);
 
     await pump(tester, client.rooms, communities: true);
 
@@ -327,11 +353,11 @@ void main() {
   });
 
   testWidgets('cards are ordered by their newest room', (tester) async {
-    community('!club', 'Climbing club', [
-      joined('gear', 'hi', at: DateTime(2026, 9, 20)),
+    await community('!club', 'Climbing club', [
+      await joined('gear', 'hi', at: DateTime(2026, 9, 20)),
     ]);
-    community('!family', 'Okafor family', [
-      joined('general', 'landed', at: DateTime(2026, 9, 21)),
+    await community('!family', 'Okafor family', [
+      await joined('general', 'landed', at: DateTime(2026, 9, 21)),
     ]);
 
     await pump(tester, client.rooms, communities: true);
@@ -346,9 +372,9 @@ void main() {
   testWidgets('the heading shows no count; each room shows its own', (
     tester,
   ) async {
-    community('!club', 'Climbing club', [
-      joined('gear', 'hi', unread: 2, at: DateTime(2026, 9, 20)),
-      joined('news', 'hey', unread: 3, at: DateTime(2026, 9, 21)),
+    await community('!club', 'Climbing club', [
+      await joined('gear', 'hi', unread: 2, at: DateTime(2026, 9, 20)),
+      await joined('news', 'hey', unread: 3, at: DateTime(2026, 9, 21)),
     ]);
 
     await pump(tester, client.rooms, communities: true);
@@ -361,8 +387,8 @@ void main() {
   testWidgets('tapping and long-pressing a room in a card report the room', (
     tester,
   ) async {
-    final gear = joined('gear', 'hi');
-    community('!club', 'Climbing club', [gear]);
+    final gear = await joined('gear', 'hi');
+    await community('!club', 'Climbing club', [gear]);
     Room? opened;
     Room? actedOn;
 
@@ -381,7 +407,7 @@ void main() {
   });
 
   testWidgets('rooms in a card are compact rows', (tester) async {
-    community('!club', 'Climbing club', [joined('gear', 'hi')]);
+    await community('!club', 'Climbing club', [await joined('gear', 'hi')]);
 
     await pump(tester, client.rooms, communities: true);
 
@@ -391,9 +417,9 @@ void main() {
   testWidgets('a room in two joined communities shows in both cards', (
     tester,
   ) async {
-    final shared = joined('carpool', 'leaving at 8');
-    community('!club', 'Climbing club', [shared]);
-    community('!family', 'Okafor family', [shared]);
+    final shared = await joined('carpool', 'leaving at 8');
+    await community('!club', 'Climbing club', [shared]);
+    await community('!family', 'Okafor family', [shared]);
 
     await pump(tester, client.rooms, communities: true);
 
@@ -403,7 +429,7 @@ void main() {
 
   testWidgets('an unchanged room in a card keeps the identical row across '
       'rebuilds', (tester) async {
-    community('!club', 'Climbing club', [joined('gear', 'hi')]);
+    await community('!club', 'Climbing club', [await joined('gear', 'hi')]);
     await pump(tester, client.rooms, communities: true);
     final before = tester.widget<ChatRow>(find.byType(ChatRow));
 
@@ -416,7 +442,7 @@ void main() {
   });
 
   testWidgets('no communities shows its own empty state', (tester) async {
-    client.rooms.add(joined('a', 'hello'));
+    await joined('a', 'hello');
 
     await pump(tester, client.rooms, communities: true);
 
@@ -431,9 +457,13 @@ void main() {
   testWidgets('community invitations sit above the communities', (
     tester,
   ) async {
-    community('!club', 'Climbing club', const []);
-    community('!other', 'Rivera family', const []).membership =
-        Membership.invite;
+    await community('!club', 'Climbing club', const []);
+    await community(
+      '!other',
+      'Rivera family',
+      const [],
+      membership: Membership.invite,
+    );
 
     await pump(tester, client.rooms, communities: true);
 
@@ -448,7 +478,9 @@ void main() {
   testWidgets('tapping and long-pressing a heading report the community', (
     tester,
   ) async {
-    final club = community('!club', 'Climbing club', [joined('gear', 'hi')]);
+    final club = await community('!club', 'Climbing club', [
+      await joined('gear', 'hi'),
+    ]);
     Room? opened;
     Room? actedOn;
 
@@ -468,7 +500,7 @@ void main() {
 
   testWidgets('a community with none of its rooms joined says so in its '
       'card, and tapping that opens the community', (tester) async {
-    final club = community('!club', 'Climbing club', const []);
+    final club = await community('!club', 'Climbing club', const []);
     Room? opened;
 
     await pump(
@@ -488,11 +520,11 @@ void main() {
   });
 
   testWidgets('a community card survives the layout matrix', (tester) async {
-    final gear = joined(
+    final gear = await joined(
       'gear',
       'Maya: I have spare shoes in size 41 if anyone needs them',
     );
-    community('!club', 'The Saturday morning bouldering club of Lisbon', [
+    await community('!club', 'The Saturday morning bouldering club of Lisbon', [
       gear,
     ]);
 
@@ -513,7 +545,7 @@ void main() {
   });
 
   testWidgets('the list ends with a little room to breathe', (tester) async {
-    await pump(tester, [joined('!a:example.org', 'hello')]);
+    await pump(tester, [await joined('!a:example.org', 'hello')]);
 
     final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
     expect(scrollable.position.maxScrollExtent, 0);
@@ -529,9 +561,9 @@ void main() {
   testWidgets('a chat that jumps to the top leaves the other rows mounted', (
     tester,
   ) async {
-    final a = joined('!a:example.org', 'first');
-    final b = joined('!b:example.org', 'second');
-    final c = joined('!c:example.org', 'third');
+    final a = await joined('!a:example.org', 'first');
+    final b = await joined('!b:example.org', 'second');
+    final c = await joined('!c:example.org', 'third');
     await pump(tester, [a, b, c]);
     Element row(Room room) => tester.element(find.byKey(ValueKey(room.id)));
     final rowA = row(a);

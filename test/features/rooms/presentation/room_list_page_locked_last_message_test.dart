@@ -23,33 +23,32 @@ void main() {
     );
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
-    room = buildTestRoom(client)..partial = false;
-    client.rooms.add(room);
+    room = buildTestRoom(client);
   });
 
   testWidgets('a locked last message turns into the message once its key '
       'opens it', (tester) async {
-    room.lastEvent = lockedTestEvent(
+    await syncRoom(
       room,
-      eventId: r'$enc',
-      senderId: '@bob:example.org',
+      timeline: [
+        lockedTestEvent(room, eventId: r'$enc', senderId: '@bob:example.org'),
+      ],
     );
     await pumpRoomListPage(tester, client);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(UndecryptablePreviewText), findsOneWidget);
 
-    room.lastEvent = buildTestEvent(
+    await syncRoom(
       room,
-      eventId: r'$enc',
-      senderId: '@bob:example.org',
-      content: {'msgtype': 'm.text', 'body': 'See you at 8'},
-    );
-    client.onSync.add(
-      SyncUpdate(
-        nextBatch: '',
-        rooms: RoomsUpdate(join: {room.id: JoinedRoomUpdate()}),
-      ),
+      timeline: [
+        buildTestEvent(
+          room,
+          eventId: r'$enc',
+          senderId: '@bob:example.org',
+          content: {'msgtype': 'm.text', 'body': 'See you at 8'},
+        ),
+      ],
     );
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));

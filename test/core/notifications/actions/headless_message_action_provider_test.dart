@@ -35,7 +35,7 @@ void main() {
     sent = [];
     client = buildTestClient(
       userId: '@me:example.org',
-      database: SendCapableFakeDatabaseApi(),
+      database: FakeDatabaseApi(),
       httpClient: FakeHttpClient((request) async {
         requests.add('${request.method} ${request.url.path}');
         if (request.url.path.contains('/send/')) {

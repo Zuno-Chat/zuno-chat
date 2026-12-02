@@ -14,17 +14,19 @@ void main() {
   late Client client;
   late Room room;
 
-  setUp(() {
+  setUp(() async {
     client = buildTestClient(userId: '@me:example.org');
-    room = buildTestRoom(client);
-    room.membership = Membership.invite;
-    room.setState(
-      User(
-        '@alice:example.org',
-        displayName: 'Alice',
-        membership: 'join',
-        room: room,
-      ),
+    room = buildTestRoom(client, membership: Membership.invite);
+    await syncRoom(
+      room,
+      state: [
+        User(
+          '@alice:example.org',
+          membership: 'join',
+          displayName: 'Alice',
+          room: room,
+        ),
+      ],
     );
   });
 
@@ -57,17 +59,14 @@ void main() {
     expect(content.eventId, r'$invite');
   });
 
-  test('names the group when the room has a name of its own', () {
-    room.setState(
-      Event(
-        eventId: r'$name',
-        type: EventTypes.RoomName,
-        stateKey: '',
-        senderId: '@alice:example.org',
-        originServerTs: clock.now(),
-        content: {'name': 'Weekend plans'},
-        room: room,
-      ),
+  test('names the group when the room has a name of its own', () async {
+    await syncRoom(
+      room,
+      state: [
+        roomState(room, EventTypes.RoomName, {
+          'name': 'Weekend plans',
+        }, senderId: '@alice:example.org'),
+      ],
     );
 
     expect(
@@ -146,7 +145,6 @@ void main() {
     setUp(() async {
       notifications = installFakeLocalNotifications();
       installSilentNotificationSideChannels();
-      client.rooms.add(room);
       final container = await containerWithPreferences(
         {},
         overrides: [matrixClientProvider.overrideWithValue(client)],

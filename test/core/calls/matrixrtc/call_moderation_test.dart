@@ -23,19 +23,19 @@ Client _moduleClient({http.Client? httpClient}) =>
 
 void main() {
   group('callModerationGate', () {
-    test('offers it in a room to someone who can remove people', () {
+    test('offers it in a room to someone who can remove people', () async {
       final room = buildTestRoom(buildTestClient(userId: _me));
-      setPowerLevels(room, {
+      await setPowerLevels(room, {
         'users': {_me: 50},
       });
 
       expect(callModerationGate(room)(_bob), isTrue);
     });
 
-    test('never offers it in a chat, whatever the roles', () {
+    test('never offers it in a chat, whatever the roles', () async {
       final client = buildTestClient(userId: _me);
       final room = buildTestRoom(client);
-      setPowerLevels(room, {
+      await setPowerLevels(room, {
         'users': {_me: 100},
       });
       client.accountData['m.direct'] = BasicEvent(
@@ -132,7 +132,7 @@ void main() {
 
     test('asks that one join to mute, off the push path and with no local '
         'copy', () async {
-      joinCall(
+      await joinCall(
         room,
         userId: _bob,
         deviceId: 'BOB',
@@ -156,7 +156,12 @@ void main() {
     });
 
     test('sends nothing once they have left the call', () async {
-      joinCall(room, userId: _bob, deviceId: 'BOB', callId: 'another-call');
+      await joinCall(
+        room,
+        userId: _bob,
+        deviceId: 'BOB',
+        callId: 'another-call',
+      );
 
       await muteInCall(room, callId: 'call1', userId: _bob);
 
@@ -164,7 +169,7 @@ void main() {
     });
 
     test('fails when the request is not sent', () async {
-      joinCall(room, userId: _bob, deviceId: 'BOB', callId: 'call1');
+      await joinCall(room, userId: _bob, deviceId: 'BOB', callId: 'call1');
       room.undelivered = true;
 
       await expectLater(
@@ -182,7 +187,7 @@ void main() {
     late http.Response moduleAnswer;
     late http.Response stateAnswer;
 
-    setUp(() {
+    setUp(() async {
       moduleRequests = [];
       stateWrites = [];
       order = [];
@@ -196,8 +201,8 @@ void main() {
             return stateAnswer;
           }),
         ),
-      );
-      setPowerLevels(room, {
+      )..partial = false;
+      await setPowerLevels(room, {
         'users': {_me: 50},
         'state_default': 100,
         'events': {callRemovedEventType: 50},
@@ -218,7 +223,7 @@ void main() {
     test('writes the removal to room state first, has the server cut them '
         'off, then tells the call in the timeline, off the push path, '
         'once', () async {
-      joinCall(room, userId: _bob, deviceId: 'BOB', callId: 'call1');
+      await joinCall(room, userId: _bob, deviceId: 'BOB', callId: 'call1');
 
       await remove();
 
@@ -249,7 +254,7 @@ void main() {
     });
 
     test('a refused state write sends nothing else', () async {
-      joinCall(room, userId: _bob, deviceId: 'BOB', callId: 'call1');
+      await joinCall(room, userId: _bob, deviceId: 'BOB', callId: 'call1');
       stateAnswer = http.Response(
         '{"errcode":"M_FORBIDDEN","error":"no power"}',
         403,
@@ -262,8 +267,8 @@ void main() {
 
     test('a moderator the room does not let write the removal still removes '
         'through the server and the call', () async {
-      joinCall(room, userId: _bob, deviceId: 'BOB', callId: 'call1');
-      setPowerLevels(room, {
+      await joinCall(room, userId: _bob, deviceId: 'BOB', callId: 'call1');
+      await setPowerLevels(room, {
         'users': {_me: 50},
         'state_default': 100,
       });
@@ -276,7 +281,7 @@ void main() {
     });
 
     test('tells the call nothing when the server refuses', () async {
-      joinCall(room, userId: _bob, deviceId: 'BOB', callId: 'call1');
+      await joinCall(room, userId: _bob, deviceId: 'BOB', callId: 'call1');
       moduleAnswer = http.Response('{"errcode":"M_FORBIDDEN"}', 403);
 
       await expectLater(remove(), throwsA(isA<CallsModuleException>()));
@@ -293,7 +298,7 @@ void main() {
 
     test('a removal the server made stands even when the call cannot be '
         'told', () async {
-      joinCall(room, userId: _bob, deviceId: 'BOB', callId: 'call1');
+      await joinCall(room, userId: _bob, deviceId: 'BOB', callId: 'call1');
       room.undelivered = true;
 
       await expectLater(remove(), completes);

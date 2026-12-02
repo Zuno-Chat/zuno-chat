@@ -48,20 +48,23 @@ void main() {
   });
 
   Room addRoom(String id, Membership membership) {
-    final room = buildTestRoom(client, id: id)..membership = membership;
+    final room = buildTestRoom(client, id: id, membership: membership);
     client.rooms.add(room);
     return room;
   }
 
-  void inviteFrom(Room room, String sender) => room.setState(
-    buildTestEvent(
-      room,
-      eventId: '\$invite-${room.id}',
-      senderId: sender,
-      type: EventTypes.RoomMember,
-      stateKey: '@me:example.org',
-      content: {'membership': 'invite'},
-    ),
+  Future<void> inviteFrom(Room room, String sender) => syncRoom(
+    room,
+    state: [
+      buildTestEvent(
+        room,
+        eventId: '\$invite-${room.id}',
+        senderId: sender,
+        type: EventTypes.RoomMember,
+        stateKey: '@me:example.org',
+        content: {'membership': 'invite'},
+      ),
+    ],
   );
 
   Iterable<String> leftRooms() => requests
@@ -98,11 +101,11 @@ void main() {
         '@ann:example.org': ['!chat:example.org'],
       },
     );
-    inviteFrom(
+    await inviteFrom(
       addRoom('!invite:example.org', Membership.invite),
       '@ann:example.org',
     );
-    inviteFrom(
+    await inviteFrom(
       addRoom('!other:example.org', Membership.invite),
       '@ben:example.org',
     );

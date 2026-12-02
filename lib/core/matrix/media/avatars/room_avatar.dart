@@ -12,5 +12,5 @@ Future<void> setRoomAvatar(Room room, MatrixFile? file) async {
         )).toString();
   final content = <String, Object?>{'url': ?url};
   await client.setRoomStateWithKey(room.id, EventTypes.RoomAvatar, '', content);
-  applyOptimisticRoomState(room, EventTypes.RoomAvatar, content);
+  await applyOptimisticRoomState(room, EventTypes.RoomAvatar, content);
 }

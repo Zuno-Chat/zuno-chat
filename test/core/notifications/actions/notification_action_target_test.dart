@@ -186,7 +186,7 @@ void main() {
         senderId: '@me:example.org',
         status: EventStatus.sending,
       );
-      room.lastEvent = sending;
+      await syncRoom(room, timeline: [sending]);
       database.events = [
         sending,
         buildTestEvent(

@@ -283,13 +283,16 @@ void main() {
   testWidgets('a picture-less person keeps the colour they have everywhere '
       'else', (tester) async {
     final room = buildTestRoom(buildTestClient(userId: '@me:example.org'));
-    room.setState(
-      StrippedStateEvent(
-        type: EventTypes.RoomMember,
-        senderId: '@bob:example.org',
-        stateKey: '@bob:example.org',
-        content: {'membership': 'join', 'displayname': 'Bob'},
-      ),
+    await syncRoom(
+      room,
+      state: [
+        User(
+          '@bob:example.org',
+          membership: 'join',
+          displayName: 'Bob',
+          room: room,
+        ),
+      ],
     );
     await tester.pumpWidget(
       wrap(

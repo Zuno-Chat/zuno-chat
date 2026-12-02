@@ -61,7 +61,7 @@ void main() {
   }
 
   Room invitedTo(String id) {
-    final room = buildTestRoom(client, id: id)..membership = Membership.invite;
+    final room = buildTestRoom(client, id: id, membership: Membership.invite);
     client.rooms.add(room);
     return room;
   }
@@ -146,8 +146,7 @@ void main() {
 
       sync();
       await settle();
-      room.membership = Membership.join;
-      sync();
+      await syncRoom(room, membership: Membership.join);
       await settle();
 
       expect(paths(), contains('/_matrix/client/v3/rooms/$_asked/join'));
@@ -204,7 +203,7 @@ void main() {
     final c = await container(stored: [_asked]);
     expect(c.read(joinRequestsProvider), {_asked});
 
-    client.setUserId('@other:example.org');
+    client.userID = '@other:example.org';
     client.onLoginStateChanged.add(LoginState.loggedIn);
     await settle();
 
@@ -214,52 +213,50 @@ void main() {
   group('answering', () {
     late Room room;
 
-    void member(String userId, String membership, {String? name}) =>
-        room.setState(
-          User(userId, membership: membership, displayName: name, room: room),
-        );
+    Future<void> levels(int mine) => setPowerLevels(room, {
+      'users': {_me: mine},
+      'invite': 0,
+      'kick': 50,
+    });
 
-    void levels(int mine) => room.setState(
-      Event(
-        eventId: r'$levels',
-        type: EventTypes.RoomPowerLevels,
-        stateKey: '',
-        senderId: '@admin:example.org',
-        originServerTs: DateTime(2026),
-        content: {
-          'users': {_me: mine},
-          'invite': 0,
-          'kick': 50,
-        },
-        room: room,
-      ),
-    );
-
-    setUp(() {
-      room = buildTestRoom(client, id: '!beginners:example.org')
-        ..membership = Membership.join;
-      client.rooms.add(room);
-      member(_me, 'join');
-      member('@maya:example.org', 'knock', name: 'Maya');
-      member('@leo:example.org', 'join', name: 'Leo');
+    setUp(() async {
+      room = buildTestRoom(client, id: '!beginners:example.org');
+      await syncRoom(
+        room,
+        state: [
+          User(_me, membership: 'join', room: room),
+          User(
+            '@maya:example.org',
+            membership: 'knock',
+            displayName: 'Maya',
+            room: room,
+          ),
+          User(
+            '@leo:example.org',
+            membership: 'join',
+            displayName: 'Leo',
+            room: room,
+          ),
+        ],
+      );
     });
 
     test('lists the people asking, not the people already in', () {
       expect(pendingJoinRequests(room).map((u) => u.id), ['@maya:example.org']);
     });
 
-    test('moderators and admins answer; members do not', () {
-      levels(50);
+    test('moderators and admins answer; members do not', () async {
+      await levels(50);
       expect(canAnswerJoinRequests(room), isTrue);
 
-      levels(0);
+      await levels(0);
       expect(canAnswerJoinRequests(room), isFalse);
     });
 
     test(
       'letting someone in invites them and clears the request at once',
       () async {
-        levels(100);
+        await levels(100);
 
         await letIn(room, '@maya:example.org');
 
@@ -271,7 +268,7 @@ void main() {
     );
 
     test('declining removes the request at once', () async {
-      levels(100);
+      await levels(100);
 
       await declineJoinRequest(room, '@maya:example.org');
 
@@ -282,7 +279,7 @@ void main() {
     });
 
     test('a refused answer leaves the request as it was', () async {
-      levels(100);
+      await levels(100);
       refuse = true;
 
       await expectLater(

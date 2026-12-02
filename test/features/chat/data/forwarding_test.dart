@@ -138,44 +138,47 @@ void main() {
     });
   });
 
-  test('encrypted media or an encrypted thumbnail going where it would not be '
-      'encrypted needs an upload; every other pairing reuses the file', () {
-    final secret = message({
-      'msgtype': MessageTypes.Image,
-      'body': 'secret.jpg',
-      'file': encryptedFileContent(),
-    });
-    final secretThumbnail = message(
-      photo(
-        extra: {
-          'info': {
-            'mimetype': 'image/jpeg',
-            'thumbnail_file': encryptedFileContent(),
+  test(
+    'encrypted media or an encrypted thumbnail going where it would not be '
+    'encrypted needs an upload; every other pairing reuses the file',
+    () async {
+      final secret = message({
+        'msgtype': MessageTypes.Image,
+        'body': 'secret.jpg',
+        'file': encryptedFileContent(),
+      });
+      final secretThumbnail = message(
+        photo(
+          extra: {
+            'info': {
+              'mimetype': 'image/jpeg',
+              'thumbnail_file': encryptedFileContent(),
+            },
           },
-        },
-      ),
-    );
-    final plain = message(photo());
-    final private = namedRoom(
-      client,
-      '!private:example.org',
-      'Private',
-      encrypted: true,
-    );
-    final open = namedRoom(client, '!open:example.org', 'Open');
-    final notEncryptingHere = namedRoom(
-      buildTestClient(userId: '@me:example.org'),
-      '!private:example.org',
-      'Private',
-      encrypted: true,
-    );
+        ),
+      );
+      final plain = message(photo());
+      final private = await namedRoom(
+        client,
+        '!private:example.org',
+        'Private',
+        encrypted: true,
+      );
+      final open = await namedRoom(client, '!open:example.org', 'Open');
+      final notEncryptingHere = await namedRoom(
+        buildTestClient(userId: '@me:example.org'),
+        '!private:example.org',
+        'Private',
+        encrypted: true,
+      );
 
-    expect(forwardNeedsUpload(secret, open), isTrue);
-    expect(forwardNeedsUpload(secretThumbnail, open), isTrue);
-    expect(forwardNeedsUpload(secret, notEncryptingHere), isTrue);
-    expect(forwardNeedsUpload(secret, private), isFalse);
-    expect(forwardNeedsUpload(secretThumbnail, private), isFalse);
-    expect(forwardNeedsUpload(plain, open), isFalse);
-    expect(forwardNeedsUpload(plain, private), isFalse);
-  });
+      expect(forwardNeedsUpload(secret, open), isTrue);
+      expect(forwardNeedsUpload(secretThumbnail, open), isTrue);
+      expect(forwardNeedsUpload(secret, notEncryptingHere), isTrue);
+      expect(forwardNeedsUpload(secret, private), isFalse);
+      expect(forwardNeedsUpload(secretThumbnail, private), isFalse);
+      expect(forwardNeedsUpload(plain, open), isFalse);
+      expect(forwardNeedsUpload(plain, private), isFalse);
+    },
+  );
 }

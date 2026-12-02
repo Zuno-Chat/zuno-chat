@@ -120,7 +120,7 @@ Future<void> _setJoinRule(
   List<String>? allow,
 }) async {
   await room.setJoinRules(joinRule, allowConditionRoomIds: allow);
-  applyOptimisticRoomState(room, EventTypes.RoomJoinRules, {
+  await applyOptimisticRoomState(room, EventTypes.RoomJoinRules, {
     'join_rule': joinRule.text,
     if (allow != null)
       'allow': [

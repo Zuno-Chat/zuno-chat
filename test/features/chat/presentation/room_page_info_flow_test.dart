@@ -13,7 +13,7 @@ void main() {
     tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    final harness = RoomPageHarness();
+    final harness = await RoomPageHarness.create();
     harness.room.summary.mJoinedMemberCount = 2;
     harness.db.events = [harness.message(r'$m1')];
     await harness.pumpRoomPageOverLauncher(tester);

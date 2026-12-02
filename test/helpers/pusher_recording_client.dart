@@ -1,13 +1,19 @@
 import 'dart:async';
 
 import 'package:matrix/matrix.dart';
+import 'package:zuno/core/matrix/client/zuno_client.dart';
 import 'package:zuno/core/push/pushers/push_gateway.dart';
 import 'package:zuno/core/push/pushers/pusher_format.dart';
 
 import 'fake_matrix.dart';
 
 class PusherRecordingClient extends Client with PusherRecording {
-  PusherRecordingClient() : super('test', database: FakeDatabaseApi()) {
+  PusherRecordingClient()
+    : super(
+        'test',
+        database: FakeDatabaseApi(),
+        importantStateEvents: {...zunoImportantStateEvents},
+      ) {
     homeserver = Uri.parse('https://matrix.example.org');
   }
 

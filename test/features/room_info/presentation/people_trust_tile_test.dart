@@ -21,17 +21,19 @@ void main() {
   setUp(() {
     client = buildTestClient(userId: '@me:example.org');
     room = buildTestRoom(client);
-    room.membership = Membership.join;
     bob = User('@bob:example.org', membership: 'invite', room: room);
   });
 
   User member(String id) => User(id, membership: 'join', room: room);
 
-  void setMemberCounts({required int joined, int invited = 0}) =>
-      room.summary = RoomSummary.fromJson({
-        'm.joined_member_count': joined,
-        'm.invited_member_count': invited,
-      });
+  Future<void> setMemberCounts({required int joined, int invited = 0}) =>
+      syncRoom(
+        room,
+        summary: RoomSummary.fromJson({
+          'm.joined_member_count': joined,
+          'm.invited_member_count': invited,
+        }),
+      );
 
   Future<void> pumpTile(
     WidgetTester tester, {
@@ -65,11 +67,14 @@ void main() {
   testWidgets('offers no confirmation while the invitation is unanswered', (
     tester,
   ) async {
-    room.summary = RoomSummary.fromJson({
-      'm.heroes': ['@bob:example.org'],
-      'm.joined_member_count': 1,
-      'm.invited_member_count': 1,
-    });
+    await syncRoom(
+      room,
+      summary: RoomSummary.fromJson({
+        'm.heroes': ['@bob:example.org'],
+        'm.joined_member_count': 1,
+        'm.invited_member_count': 1,
+      }),
+    );
 
     await pumpTile(tester, participants: [bob]);
 
@@ -94,7 +99,7 @@ void main() {
   testWidgets('a group still waiting on its invitations names nobody', (
     tester,
   ) async {
-    setMemberCounts(joined: 1, invited: 2);
+    await setMemberCounts(joined: 1, invited: 2);
 
     await pumpTile(
       tester,

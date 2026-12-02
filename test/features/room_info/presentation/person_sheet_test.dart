@@ -25,7 +25,7 @@ void main() {
   late List<http.Request> requests;
   late List<String> inCommon;
 
-  setUp(() {
+  setUp(() async {
     requests = [];
     inCommon = [];
     client = buildTestClient(
@@ -52,22 +52,25 @@ void main() {
     );
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
-    room = namedRoom(client, '!walks:example.org', 'Walks');
-    client.rooms.add(room);
+    room = await namedRoom(client, '!walks:example.org', 'Walks');
   });
 
-  User member(String id, String name, {String membership = 'join'}) {
+  Future<User> member(
+    String id,
+    String name, {
+    String membership = 'join',
+  }) async {
     final user = User(
       id,
       membership: membership,
       displayName: name,
       room: room,
     );
-    room.setState(user);
+    await syncRoom(room, state: [user]);
     return user;
   }
 
-  void setLevels(Map<String, int> users) =>
+  Future<void> setLevels(Map<String, int> users) =>
       setPowerLevels(room, {'users': users});
 
   Iterable<http.Request> mutualRoomRequests() =>
@@ -134,8 +137,8 @@ void main() {
 
   testWidgets('shows their picture, name, username and role, the quick '
       'actions and, to an admin, moderation', (tester) async {
-    setLevels({'@me:example.org': 100, '@ann:example.org': 50});
-    await show(tester, member('@ann:example.org', 'Ann'));
+    await setLevels({'@me:example.org': 100, '@ann:example.org': 50});
+    await show(tester, await member('@ann:example.org', 'Ann'));
 
     for (final text in [
       'Ann',
@@ -158,7 +161,7 @@ void main() {
   ) async {
     await show(
       tester,
-      member('@ann:example.org', 'Ann'),
+      await member('@ann:example.org', 'Ann'),
       matrixExperience: true,
     );
 
@@ -169,8 +172,8 @@ void main() {
   testWidgets('a chosen action closes the sheet and is acted on', (
     tester,
   ) async {
-    setLevels({'@me:example.org': 100});
-    await show(tester, member('@ann:example.org', 'Ann'));
+    await setLevels({'@me:example.org': 100});
+    await show(tester, await member('@ann:example.org', 'Ann'));
 
     await tester.tap(inSheet(find.text('Remove from room')));
     await tester.pumpAndSettle();
@@ -188,7 +191,7 @@ void main() {
   ) async {
     await show(
       tester,
-      member('@ann:example.org', 'Ann'),
+      await member('@ann:example.org', 'Ann'),
       trust: {'@ann:example.org': UserTrustState.confirmed},
       stored: {
         'security.confirmed_identity_at.@ann:example.org': DateTime(
@@ -225,7 +228,7 @@ void main() {
   ) async {
     await show(
       tester,
-      member('@ann:example.org', 'Ann'),
+      await member('@ann:example.org', 'Ann'),
       trust: {'@ann:example.org': UserTrustState.identityChanged},
     );
 
@@ -236,9 +239,9 @@ void main() {
   testWidgets('lists the other rooms you share once you expand the row', (
     tester,
   ) async {
-    client.rooms.add(namedRoom(client, '!climb:example.org', 'Climbing club'));
+    await namedRoom(client, '!climb:example.org', 'Climbing club');
     inCommon = ['!walks:example.org', '!climb:example.org'];
-    await show(tester, member('@ann:example.org', 'Ann'));
+    await show(tester, await member('@ann:example.org', 'Ann'));
 
     expect(inSheet(find.text('1 room in common')), findsOneWidget);
     expect(inSheet(find.text('Climbing club')), findsNothing);
@@ -253,7 +256,7 @@ void main() {
     tester,
   ) async {
     inCommon = ['!walks:example.org'];
-    await show(tester, member('@ann:example.org', 'Ann'));
+    await show(tester, await member('@ann:example.org', 'Ann'));
 
     expect(mutualRoomRequests(), hasLength(1));
     expect(inSheet(find.textContaining('in common')), findsNothing);
@@ -263,7 +266,11 @@ void main() {
       'returns to the chat list', (tester) async {
     setBlocked(client, ['@ann:example.org']);
     final unblocked = <String>[];
-    await show(tester, member('@ann:example.org', 'Ann'), unblocked: unblocked);
+    await show(
+      tester,
+      await member('@ann:example.org', 'Ann'),
+      unblocked: unblocked,
+    );
 
     expect(inSheet(find.text('Blocked')), findsOneWidget);
     expect(inSheet(find.text('Block')), findsNothing);

@@ -148,7 +148,7 @@ void main() {
       final client = buildTestClient(
         userId: '@me:example.org',
         deviceId: sendable ? null : 'DEV',
-        database: sendable ? SendCapableFakeDatabaseApi() : null,
+        database: sendable ? FakeDatabaseApi() : null,
         httpClient: FakeHttpClient((request) async {
           requests.add('${request.method} ${request.url.path}');
           lockCalls.add('request');
@@ -530,7 +530,7 @@ void main() {
     Room room() {
       final client = buildTestClient(
         userId: '@me:example.org',
-        database: SendCapableFakeDatabaseApi(),
+        database: FakeDatabaseApi(),
         httpClient: FakeHttpClient((request) async {
           if (request.url.path.contains('/send/')) {
             if (refuse) {

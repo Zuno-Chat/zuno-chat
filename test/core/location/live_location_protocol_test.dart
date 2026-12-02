@@ -94,24 +94,27 @@ void main() {
         room = buildTestRoom(buildTestClient(userId: '@me:x'));
       });
 
-      void setShareState(
+      Future<void> setShareState(
         String stateKey,
         Map<String, Object?> content, {
         String? senderId,
-      }) => room.setState(
-        buildTestEvent(
-          room,
-          eventId: '\$state-$stateKey',
-          senderId: senderId ?? stateKey,
-          type: liveLocationStateType,
-          stateKey: stateKey,
-          originServerTs: publishedAt,
-          content: content,
-        ),
+      }) => syncRoom(
+        room,
+        state: [
+          buildTestEvent(
+            room,
+            eventId: '\$state-$stateKey',
+            senderId: senderId ?? stateKey,
+            type: liveLocationStateType,
+            stateKey: stateKey,
+            originServerTs: publishedAt,
+            content: content,
+          ),
+        ],
       );
 
-      test('is read from the sharer\'s own state key', () {
-        setShareState('@alex:x', {
+      test('is read from the sharer\'s own state key', () async {
+        await setShareState('@alex:x', {
           'share_id': 'share1',
           'device_id': 'PHONE',
           'ends_ts': endsAt.millisecondsSinceEpoch,
@@ -124,8 +127,8 @@ void main() {
         expect(liveShareStateOf(room, '@bea:x'), isNull);
       });
 
-      test('ignores a state written by someone else', () {
-        setShareState('@alex:x', {
+      test('ignores a state written by someone else', () async {
+        await setShareState('@alex:x', {
           'share_id': 'share1',
           'device_id': 'PHONE',
           'ends_ts': endsAt.millisecondsSinceEpoch,

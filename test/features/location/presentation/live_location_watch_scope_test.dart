@@ -13,11 +13,11 @@ import '../../../helpers/route_launcher.dart';
 void main() {
   late LiveLocationHarness harness;
 
-  setUp(() {
-    harness = LiveLocationHarness();
+  setUp(() async {
+    harness = await LiveLocationHarness.create();
     setSelfSignedTestDevices(harness.client, '@alex:x', ['PHONE']);
-    harness.member('@alex:x', 'Alex');
-    harness.shareFrom('@alex:x');
+    await harness.member('@alex:x', 'Alex');
+    await harness.shareFrom('@alex:x');
   });
 
   tearDown(() => harness.dispose());

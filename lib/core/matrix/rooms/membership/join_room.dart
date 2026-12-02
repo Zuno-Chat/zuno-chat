@@ -1,5 +1,8 @@
 import 'package:matrix/matrix.dart';
 
+bool stillJoined(Room room) =>
+    room.client.getRoomById(room.id)?.membership == Membership.join;
+
 Future<Room?> joinAndAwaitRoom(
   Client client,
   String roomId, {

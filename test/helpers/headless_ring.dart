@@ -7,7 +7,7 @@ import 'native_method_calls.dart';
 import 'push_test_client.dart';
 
 PushTestClient ringingPushClient({bool rings = true}) {
-  final client = PushTestClient()..setUserId('@me:example.org');
+  final client = PushTestClient()..userID = '@me:example.org';
   if (rings) {
     client.pushedEvent = (_) => buildTestEvent(
       buildTestRoom(client),

@@ -21,8 +21,8 @@ void main() {
   setUp(() {
     encryption = FakeRoomDecryption();
     final client = DecryptingTestClient(encryption);
-    client.setUserId('@me:example.org');
-    room = buildTestRoom(client)..partial = false;
+    client.userID = '@me:example.org';
+    room = buildTestRoom(client);
   });
 
   Future<void> pump(WidgetTester tester, Event? event) async {
@@ -155,17 +155,13 @@ void main() {
   });
 
   testWidgets('a deleted message says so in italics', (tester) async {
-    final event = message({'msgtype': 'm.text', 'body': 'gone'});
-    event.unsigned = {
-      'redacted_because': {
-        'event_id': r'$redaction',
-        'sender': '@bob:example.org',
-        'type': EventTypes.Redaction,
-        'origin_server_ts': 0,
-        'content': <String, Object?>{},
-      },
-    };
-    await pump(tester, event);
+    await pump(
+      tester,
+      redactedTestEvent(
+        message({'msgtype': 'm.text', 'body': 'gone'}),
+        senderId: '@bob:example.org',
+      ),
+    );
 
     final text = tester.widget<Text>(find.text('Message deleted'));
     expect(text.style?.fontStyle, FontStyle.italic);
@@ -239,15 +235,14 @@ void main() {
       expect(LateDecryptions.of(room.client).watches(r'$enc'), isFalse);
     });
 
-    testWidgets('shows the text at once when its key is already here, and '
-        'mends the room\'s last message', (tester) async {
-      room.lastEvent = encrypted();
+    testWidgets('shows the text at once when its key is already here', (
+      tester,
+    ) async {
       encryption.decrypted.add(opened());
-      await pump(tester, room.lastEvent);
+      await pump(tester, encrypted());
       await tester.pump();
 
       expect(find.text('See you at 8'), findsOneWidget);
-      expect(room.lastEvent?.body, 'See you at 8');
     });
 
     testWidgets('shows the text once the row hands it the opened message', (

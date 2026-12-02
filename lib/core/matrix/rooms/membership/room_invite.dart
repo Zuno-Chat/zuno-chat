@@ -52,7 +52,7 @@ Future<InviteOutcome> inviteToRoom(Room room, String userId) async {
     return InviteOutcome.alreadyInvited;
   }
   await room.invite(userId);
-  applyOptimisticMembership(room, userId, Membership.invite);
+  await applyOptimisticMembership(room, userId, Membership.invite);
   return InviteOutcome.sent;
 }
 
@@ -99,10 +99,11 @@ Future<void> loadInviteMembers(Room room) async {
 
 Future<StrippedStateEvent?> _restoreMember(Room room, String userId) async {
   try {
-    final user = await room.client.database.getUser(userId, room);
-    if (user == null) return null;
-    room.setState(user);
-    return user;
+    return await room.requestUser(
+      userId,
+      requestState: false,
+      requestProfile: false,
+    );
   } catch (e, s) {
     reportCaught('restore an invite member', e, s);
     return null;

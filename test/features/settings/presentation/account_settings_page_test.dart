@@ -38,7 +38,7 @@ CachedProfileInformation _profile({String? name, Uri? avatar}) =>
 
 class _ProfileClient extends Client {
   _ProfileClient() : super('test', database: FakeDatabaseApi()) {
-    setUserId(_me);
+    userID = _me;
   }
 
   CachedProfileInformation cached = _profile(name: 'Alice');

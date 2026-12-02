@@ -53,6 +53,7 @@ void main() {
             ..homeserver = Uri.parse('https://example.org')
             ..accessToken = 'test-token';
       final room = buildTestRoom(client);
+      client.rooms.add(room);
       expect(
         _find('invite')
             .read(room.getState(EventTypes.RoomPowerLevels)?.content ?? {}),
@@ -225,20 +226,11 @@ void main() {
       ('a plain member sees nothing', 0, RoomPermissionsAccess.hidden),
       ('a read-only member sees nothing', -1, RoomPermissionsAccess.hidden),
     ]) {
-      test(name, () {
+      test(name, () async {
         final room = buildTestRoom(buildTestClient(userId: '@me:example.org'));
-        room.setState(
-          buildTestEvent(
-            room,
-            eventId: r'$powerlevels',
-            senderId: '@creator:example.org',
-            type: EventTypes.RoomPowerLevels,
-            stateKey: '',
-            content: {
-              'users': {'@me:example.org': level},
-            },
-          ),
-        );
+        await setPowerLevels(room, {
+          'users': {'@me:example.org': level},
+        });
 
         expect(roomPermissionsAccessFor(room), access);
       });
@@ -246,14 +238,14 @@ void main() {
   });
 
   group('hasRoomPermission', () {
-    Room roomWith(Map<String, Object?> powerLevels) {
+    Future<Room> roomWith(Map<String, Object?> powerLevels) async {
       final room = buildTestRoom(buildTestClient(userId: '@me:example.org'));
-      setPowerLevels(room, powerLevels);
+      await setPowerLevels(room, powerLevels);
       return room;
     }
 
-    test('anyone at or above the permission level has it', () {
-      final room = roomWith({
+    test('anyone at or above the permission level has it', () async {
+      final room = await roomWith({
         'kick': 50,
         'users': {'@mod:example.org': 50, '@admin:example.org': 100},
       });
@@ -262,8 +254,8 @@ void main() {
       expect(hasRoomPermission(room, '@admin:example.org', 'kick'), isTrue);
     });
 
-    test('anyone below the level does not', () {
-      final room = roomWith({
+    test('anyone below the level does not', () async {
+      final room = await roomWith({
         'kick': 100,
         'users': {'@mod:example.org': 50},
       });
@@ -272,8 +264,8 @@ void main() {
       expect(hasRoomPermission(room, '@member:example.org', 'kick'), isFalse);
     });
 
-    test('a missing level reads as the catalog fallback', () {
-      final room = roomWith({
+    test('a missing level reads as the catalog fallback', () async {
+      final room = await roomWith({
         'users': {'@mod:example.org': 50},
       });
 
@@ -359,8 +351,8 @@ void main() {
       expect(canRespondTo(room, message(status: EventStatus.sending)), isFalse);
     });
 
-    test('refuses when I cannot post', () {
-      setPowerLevels(room, {
+    test('refuses when I cannot post', () async {
+      await setPowerLevels(room, {
         'events_default': 50,
         'users': {'@creator:example.org': 100},
       });

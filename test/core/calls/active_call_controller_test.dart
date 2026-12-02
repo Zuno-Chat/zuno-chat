@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:zuno/core/calls/active_call_controller.dart';
@@ -24,14 +25,15 @@ import '../../helpers/call_channel_mocks.dart';
 import '../../helpers/fake_call_engine.dart';
 import '../../helpers/fake_call_session.dart';
 import '../../helpers/fake_matrix.dart';
+import '../../helpers/hybrid_fake_async.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  FakeCallSession voiceCall() =>
-      FakeCallSession(room: buildCallRoom(), kind: CallKind.voice);
+  Future<FakeCallSession> voiceCall() async =>
+      FakeCallSession(room: await buildCallRoom(), kind: CallKind.voice);
 
   ProviderContainer containerWithControllers() {
     final container = ProviderContainer();
@@ -44,7 +46,7 @@ void main() {
     ProviderContainer container,
     List<CallEngineParticipant> remotes,
   ) async {
-    final call = voiceCall();
+    final call = await voiceCall();
     container.read(activeCallProvider.notifier).set(call);
     await pumpEventQueue();
     call.moveTo(CallSessionPhase.active);
@@ -58,7 +60,7 @@ void main() {
     final mocks = CallChannelMocks();
     final container = containerWithControllers();
 
-    final call = voiceCall();
+    final call = await voiceCall();
     container.read(activeCallProvider.notifier).set(call);
     await pumpEventQueue();
 
@@ -69,7 +71,7 @@ void main() {
   test('a call cleared before it ends gives back the notice it took', () async {
     final mocks = CallChannelMocks();
     final container = containerWithControllers();
-    container.read(activeCallProvider.notifier).set(voiceCall());
+    container.read(activeCallProvider.notifier).set(await voiceCall());
     await pumpEventQueue();
 
     container.read(activeCallProvider.notifier).set(null);
@@ -83,11 +85,14 @@ void main() {
       'audio, on the route the first call was using', () async {
     final mocks = CallChannelMocks();
     final container = containerWithControllers();
-    final first = FakeCallSession(room: buildCallRoom(), kind: CallKind.video);
+    final first = FakeCallSession(
+      room: await buildCallRoom(),
+      kind: CallKind.video,
+    );
     container.read(activeCallProvider.notifier).set(first);
     await pumpEventQueue();
 
-    final second = voiceCall();
+    final second = await voiceCall();
     container.read(activeCallProvider.notifier).set(second);
     await pumpEventQueue();
 
@@ -104,13 +109,17 @@ void main() {
   test('the call after one that ended starts on its own route', () async {
     final mocks = CallChannelMocks();
     final container = containerWithControllers();
-    final first = FakeCallSession(room: buildCallRoom(), kind: CallKind.video);
+    final first = FakeCallSession(
+      room: await buildCallRoom(),
+      kind: CallKind.video,
+    );
     container.read(activeCallProvider.notifier).set(first);
     await pumpEventQueue();
     first.end();
     await pumpEventQueue();
 
-    container.read(activeCallProvider.notifier).start(voiceCall);
+    final second = await voiceCall();
+    container.read(activeCallProvider.notifier).start(() => second);
     await pumpEventQueue();
 
     expect(mocks.argsOf('startCallAudio'), [
@@ -123,7 +132,7 @@ void main() {
     Future<(FakeCallSession, ActiveCallController)> onACall() async {
       CallChannelMocks();
       final container = containerWithControllers();
-      final call = voiceCall();
+      final call = await voiceCall();
       container.read(activeCallProvider.notifier).set(call);
       await pumpEventQueue();
       return (call, container.read(activeCallControllerProvider)!);
@@ -169,7 +178,7 @@ void main() {
 
         expect(controller.moderationGate()(ann), isFalse);
 
-        setPowerLevels(call.room, {
+        await setPowerLevels(call.room, {
           'users': {'@me:example.org': 50},
         });
 
@@ -190,15 +199,15 @@ void main() {
   });
 
   group('the message once the call ends', () {
-    String? messageFor(void Function(FakeCallSession call) end) {
-      final call = voiceCall();
+    Future<String?> messageFor(void Function(FakeCallSession call) end) async {
+      final call = await voiceCall();
       end(call);
       return call.endMessage(englishLocalizations);
     }
 
-    test('names whoever removed us', () {
+    test('names whoever removed us', () async {
       expect(
-        messageFor(
+        await messageFor(
           (call) => call
             ..endReason = CallEndReason.removed
             ..removedBy = '@ann:example.org',
@@ -207,16 +216,16 @@ void main() {
       );
     });
 
-    test('says we were removed when the server alone told us', () {
+    test('says we were removed when the server alone told us', () async {
       expect(
-        messageFor((call) => call.endReason = CallEndReason.removed),
+        await messageFor((call) => call.endReason = CallEndReason.removed),
         'You were removed from this call.',
       );
     });
 
-    test('reads a failure as its own sentence', () {
+    test('reads a failure as its own sentence', () async {
       expect(
-        messageFor(
+        await messageFor(
           (call) => call
             ..endReason = CallEndReason.failed
             ..failure = const CallConnectionLost(),
@@ -225,9 +234,9 @@ void main() {
       );
     });
 
-    test('says nothing about a plain hang-up', () {
+    test('says nothing about a plain hang-up', () async {
       expect(
-        messageFor((call) => call.endReason = CallEndReason.hungUp),
+        await messageFor((call) => call.endReason = CallEndReason.hungUp),
         isNull,
       );
     });
@@ -239,7 +248,7 @@ void main() {
     Future<FakeCallSession> onACall() async {
       CallChannelMocks();
       final container = containerWithControllers();
-      final call = voiceCall();
+      final call = await voiceCall();
       container.read(activeCallProvider.notifier).set(call);
       await pumpEventQueue();
       return call;
@@ -276,7 +285,7 @@ void main() {
       addTearDown(container.dispose);
       container.read(callWaitingProvider);
       container.read(activeCallControllerProvider);
-      final call = voiceCall();
+      final call = await voiceCall();
       SystemRing.instance.set(roomId: call.room.id, callId: 'waiting');
       await pumpEventQueue();
 
@@ -317,7 +326,7 @@ void main() {
     });
 
     test('is readied as the call starts', () async {
-      container.read(activeCallProvider.notifier).set(voiceCall());
+      container.read(activeCallProvider.notifier).set(await voiceCall());
       await pumpEventQueue();
 
       expect(tones.calls, ['prepare']);
@@ -325,7 +334,7 @@ void main() {
 
     test('plays when the other side shows up, only once the call is '
         'live', () async {
-      final call = voiceCall();
+      final call = await voiceCall();
       container.read(activeCallProvider.notifier).set(call);
       await pumpEventQueue();
       call.engine.setParticipants([localParticipant(), remoteParticipant()]);
@@ -365,7 +374,7 @@ void main() {
 
     test('never plays on a call nobody else joined', () async {
       final caller = FakeCallSession(
-        room: buildCallRoom(),
+        room: await buildCallRoom(),
         kind: CallKind.voice,
         role: CallSessionRole.caller,
       );
@@ -385,8 +394,11 @@ void main() {
     final mocks = CallChannelMocks();
     final container = containerWithControllers();
 
-    container.read(activeCallProvider.notifier).set(voiceCall()..end());
-    container.read(activeCallProvider.notifier).set(voiceCall());
+    final ended = (await voiceCall())..end();
+    final next = await voiceCall();
+
+    container.read(activeCallProvider.notifier).set(ended);
+    container.read(activeCallProvider.notifier).set(next);
     await pumpEventQueue();
 
     expect(mocks.count('startCallForegroundService'), 1);
@@ -401,7 +413,7 @@ void main() {
         'stops at once', () async {
       final mocks = CallChannelMocks();
       final container = containerWithControllers();
-      final call = voiceCall();
+      final call = await voiceCall();
       final sending = Completer<void>();
       call.hangUpFinished = sending.future;
       container.read(activeCallProvider.notifier).set(call);
@@ -423,7 +435,8 @@ void main() {
       fakeAsync((async) {
         final mocks = CallChannelMocks();
         final container = containerWithControllers();
-        final call = voiceCall()..hangUpFinished = Completer<void>().future;
+        final call = async.waitFor(voiceCall())
+          ..hangUpFinished = Completer<void>().future;
         container.read(activeCallProvider.notifier).set(call);
         async.flushMicrotasks();
 
@@ -439,7 +452,7 @@ void main() {
     test('is left to a call that started meanwhile', () async {
       final mocks = CallChannelMocks();
       final container = containerWithControllers();
-      final first = voiceCall();
+      final first = await voiceCall();
       final sending = Completer<void>();
       first.hangUpFinished = sending.future;
       container.read(activeCallProvider.notifier).set(first);
@@ -447,7 +460,7 @@ void main() {
       first.end();
       await pumpEventQueue();
 
-      container.read(activeCallProvider.notifier).set(voiceCall());
+      container.read(activeCallProvider.notifier).set(await voiceCall());
       await pumpEventQueue();
       sending.complete();
       await pumpEventQueue();
@@ -480,7 +493,7 @@ void main() {
 
     test('a caller nobody answered yet is calling', () async {
       final caller = FakeCallSession(
-        room: buildCallRoom(),
+        room: await buildCallRoom(),
         kind: CallKind.voice,
         role: CallSessionRole.caller,
       );
@@ -495,7 +508,7 @@ void main() {
         'lists', () async {
       expect(
         await statusOf(
-          voiceCall(),
+          await voiceCall(),
           phase: CallSessionPhase.connecting,
           participants: [localParticipant(), remoteParticipant()],
         ),
@@ -508,7 +521,7 @@ void main() {
       CallChannelMocks();
       final container = containerWithControllers();
       final caller = FakeCallSession(
-        room: buildCallRoom(),
+        room: await buildCallRoom(),
         kind: CallKind.voice,
         role: CallSessionRole.caller,
       );
@@ -535,7 +548,7 @@ void main() {
 
     test('a live call with nobody else there is waiting', () async {
       expect(
-        await statusOf(voiceCall(), participants: [localParticipant()]),
+        await statusOf(await voiceCall(), participants: [localParticipant()]),
         CallStatus.waiting,
       );
     });
@@ -543,7 +556,7 @@ void main() {
     test('talking once both sides hold the keys', () async {
       expect(
         await statusOf(
-          voiceCall(),
+          await voiceCall(),
           participants: [localParticipant(), remoteParticipant()],
         ),
         CallStatus.talking,
@@ -554,7 +567,7 @@ void main() {
         'is known at all', () async {
       expect(
         await statusOf(
-          voiceCall(),
+          await voiceCall(),
           participants: [
             localParticipant(),
             remoteParticipant(encrypted: false),
@@ -564,13 +577,13 @@ void main() {
       );
       expect(
         await statusOf(
-          voiceCall(),
+          await voiceCall(),
           participants: [unkeyedMe, remoteParticipant()],
         ),
         CallStatus.encrypting,
       );
       expect(
-        await statusOf(voiceCall(), participants: [remoteParticipant()]),
+        await statusOf(await voiceCall(), participants: [remoteParticipant()]),
         CallStatus.encrypting,
       );
     });
@@ -642,7 +655,7 @@ void main() {
     CallChannelMocks();
     final container = containerWithControllers();
     final caller = FakeCallSession(
-      room: buildCallRoom(),
+      room: await buildCallRoom(),
       kind: CallKind.voice,
       role: CallSessionRole.caller,
     );
@@ -659,7 +672,7 @@ void main() {
   test('a call that has already ended never builds its engine', () async {
     CallChannelMocks();
     final container = containerWithControllers();
-    final ended = _EngineCountingSession()..end();
+    final ended = _EngineCountingSession(await buildCallRoom())..end();
 
     container.read(activeCallProvider.notifier).set(ended);
     await pumpEventQueue();
@@ -675,7 +688,7 @@ void main() {
         CallNotificationService.instance.inPictureInPicture;
     addTearDown(() => pictureInPicture.value = false);
     final container = containerWithControllers();
-    final session = voiceCall();
+    final session = await voiceCall();
     container.read(activeCallProvider.notifier).set(session);
     await pumpEventQueue();
     final call = container.read(activeCallControllerProvider)!;
@@ -708,7 +721,7 @@ void main() {
 }
 
 class _EngineCountingSession extends FakeCallSession {
-  _EngineCountingSession() : super(room: buildCallRoom(), kind: CallKind.voice);
+  _EngineCountingSession(Room room) : super(room: room, kind: CallKind.voice);
 
   int engineReads = 0;
 

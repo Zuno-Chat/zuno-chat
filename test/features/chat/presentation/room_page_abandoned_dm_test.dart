@@ -8,8 +8,8 @@ import 'room_page_harness.dart';
 void main() {
   late RoomPageHarness harness;
 
-  setUp(() {
-    harness = RoomPageHarness();
+  setUp(() async {
+    harness = await RoomPageHarness.create();
     harness.client.accountData['m.direct'] = BasicEvent(
       type: 'm.direct',
       content: {
@@ -18,24 +18,27 @@ void main() {
     );
   });
 
-  void setPartner(String membership) {
+  Future<void> setPartner(String membership) async {
     final room = harness.room;
-    room.setState(
-      buildTestEvent(
-        room,
-        eventId: '\$bob-$membership',
-        senderId: '@bob:example.org',
-        type: EventTypes.RoomMember,
-        stateKey: '@bob:example.org',
-        content: {'membership': membership, 'displayname': 'Bob'},
-      ),
+    await syncRoom(
+      room,
+      state: [
+        User(
+          '@bob:example.org',
+          membership: membership,
+          displayName: 'Bob',
+          room: room,
+        ),
+      ],
+      summary: RoomSummary.fromJson({
+        'm.joined_member_count': membership == 'join' ? 2 : 1,
+        'm.invited_member_count': 0,
+      }),
     );
-    room.summary.mJoinedMemberCount = membership == 'join' ? 2 : 1;
-    room.summary.mInvitedMemberCount = 0;
   }
 
   testWidgets('the title stays their name and says they left', (tester) async {
-    setPartner('leave');
+    await setPartner('leave');
     await harness.pumpRoomPage(tester);
 
     expect(find.text('Bob'), findsOneWidget);
@@ -44,7 +47,7 @@ void main() {
   });
 
   testWidgets('the composer is replaced by a notice', (tester) async {
-    setPartner('leave');
+    await setPartner('leave');
     await harness.pumpRoomPage(tester);
 
     expect(find.text('Bob left this chat'), findsOneWidget);
@@ -52,7 +55,7 @@ void main() {
   });
 
   testWidgets('calls cannot be placed', (tester) async {
-    setPartner('leave');
+    await setPartner('leave');
     await harness.pumpRoomPage(tester);
 
     expect(find.byIcon(Icons.call_outlined), findsNothing);
@@ -62,7 +65,7 @@ void main() {
   testWidgets('a live direct chat keeps the composer and calls', (
     tester,
   ) async {
-    setPartner('join');
+    await setPartner('join');
     await harness.pumpRoomPage(tester);
 
     expect(find.text('Left the chat'), findsNothing);

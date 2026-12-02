@@ -68,33 +68,52 @@ void main() {
     originServerTs: DateTime(2026),
   );
 
-  void putState(
+  Future<void> putState(
     Room room,
     String type,
     Map<String, Object?> content, {
     String stateKey = '',
-  }) => room.setState(stateEvent(room, type, content, stateKey: stateKey));
+  }) => syncRoom(
+    room,
+    state: [stateEvent(room, type, content, stateKey: stateKey)],
+  );
 
-  Room member(String id, String name, {bool namesCommunity = true}) {
-    final room = buildTestRoom(client, id: id)..membership = Membership.join;
-    putState(room, EventTypes.RoomName, {'name': name});
-    encryptRoom(room);
-    room.lastEvent = buildTestEvent(
-      room,
-      eventId: '\$msg-$id',
-      senderId: '@maya:example.org',
-      content: {'msgtype': 'm.text', 'body': 'Spare shoes in 41'},
-      originServerTs: clock.now(),
+  Future<Room> member(
+    String id,
+    String name, {
+    bool namesCommunity = true,
+    int notificationCount = 0,
+  }) async {
+    final room = buildTestRoom(
+      client,
+      id: id,
+      notificationCount: notificationCount,
     );
-    client.rooms.add(room);
-    putState(club, EventTypes.SpaceChild, {
+    await syncRoom(
+      room,
+      state: [
+        stateEvent(room, EventTypes.Encryption, {
+          'algorithm': AlgorithmTypes.megolmV1AesSha2,
+        }),
+        stateEvent(room, EventTypes.RoomName, {'name': name}),
+        if (namesCommunity)
+          stateEvent(room, EventTypes.SpaceParent, {
+            'via': ['example.org'],
+          }, stateKey: club.id),
+      ],
+      timeline: [
+        buildTestEvent(
+          room,
+          eventId: '\$msg-$id',
+          senderId: '@maya:example.org',
+          content: {'msgtype': 'm.text', 'body': 'Spare shoes in 41'},
+          originServerTs: clock.now(),
+        ),
+      ],
+    );
+    await putState(club, EventTypes.SpaceChild, {
       'via': ['example.org'],
     }, stateKey: id);
-    if (namesCommunity) {
-      putState(room, EventTypes.SpaceParent, {
-        'via': ['example.org'],
-      }, stateKey: club.id);
-    }
     return room;
   }
 
@@ -106,30 +125,35 @@ void main() {
   };
   const clubTopic = {'topic': 'Bouldering on Saturdays'};
 
-  void makeAdmin() => putState(club, EventTypes.RoomPowerLevels, adminLevels);
+  Future<void> makeAdmin() =>
+      putState(club, EventTypes.RoomPowerLevels, adminLevels);
 
-  Room buildClub({bool coldStart = false}) {
-    final room = buildTestRoom(client, id: '!club:example.org')
-      ..membership = Membership.join
-      ..partial = coldStart;
-    putState(room, EventTypes.RoomCreate, {'type': 'm.space'});
-    putState(room, EventTypes.RoomName, {'name': 'Climbing club'});
-    if (!coldStart) putState(room, EventTypes.RoomTopic, clubTopic);
-    putState(room, EventTypes.RoomJoinRules, {'join_rule': 'invite'});
-    if (!coldStart) {
-      putState(room, EventTypes.RoomPowerLevels, {
-        'users': {_me: 0},
-        'events_default': 100,
-        'state_default': 100,
-        'invite': 0,
-        'events': {EventTypes.SpaceChild: 50},
-      });
-    }
-    putState(room, EventTypes.SpaceChild, {
-      'via': ['example.org'],
-    }, stateKey: '!beginners:example.org');
-    room.summary.mJoinedMemberCount = 24;
-    client.rooms.add(room);
+  Future<Room> buildClub({bool coldStart = false}) async {
+    final room = buildTestRoom(
+      client,
+      id: '!club:example.org',
+      partial: coldStart,
+    );
+    await syncRoom(
+      room,
+      state: [
+        stateEvent(room, EventTypes.RoomCreate, {'type': 'm.space'}),
+        stateEvent(room, EventTypes.RoomName, {'name': 'Climbing club'}),
+        stateEvent(room, EventTypes.RoomTopic, clubTopic),
+        stateEvent(room, EventTypes.RoomJoinRules, {'join_rule': 'invite'}),
+        stateEvent(room, EventTypes.RoomPowerLevels, {
+          'users': {_me: 0},
+          'events_default': 100,
+          'state_default': 100,
+          'invite': 0,
+          'events': {EventTypes.SpaceChild: 50},
+        }),
+        stateEvent(room, EventTypes.SpaceChild, {
+          'via': ['example.org'],
+        }, stateKey: '!beginners:example.org'),
+      ],
+      summary: RoomSummary.fromJson({'m.joined_member_count': 24}),
+    );
     return room;
   }
 
@@ -171,7 +195,7 @@ void main() {
     ];
   }
 
-  setUp(() {
+  setUp(() async {
     requests = [];
     loads = 0;
     opened = null;
@@ -234,7 +258,9 @@ void main() {
         if (path.contains('/join/')) {
           await holdJoin?.future;
           final id = path.split('/join/').last;
-          client.getRoomById(id)?.membership = Membership.join;
+          if (client.getRoomById(id) case final room?) {
+            await syncRoom(room, membership: Membership.join);
+          }
           return http.Response(jsonEncode({'room_id': id}), 200);
         }
         if (path.endsWith('/createRoom')) {
@@ -252,7 +278,7 @@ void main() {
     );
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
-    club = buildClub();
+    club = await buildClub();
   });
 
   GetSpaceHierarchyResponse page(
@@ -320,7 +346,7 @@ void main() {
 
   testWidgets('shows the community, its members and access, and the rooms '
       'you are in', (tester) async {
-    member('!gear:example.org', 'Gear swap');
+    await member('!gear:example.org', 'Gear swap');
 
     await pump(tester);
 
@@ -337,8 +363,9 @@ void main() {
   testWidgets('after a cold start, the rest of the community is read from '
       'this device', (tester) async {
     client.rooms.remove(club);
-    club = buildClub(coldStart: true);
+    club = await buildClub(coldStart: true);
     stored.states = [
+      stateEvent(club, EventTypes.RoomJoinRules, {'join_rule': 'invite'}),
       stateEvent(club, EventTypes.RoomTopic, clubTopic),
       stateEvent(club, EventTypes.RoomPowerLevels, adminLevels),
     ];
@@ -354,7 +381,7 @@ void main() {
 
   testWidgets('rooms you can join load once the page opens, without the ones '
       'you are in', (tester) async {
-    member('!gear:example.org', 'Gear swap');
+    await member('!gear:example.org', 'Gear swap');
     await pump(tester);
 
     more.complete([
@@ -388,12 +415,15 @@ void main() {
 
   testWidgets('joining a room joins it through the servers the community lists '
       'and opens it', (tester) async {
-    putState(club, EventTypes.SpaceChild, {
+    await putState(club, EventTypes.SpaceChild, {
       'via': ['other.example'],
     }, stateKey: '!beginners:example.org');
     await pump(tester);
-    final beginners = buildTestRoom(client, id: '!beginners:example.org')
-      ..membership = Membership.invite;
+    final beginners = buildTestRoom(
+      client,
+      id: '!beginners:example.org',
+      membership: Membership.invite,
+    );
     client.rooms.add(beginners);
     more.complete([chunk(beginners.id, 'Beginners')]);
     await tester.pump();
@@ -451,8 +481,11 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      final beginners = buildTestRoom(client, id: '!beginners:example.org')
-        ..membership = Membership.invite;
+      final beginners = buildTestRoom(
+        client,
+        id: '!beginners:example.org',
+        membership: Membership.invite,
+      );
       client.rooms.add(beginners);
       more.complete([chunk(beginners.id, 'Beginners')]);
       await tester.pump();
@@ -515,8 +548,11 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      final beginners = buildTestRoom(client, id: '!beginners:example.org')
-        ..membership = Membership.invite;
+      final beginners = buildTestRoom(
+        client,
+        id: '!beginners:example.org',
+        membership: Membership.invite,
+      );
       client.rooms.add(beginners);
       more.complete([chunk(beginners.id, 'Beginners')]);
       await tester.pump();
@@ -553,7 +589,7 @@ void main() {
 
   testWidgets('a room the community lists shows under Your rooms even when '
       'it does not name the community back', (tester) async {
-    member('!lounge:example.org', 'Lounge', namesCommunity: false);
+    await member('!lounge:example.org', 'Lounge', namesCommunity: false);
     await pump(tester);
 
     expect(find.text('Your rooms'), findsOneWidget);
@@ -561,7 +597,7 @@ void main() {
   });
 
   testWidgets('tapping a room you are in opens it', (tester) async {
-    final gear = member('!gear:example.org', 'Gear swap');
+    final gear = await member('!gear:example.org', 'Gear swap');
     await pump(tester);
 
     await tester.tap(find.text('Gear swap'));
@@ -572,19 +608,12 @@ void main() {
   testWidgets('a room the client rebuilt opens as the new room', (
     tester,
   ) async {
-    final gear = member('!gear:example.org', 'Gear swap');
+    final gear = await member('!gear:example.org', 'Gear swap');
     await pump(tester);
     more.complete(const []);
 
     client.rooms.remove(gear);
-    final rebuilt = member('!gear:example.org', 'Gear swap')
-      ..lastEvent = gear.lastEvent;
-    client.onSync.add(
-      SyncUpdate(
-        nextBatch: 'rebuilt',
-        rooms: RoomsUpdate(join: {gear.id: JoinedRoomUpdate()}),
-      ),
-    );
+    final rebuilt = await member('!gear:example.org', 'Gear swap');
     await tester.pump();
     await tester.tap(find.text('Gear swap'));
 
@@ -734,7 +763,7 @@ void main() {
   });
 
   testWidgets('an admin can add rooms and change settings', (tester) async {
-    makeAdmin();
+    await makeAdmin();
     await pump(tester);
     more.complete(const []);
 
@@ -749,11 +778,10 @@ void main() {
   testWidgets('a new room is open to the community and opens once made', (
     tester,
   ) async {
-    makeAdmin();
+    await makeAdmin();
     await pump(tester);
     more.complete(const []);
-    final created = buildTestRoom(client, id: '!new:example.org')
-      ..membership = Membership.join;
+    final created = buildTestRoom(client, id: '!new:example.org');
 
     await tester.tap(find.text('New room'));
     await tester.pumpAndSettle();
@@ -783,13 +811,10 @@ void main() {
   testWidgets('a room made to ask for joining is created that way', (
     tester,
   ) async {
-    makeAdmin();
+    await makeAdmin();
     await pump(tester);
     more.complete(const []);
-    client.rooms.add(
-      buildTestRoom(client, id: '!new:example.org')
-        ..membership = Membership.join,
-    );
+    client.rooms.add(buildTestRoom(client, id: '!new:example.org'));
 
     await tester.tap(find.text('New room'));
     await tester.pumpAndSettle();
@@ -833,13 +858,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CommunityPage), findsOneWidget);
 
-    club.membership = Membership.leave;
-    client.onSync.add(
-      SyncUpdate(
-        nextBatch: 'removed',
-        rooms: RoomsUpdate(leave: {club.id: LeftRoomUpdate()}),
-      ),
-    );
+    await syncRoom(club, membership: Membership.leave);
     await tester.pumpAndSettle();
 
     expect(find.byType(CommunityPage), findsNothing);
@@ -889,13 +908,10 @@ void main() {
 
     testWidgets('a room made while the community refuses it is still opened '
         'and the gap named', (tester) async {
-      makeAdmin();
+      await makeAdmin();
       await pump(tester);
       more.complete(const []);
-      client.rooms.add(
-        buildTestRoom(client, id: '!new:example.org')
-          ..membership = Membership.join,
-      );
+      client.rooms.add(buildTestRoom(client, id: '!new:example.org'));
       refuse = (path) => path.contains('/state/');
 
       await tester.tap(find.text('New room'));
@@ -912,7 +928,7 @@ void main() {
     });
 
     testWidgets('a room that cannot be made says so', (tester) async {
-      makeAdmin();
+      await makeAdmin();
       await pump(tester);
       more.complete(const []);
       offline = true;
@@ -978,22 +994,21 @@ void main() {
   });
 
   testWidgets('news in one of its rooms shows at once', (tester) async {
-    final gear = member('!gear:example.org', 'Gear swap');
+    final gear = await member('!gear:example.org', 'Gear swap');
     await pump(tester);
     more.complete(const []);
 
-    gear.lastEvent = buildTestEvent(
+    await syncRoom(
       gear,
-      eventId: r'$newer',
-      senderId: '@leo:example.org',
-      content: {'msgtype': 'm.text', 'body': 'Chalk bags on sale'},
-      originServerTs: clock.now(),
-    );
-    client.onSync.add(
-      SyncUpdate(
-        nextBatch: 'news',
-        rooms: RoomsUpdate(join: {gear.id: JoinedRoomUpdate()}),
-      ),
+      timeline: [
+        buildTestEvent(
+          gear,
+          eventId: r'$newer',
+          senderId: '@leo:example.org',
+          content: {'msgtype': 'm.text', 'body': 'Chalk bags on sale'},
+          originServerTs: clock.now(),
+        ),
+      ],
     );
     await tester.pump();
 
@@ -1002,7 +1017,7 @@ void main() {
 
   testWidgets('a room you are in opens in the chat by default', (tester) async {
     installRoomOpeningChannels();
-    final gear = member('!gear:example.org', 'Gear swap')..partial = false;
+    final gear = await member('!gear:example.org', 'Gear swap');
     final container = ProviderContainer(overrides: await overrides());
     addTearDown(container.dispose);
     await tester.pumpWidget(
@@ -1031,7 +1046,7 @@ void main() {
 
   testWidgets('a room whose chat is open under the community goes back to '
       'that chat', (tester) async {
-    final gear = member('!gear:example.org', 'Gear swap');
+    final gear = await member('!gear:example.org', 'Gear swap');
     await pushPage(tester, overChat: gear.id);
 
     await tester.tap(find.text('Gear swap'));
@@ -1100,9 +1115,12 @@ void main() {
   });
 
   group('people and rules', () {
-    void person(String id, String name, {String membership = 'join'}) =>
-        club.setState(
-          User(id, membership: membership, displayName: name, room: club),
+    Future<void> person(String id, String name, {String membership = 'join'}) =>
+        syncRoom(
+          club,
+          state: [
+            User(id, membership: membership, displayName: name, room: club),
+          ],
         );
 
     Future<void> openMembers(WidgetTester tester) async {
@@ -1110,15 +1128,15 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    setUp(() {
-      person(_me, 'Me');
-      person('@maya:example.org', 'Maya');
+    setUp(() async {
+      await person(_me, 'Me');
+      await person('@maya:example.org', 'Maya');
     });
 
     testWidgets('admins open Roles & permissions from the menu', (
       tester,
     ) async {
-      makeAdmin();
+      await makeAdmin();
       await pump(tester);
       more.complete(const []);
 
@@ -1138,7 +1156,7 @@ void main() {
     testWidgets('admins open the community settings from the menu', (
       tester,
     ) async {
-      makeAdmin();
+      await makeAdmin();
       await pump(tester);
       more.complete(const []);
 
@@ -1156,7 +1174,7 @@ void main() {
     });
 
     testWidgets('banning someone asks first, then bans', (tester) async {
-      makeAdmin();
+      await makeAdmin();
       await pump(tester);
       more.complete(const []);
       await openMembers(tester);
@@ -1173,7 +1191,7 @@ void main() {
     });
 
     testWidgets('a role change that fails says so', (tester) async {
-      makeAdmin();
+      await makeAdmin();
       await pump(tester);
       more.complete(const []);
       await openMembers(tester);
@@ -1193,7 +1211,7 @@ void main() {
     });
 
     testWidgets('a removal that fails says so', (tester) async {
-      makeAdmin();
+      await makeAdmin();
       await pump(tester);
       more.complete(const []);
       await openMembers(tester);
@@ -1213,7 +1231,7 @@ void main() {
     });
 
     testWidgets('an admin gives someone a role', (tester) async {
-      makeAdmin();
+      await makeAdmin();
       await pump(tester);
       more.complete(const []);
       await openMembers(tester);
@@ -1238,7 +1256,7 @@ void main() {
 
     testWidgets('removing someone asks first and says they keep their '
         'rooms', (tester) async {
-      makeAdmin();
+      await makeAdmin();
       await pump(tester);
       more.complete(const []);
       await openMembers(tester);
@@ -1287,7 +1305,7 @@ void main() {
 
   group('long-pressing a room you are in', () {
     Future<void> openRoomMenu(WidgetTester tester) async {
-      member('!gear:example.org', 'Gear swap').notificationCount = 2;
+      await member('!gear:example.org', 'Gear swap', notificationCount: 2);
       await pump(tester);
       more.complete(const []);
       await tester.longPress(find.text('Gear swap'));
@@ -1342,14 +1360,14 @@ void main() {
   });
 
   testWidgets('survives the layout matrix', (tester) async {
-    member(
+    await member(
       '!gear:example.org',
       'Gear swap for shoes, harnesses, ropes and everything else',
     );
-    putState(club, EventTypes.RoomName, {
+    await putState(club, EventTypes.RoomName, {
       'name': 'The Saturday morning bouldering and climbing club of Lisbon',
     });
-    makeAdmin();
+    await makeAdmin();
     final scope = await overrides(asked: ['!coaches:example.org']);
 
     await expectSurvivesLayoutMatrix(
@@ -1400,7 +1418,7 @@ void main() {
 
   testWidgets('with the Matrix experience on, the community shows its '
       'address under its name', (tester) async {
-    putState(club, EventTypes.RoomCanonicalAlias, {
+    await putState(club, EventTypes.RoomCanonicalAlias, {
       'alias': '#climbing:example.org',
     });
     await pump(tester, matrixExperience: true);

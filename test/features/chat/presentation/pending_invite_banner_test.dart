@@ -11,15 +11,19 @@ void main() {
   late Client client;
   late Room room;
 
-  setUp(() {
+  setUp(() async {
     client = buildTestClient(userId: '@me:example.org');
     room = buildTestRoom(client);
-    client.rooms.add(room);
-    room.setState(User('@me:example.org', membership: 'join', room: room));
+    await syncRoom(
+      room,
+      state: [User('@me:example.org', membership: 'join', room: room)],
+    );
   });
 
-  void member(String id, String membership) =>
-      room.setState(User(id, membership: membership, room: room));
+  Future<void> member(String id, String membership) => syncRoom(
+    room,
+    state: [User(id, membership: membership, room: room)],
+  );
 
   Future<void> pump(WidgetTester tester) => tester.pumpWidget(
     MaterialApp(
@@ -30,7 +34,7 @@ void main() {
   );
 
   testWidgets('names the one person who has not accepted yet', (tester) async {
-    member('@bob:example.org', 'invite');
+    await member('@bob:example.org', 'invite');
     await pump(tester);
 
     expect(find.text('Waiting for @bob to accept'), findsOneWidget);

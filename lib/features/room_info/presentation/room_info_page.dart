@@ -181,7 +181,7 @@ class _RoomInfoPageState extends ConsumerState<RoomInfoPage>
       context,
       () async {
         await room.unban(userId);
-        applyOptimisticMembership(room, userId, Membership.leave);
+        await applyOptimisticMembership(room, userId, Membership.leave);
       },
       label: 'unban',
       failed: context.l10n.roomInfoNotUnbanned,
@@ -204,7 +204,7 @@ class _RoomInfoPageState extends ConsumerState<RoomInfoPage>
       context,
       () async {
         await room.enableEncryption();
-        applyOptimisticRoomState(room, EventTypes.Encryption, {
+        await applyOptimisticRoomState(room, EventTypes.Encryption, {
           'algorithm': Client.supportedGroupEncryptionAlgorithms.first,
         });
       },

@@ -19,23 +19,24 @@ void main() {
   final noon = DateTime(2026, 10, 17, 12);
   var seq = 0;
 
-  setUp(() {
+  setUp(() async {
     seq = 0;
     client = buildTestClient(userId: me);
     room = buildTestRoom(client);
-    client.rooms.add(room);
-    for (final (id, name) in [
-      (me, 'Me'),
-      (alex, 'Alex'),
-      (sam, 'Sam'),
-      (lee, 'Lee'),
-      (mia, 'Mia'),
-      (ben, 'Ben'),
-    ]) {
-      room.setState(
-        User(id, membership: 'join', displayName: name, room: room),
-      );
-    }
+    await syncRoom(
+      room,
+      state: [
+        for (final (id, name) in [
+          (me, 'Me'),
+          (alex, 'Alex'),
+          (sam, 'Sam'),
+          (lee, 'Lee'),
+          (mia, 'Mia'),
+          (ben, 'Ben'),
+        ])
+          User(id, membership: 'join', displayName: name, room: room),
+      ],
+    );
   });
 
   void makeDirect() {
@@ -211,16 +212,10 @@ void main() {
     });
 
     test('a deleted room update is hidden', () {
-      final event = state(EventTypes.RoomName, {});
-      event.unsigned = {
-        'redacted_because': {
-          'event_id': r'$r',
-          'type': EventTypes.Redaction,
-          'sender': alex,
-          'origin_server_ts': 0,
-          'content': <String, Object?>{},
-        },
-      };
+      final event = redactedTestEvent(
+        state(EventTypes.RoomName, {}),
+        senderId: alex,
+      );
 
       expect(event.redacted, isTrue);
       expect(isRoomUpdate(event), isFalse);

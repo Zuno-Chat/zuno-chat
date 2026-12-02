@@ -19,7 +19,7 @@ import '../../../helpers/native_method_calls.dart';
 
 class _SigningOutClient extends Client {
   _SigningOutClient() : super('test', database: FakeDatabaseApi()) {
-    setUserId('@alex:example.org');
+    userID = '@alex:example.org';
   }
 
   final journal = <String>[];
@@ -112,11 +112,12 @@ void main() {
       status: AccountSecurityStatus.protected,
       client: client,
     );
+    final callRoom = await buildCallRoom();
     ProviderScope.containerOf(tester.element(find.byType(SignOutTile)))
         .read(activeCallProvider.notifier)
         .set(
           FakeCallSession(
-            room: buildCallRoom(),
+            room: callRoom,
             kind: CallKind.voice,
             journal: client.journal,
           ),

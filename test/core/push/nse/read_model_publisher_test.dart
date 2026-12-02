@@ -11,6 +11,7 @@ import 'package:zuno/core/push/nse/nse_channel.dart';
 import 'package:zuno/core/push/nse/read_model_publisher.dart';
 
 import '../../../helpers/fake_matrix.dart';
+import '../../../helpers/hybrid_fake_async.dart';
 import '../../../helpers/platform_capabilities.dart';
 
 const _meta = (
@@ -28,37 +29,21 @@ void main() {
   late List<MethodCall> written;
   late Client client;
 
-  Room joinedRoom(String id, {String? name}) {
-    final room = Room(id: id, client: client, membership: Membership.join);
-    if (name != null) {
-      room.setState(
-        StrippedStateEvent(
-          type: EventTypes.RoomName,
-          senderId: '@me:zuno.im',
-          stateKey: '',
-          content: {'name': name},
-        ),
-      );
-    }
-    client.rooms.add(room);
-    return room;
-  }
-
-  Room directChat(String id, {required String partner, required String name}) {
+  Future<Room> directChat(
+    String id, {
+    required String partner,
+    required String name,
+  }) async {
     client.accountData['m.direct'] = BasicEvent(
       type: 'm.direct',
       content: {
         partner: [id],
       },
     );
-    final room = joinedRoom(id);
-    room.setState(
-      StrippedStateEvent(
-        type: EventTypes.RoomMember,
-        senderId: partner,
-        stateKey: partner,
-        content: {'membership': 'join', 'displayname': name},
-      ),
+    final room = buildTestRoom(client, id: id);
+    await syncRoom(
+      room,
+      state: [User(partner, membership: 'join', displayName: name, room: room)],
     );
     return room;
   }
@@ -101,13 +86,13 @@ void main() {
     expect(jsonDecode(json), containsPair('server_offset_ms', null));
   });
 
-  test('a chat publishes its partner, a room its title', () {
-    final chat = directChat(
+  test('a chat publishes its partner, a room its title', () async {
+    final chat = await directChat(
       '!dm:zuno.im',
       partner: '@alice:zuno.im',
       name: 'Alice',
     );
-    final group = joinedRoom('!g:zuno.im', name: 'Design team');
+    final group = await namedRoom(client, '!g:zuno.im', 'Design team');
 
     expect(jsonDecode(roomJson(chat)), {
       'v': 1,
@@ -156,8 +141,8 @@ void main() {
 
   test('a new session wipes what an earlier one left, then publishes meta '
       'and every joined room', () async {
-    joinedRoom('!a:zuno.im', name: 'A');
-    joinedRoom('!b:zuno.im', name: 'B');
+    await namedRoom(client, '!a:zuno.im', 'A');
+    await namedRoom(client, '!b:zuno.im', 'B');
     client.rooms.add(
       Room(id: '!left:zuno.im', client: client, membership: Membership.leave),
     );
@@ -184,7 +169,7 @@ void main() {
   test('a start opens the read model before anything is written, so a write '
       'racing the start never meets the sign-out the last session '
       'recorded', () async {
-    joinedRoom('!a:zuno.im', name: 'A');
+    await namedRoom(client, '!a:zuno.im', 'A');
     final publisher = ReadModelPublisher();
 
     final starting = publisher.start(client, _meta);
@@ -202,16 +187,16 @@ void main() {
       unawaited(publisher.start(client, _meta));
       time.flushMicrotasks();
       written.clear();
-      final room = joinedRoom('!a:zuno.im', name: 'Before');
+      final room = time.waitFor(namedRoom(client, '!a:zuno.im', 'Before'));
 
       publisher.roomsChanged(['!a:zuno.im']);
       time.elapse(const Duration(milliseconds: 600));
-      room.setState(
-        StrippedStateEvent(
-          type: EventTypes.RoomName,
-          senderId: '@me:zuno.im',
-          stateKey: '',
-          content: {'name': 'After'},
+      time.waitFor(
+        syncRoom(
+          room,
+          state: [
+            roomState(room, EventTypes.RoomName, {'name': 'After'}),
+          ],
         ),
       );
       publisher.roomsChanged(['!a:zuno.im']);
@@ -233,7 +218,7 @@ void main() {
 
   test('a room whose file is already current is not written again', () async {
     final publisher = ReadModelPublisher();
-    joinedRoom('!a:zuno.im', name: 'A');
+    await namedRoom(client, '!a:zuno.im', 'A');
     await publisher.start(client, _meta);
     written.clear();
 
@@ -260,7 +245,7 @@ void main() {
       unawaited(publisher.start(client, _meta));
       time.flushMicrotasks();
       written.clear();
-      joinedRoom('!a:zuno.im', name: 'A');
+      time.waitFor(namedRoom(client, '!a:zuno.im', 'A'));
 
       publisher.roomsChanged(['!a:zuno.im']);
       publisher.stop();
@@ -272,7 +257,7 @@ void main() {
 
   test('with the flag off nothing is published', () async {
     ambientCapabilities = androidCapabilities;
-    joinedRoom('!a:zuno.im', name: 'A');
+    await namedRoom(client, '!a:zuno.im', 'A');
 
     await ReadModelPublisher().start(client, _meta);
 
@@ -281,7 +266,7 @@ void main() {
 
   test('phase three fields join meta and rooms without replacing phase two '
       'ones', () async {
-    joinedRoom('!a:zuno.im', name: 'Design team');
+    await namedRoom(client, '!a:zuno.im', 'Design team');
     final publisher = ReadModelPublisher()
       ..metaExtras = (() async => {'level': 'name', 'user': '@spoof:zuno.im'})
       ..roomExtras = ((room) async => {
@@ -301,7 +286,7 @@ void main() {
   });
 
   test('without titles a room file names nothing', () async {
-    joinedRoom('!a:zuno.im', name: 'Design team');
+    await namedRoom(client, '!a:zuno.im', 'Design team');
     final publisher = ReadModelPublisher()..titles = false;
 
     await publisher.start(client, _meta);
@@ -312,8 +297,8 @@ void main() {
   });
 
   test('a level change rewrites meta and every room that changed', () async {
-    joinedRoom('!a:zuno.im', name: 'A');
-    joinedRoom('!b:zuno.im', name: 'B');
+    await namedRoom(client, '!a:zuno.im', 'A');
+    await namedRoom(client, '!b:zuno.im', 'B');
     var level = 'full';
     final publisher = ReadModelPublisher()
       ..metaExtras = (() async => {'level': level});
@@ -333,7 +318,7 @@ void main() {
   });
 
   test('a forced pass rewrites rooms the extension lost', () async {
-    joinedRoom('!a:zuno.im', name: 'A');
+    await namedRoom(client, '!a:zuno.im', 'A');
     final publisher = ReadModelPublisher();
     await publisher.start(client, _meta);
     written.clear();
@@ -346,8 +331,8 @@ void main() {
 
   test('a room whose extras fail is skipped and written once they work, the '
       'others are not held up', () async {
-    joinedRoom('!a:zuno.im', name: 'A');
-    joinedRoom('!b:zuno.im', name: 'B');
+    await namedRoom(client, '!a:zuno.im', 'A');
+    await namedRoom(client, '!b:zuno.im', 'B');
     var failing = true;
     final publisher = ReadModelPublisher()
       ..roomExtras = ((room) async =>
@@ -369,7 +354,7 @@ void main() {
   test(
     'extras withdrawn while a room is prepared leave no file behind',
     () async {
-      joinedRoom('!a:zuno.im', name: 'A');
+      await namedRoom(client, '!a:zuno.im', 'A');
       final pending = Completer<Map<String, Object?>>();
       final publisher = ReadModelPublisher()
         ..holdUntilExtras = true
@@ -393,7 +378,7 @@ void main() {
   test(
     'a publisher stopped while a room is prepared leaves no file behind',
     () async {
-      joinedRoom('!a:zuno.im', name: 'A');
+      await namedRoom(client, '!a:zuno.im', 'A');
       final pending = Completer<Map<String, Object?>>();
       final publisher = ReadModelPublisher()
         ..roomExtras = ((room) => pending.future);
@@ -448,7 +433,7 @@ void main() {
   test(
     'a publisher stopped while its session is wiped does no more work',
     () async {
-      joinedRoom('!a:zuno.im', name: 'A');
+      await namedRoom(client, '!a:zuno.im', 'A');
       final wiping = Completer<void>();
       messenger.setMockMethodCallHandler(nseChannel, (call) async {
         written.add(call);
@@ -478,7 +463,7 @@ void main() {
   );
 
   test('before start nothing is refreshed or published', () async {
-    joinedRoom('!a:zuno.im', name: 'A');
+    await namedRoom(client, '!a:zuno.im', 'A');
     final publisher = ReadModelPublisher();
 
     await publisher.refreshMeta();

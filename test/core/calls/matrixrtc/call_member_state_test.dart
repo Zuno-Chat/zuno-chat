@@ -130,7 +130,7 @@ void main() {
   });
 
   test('a device listed twice in one call counts once, under its newest '
-      'join', () {
+      'join', () async {
     final room = buildTestRoom(buildTestClient(userId: '@me:example.org'));
     final future = clock
         .now()
@@ -140,17 +140,20 @@ void main() {
       ..._membershipJson(expiresAtMs: future),
       'created_ts': createdAt,
     };
-    room.setState(
-      buildTestEvent(
-        room,
-        eventId: r'$twice',
-        senderId: '@bob:example.org',
-        stateKey: '@bob:example.org',
-        type: callMemberEventType,
-        content: {
-          'memberships': [join(7), join(9), join(8)],
-        },
-      ),
+    await syncRoom(
+      room,
+      state: [
+        buildTestEvent(
+          room,
+          eventId: r'$twice',
+          senderId: '@bob:example.org',
+          stateKey: '@bob:example.org',
+          type: callMemberEventType,
+          content: {
+            'memberships': [join(7), join(9), join(8)],
+          },
+        ),
+      ],
     );
 
     final joins = callJoins(room, 'call1').toList();
@@ -168,20 +171,23 @@ void main() {
       );
     });
 
-    test('is true once my membership on another device joins the call', () {
-      joinCall(room, userId: '@me:example.org', deviceId: 'LAPTOP');
+    test(
+      'is true once my membership on another device joins the call',
+      () async {
+        await joinCall(room, userId: '@me:example.org', deviceId: 'LAPTOP');
 
-      expect(answeredOnAnotherDevice(room, 'c1'), isTrue);
-    });
+        expect(answeredOnAnotherDevice(room, 'c1'), isTrue);
+      },
+    );
 
-    test('is false for my membership on this device', () {
-      joinCall(room, userId: '@me:example.org', deviceId: 'THISPHONE');
+    test('is false for my membership on this device', () async {
+      await joinCall(room, userId: '@me:example.org', deviceId: 'THISPHONE');
 
       expect(answeredOnAnotherDevice(room, 'c1'), isFalse);
     });
 
-    test('is false when my other device is in a different call', () {
-      joinCall(
+    test('is false when my other device is in a different call', () async {
+      await joinCall(
         room,
         userId: '@me:example.org',
         deviceId: 'LAPTOP',
@@ -191,8 +197,8 @@ void main() {
       expect(answeredOnAnotherDevice(room, 'c1'), isFalse);
     });
 
-    test('is false when someone else joins, as the caller does', () {
-      joinCall(room, userId: '@bob:example.org', deviceId: 'LAPTOP');
+    test('is false when someone else joins, as the caller does', () async {
+      await joinCall(room, userId: '@bob:example.org', deviceId: 'LAPTOP');
 
       expect(answeredOnAnotherDevice(room, 'c1'), isFalse);
     });
@@ -203,35 +209,22 @@ void main() {
   });
 
   group('canPublishCallMemberState', () {
-    void setPowerLevels(Room room, Map<String, Object?> content) {
-      room.setState(
-        buildTestEvent(
-          room,
-          eventId: '\$powerlevels',
-          senderId: '@creator:example.org',
-          type: EventTypes.RoomPowerLevels,
-          stateKey: '',
-          content: content,
-        ),
-      );
-    }
-
     test(
       'denies a plain member in a room requiring moderator to send state',
-      () {
+      () async {
         final client = buildTestClient(userId: '@member:example.org');
         final room = buildTestRoom(client);
-        setPowerLevels(room, {'state_default': 50, 'users_default': 0});
+        await setPowerLevels(room, {'state_default': 50, 'users_default': 0});
         expect(canPublishCallMemberState(room), isFalse);
       },
     );
 
     test(
       'an explicit events override for this event type wins over state_default',
-      () {
+      () async {
         final client = buildTestClient(userId: '@alice:example.org');
         final room = buildTestRoom(client);
-        setPowerLevels(room, {
+        await setPowerLevels(room, {
           'state_default': 50,
           'events': {callMemberEventType: 0},
         });
@@ -241,69 +234,79 @@ void main() {
   });
 
   group('hasSomeoneToCall', () {
-    Room roomWith({int? joined, List<String> joinedIds = const []}) {
+    Future<Room> roomWith({
+      int? joined,
+      List<String> joinedIds = const [],
+    }) async {
       final client = buildTestClient(userId: '@alice:example.org');
       final room = buildTestRoom(client);
-      if (joined != null) {
-        room.summary = RoomSummary.fromJson({'m.joined_member_count': joined});
-      }
-      for (final id in joinedIds) {
-        room.setState(
-          Event(
-            eventId: '\$member-$id',
-            type: EventTypes.RoomMember,
-            stateKey: id,
-            senderId: id,
-            originServerTs: clock.now(),
-            content: const {'membership': 'join'},
-            room: room,
-          ),
-        );
-      }
+      await syncRoom(
+        room,
+        summary: joined == null
+            ? null
+            : RoomSummary.fromJson({'m.joined_member_count': joined}),
+        state: [
+          for (final id in joinedIds) User(id, membership: 'join', room: room),
+        ],
+      );
       return room;
     }
 
-    test('a chat somebody else has joined can be called', () {
-      expect(hasSomeoneToCall(roomWith(joined: 2)), isTrue);
+    test('a chat somebody else has joined can be called', () async {
+      expect(hasSomeoneToCall(await roomWith(joined: 2)), isTrue);
     });
 
     test('a chat nobody else is in cannot, whether the invitation is still '
-        'pending or everyone else left', () {
-      expect(hasSomeoneToCall(roomWith(joined: 1)), isFalse);
+        'pending or everyone else left', () async {
+      expect(hasSomeoneToCall(await roomWith(joined: 1)), isFalse);
     });
 
-    test('falls back to member state when the summary has no count', () {
+    test('falls back to member state when the summary has no count', () async {
       expect(
-        hasSomeoneToCall(roomWith(joinedIds: ['@alice:example.org'])),
+        hasSomeoneToCall(await roomWith(joinedIds: ['@alice:example.org'])),
         isFalse,
       );
       expect(
         hasSomeoneToCall(
-          roomWith(joinedIds: ['@alice:example.org', '@bob:example.org']),
+          await roomWith(joinedIds: ['@alice:example.org', '@bob:example.org']),
         ),
         isTrue,
       );
     });
 
-    test('the summary wins over member state that has not loaded', () {
-      final room = roomWith(joined: 2);
+    test('the summary wins over member state that has not loaded', () async {
+      final room = await roomWith(joined: 2);
       expect(room.getParticipants([Membership.join]), isEmpty);
       expect(hasSomeoneToCall(room), isTrue);
     });
   });
 
   group('canStartCall', () {
-    Room roomWith({required int joined, required int stateDefault}) {
+    Future<Room> roomWith({
+      required int joined,
+      required int stateDefault,
+    }) async {
       final room = buildTestRoom(buildTestClient(userId: '@alice:example.org'));
-      room.summary = RoomSummary.fromJson({'m.joined_member_count': joined});
-      setPowerLevels(room, {'state_default': stateDefault, 'users_default': 0});
+      await syncRoom(
+        room,
+        summary: RoomSummary.fromJson({'m.joined_member_count': joined}),
+        state: [
+          roomState(room, EventTypes.RoomPowerLevels, {
+            'state_default': stateDefault,
+            'users_default': 0,
+          }),
+        ],
+      );
       return room;
     }
 
-    test('needs both the right to join a call and somebody to call', () {
-      expect(canStartCall(roomWith(joined: 2, stateDefault: 0)), isTrue);
-      expect(canStartCall(roomWith(joined: 1, stateDefault: 0)), isFalse);
-      expect(canStartCall(roomWith(joined: 2, stateDefault: 50)), isFalse);
+    test('needs both the right to join a call and somebody to call', () async {
+      expect(canStartCall(await roomWith(joined: 2, stateDefault: 0)), isTrue);
+      expect(canStartCall(await roomWith(joined: 1, stateDefault: 0)), isFalse);
+      expect(
+        canStartCall(await roomWith(joined: 2, stateDefault: 50)),
+        isFalse,
+      );
     });
   });
 
@@ -317,9 +320,9 @@ void main() {
       expect(parseRtcMemberships(content), isEmpty);
     });
 
-    test('reads as that account having left that call, and no other', () {
+    test('reads as that account having left that call, and no other', () async {
       final r = room();
-      hangUpFromCall(r, userId: '@bob:example.org', callId: 'c1');
+      await hangUpFromCall(r, userId: '@bob:example.org', callId: 'c1');
 
       expect(hasLeftCall(r, '@bob:example.org', 'c1'), isTrue);
       expect(hasLeftCall(r, '@bob:example.org', 'c2'), isFalse);
@@ -327,10 +330,10 @@ void main() {
     });
 
     test('an account still in the call, or cleared without naming it, has '
-        'not left it', () {
+        'not left it', () async {
       final r = room();
-      joinCall(r, userId: '@bob:example.org', deviceId: 'BOB');
-      leaveCalls(r, userId: '@carol:example.org');
+      await joinCall(r, userId: '@bob:example.org', deviceId: 'BOB');
+      await leaveCalls(r, userId: '@carol:example.org');
 
       expect(hasLeftCall(r, '@bob:example.org', 'c1'), isFalse);
       expect(hasLeftCall(r, '@carol:example.org', 'c1'), isFalse);

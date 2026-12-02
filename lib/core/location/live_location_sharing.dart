@@ -13,6 +13,7 @@ import '../matrix/client/matrix_client_provider.dart';
 import '../matrix/database/ephemeral_to_device.dart';
 import '../matrix/encryption/olm_sender.dart';
 import '../matrix/events/redactions.dart';
+import '../matrix/rooms/optimistic_room_state.dart';
 import '../matrix/sync/connectivity_provider.dart';
 import '../notifications/settings/notification_preview.dart';
 import '../settings/app_preferences_provider.dart';
@@ -221,7 +222,7 @@ class LiveLocationSharing {
     }
     if (_active[room.id] != share) return;
     share.published = true;
-    _echoState(room, share.stateEventId!, state);
+    unawaited(_echoState(room, share.stateEventId!, state));
     share.endTimer = Timer(share.endsAt.difference(startedAt), _endDue);
     if (_latest == null) _setLatest(firstFix, -1);
     _publish();
@@ -404,27 +405,27 @@ class LiveLocationSharing {
     return write;
   }
 
-  void _echoState(Room room, String eventId, Map<String, Object?> content) {
+  Future<void> _echoState(
+    Room room,
+    String eventId,
+    Map<String, Object?> content,
+  ) => runBestEffort(() async {
     final userId = _client.userID;
     if (userId == null) return;
-    room.setState(
-      Event(
-        type: liveLocationStateType,
-        stateKey: userId,
-        senderId: userId,
-        eventId: eventId,
-        originServerTs: clock.now(),
-        content: content,
-        room: room,
-      ),
+    await applyOptimisticRoomState(
+      room,
+      liveLocationStateType,
+      content,
+      stateKey: userId,
+      eventId: eventId,
     );
-  }
+  }, label: 'echo live location state');
 
   Future<void> _clearState(String roomId) async {
     final eventId = await _writeState(roomId, const {});
     final room = _client.getRoomById(roomId);
     if (room != null && !_active.containsKey(roomId)) {
-      _echoState(room, eventId, const {});
+      await _echoState(room, eventId, const {});
     }
   }
 

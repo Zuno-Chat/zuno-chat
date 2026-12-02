@@ -143,12 +143,11 @@ void main() {
   group('confirmedByOwnAccount', () {
     const bob = '@bob:example.org';
     late Client client;
-    late CrossSigningKey mine;
     late CrossSigningKey bobs;
 
     setUp(() {
       client = buildTestClient(userId: _me, encrypting: true);
-      mine = testTrustedOwnIdentity(client);
+      testTrustedOwnIdentity(client);
       bobs = testMasterKey(client, bob);
     });
 
@@ -160,10 +159,7 @@ void main() {
     test('an identity vouched for only by their own device I checked is not, '
         'so starting over on that device still reads as a changed '
         'identity', () {
-      final phone = SelfSignedTestDeviceKeys(
-        testDeviceKeysJson(bob, 'PHONE'),
-        client,
-      )..setDirectVerified(true);
+      final phone = storedTestDeviceKeys(client, bob, 'PHONE', verified: true);
       client.userDeviceKeys[bob]!.deviceKeys = {'PHONE': phone};
       testSign(bobs, by: phone);
 
@@ -174,7 +170,7 @@ void main() {
     test('my signature counts only while this device trusts my own '
         'identity', () {
       testConfirmByMyAccount(bobs);
-      mine.setDirectVerified(false);
+      testMasterKey(client, _me);
       expect(confirmedByOwnAccount(bobs), isFalse);
     });
 

@@ -39,7 +39,7 @@ void main() {
 
     test('an identity confirmed on this device is remembered with the day '
         'it happened', () async {
-      bobs.setDirectVerified(true);
+      bobs = testMasterKey(client, _bob, verified: true);
       await remember();
       expect(store.confirmedIdentityKey(_bob), bobs.ed25519Key);
       expect(store.confirmedAt(_bob), now);
@@ -61,7 +61,7 @@ void main() {
     test('an identity already remembered keeps its date', () async {
       final earlier = DateTime(2026, 10, 1);
       await store.remember(_bob, bobs.ed25519Key!, at: earlier);
-      bobs.setDirectVerified(true);
+      bobs = testMasterKey(client, _bob, verified: true);
       await remember();
       expect(store.confirmedAt(_bob), earlier);
     });
@@ -69,7 +69,7 @@ void main() {
     test('an identity remembered without a date gets one once it is checked '
         'here', () async {
       await store.remember(_bob, bobs.ed25519Key!);
-      bobs.setDirectVerified(true);
+      bobs = testMasterKey(client, _bob, verified: true);
       await remember();
       expect(store.confirmedAt(_bob), now);
     });

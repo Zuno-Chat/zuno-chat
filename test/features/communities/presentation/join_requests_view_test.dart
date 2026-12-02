@@ -14,7 +14,7 @@ import '../../../helpers/layout_matrix.dart';
 
 const _me = '@me:example.org';
 
-class _CountingDatabase extends FakeDatabaseApi with SendCapableDatabase {
+class _CountingDatabase extends FakeDatabaseApi {
   int memberReads = 0;
 
   @override
@@ -30,7 +30,7 @@ void main() {
   late List<http.Request> requests;
   late bool offline;
 
-  setUp(() {
+  setUp(() async {
     requests = [];
     offline = false;
     client = buildTestClient(
@@ -45,42 +45,25 @@ void main() {
     );
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
-    room = buildTestRoom(client, id: '!beginners:example.org')
-      ..membership = Membership.join
-      ..partial = false;
-    room.setState(
-      Event(
-        eventId: r'$name',
-        type: EventTypes.RoomName,
-        stateKey: '',
-        senderId: _me,
-        originServerTs: DateTime(2026),
-        content: {'name': 'Beginners'},
-        room: room,
-      ),
+    room = buildTestRoom(client, id: '!beginners:example.org');
+    await syncRoom(
+      room,
+      state: [
+        roomState(room, EventTypes.RoomName, {'name': 'Beginners'}),
+        User(_me, membership: 'join', room: room),
+      ],
     );
-    room.setState(User(_me, membership: 'join', room: room));
-    client.rooms.add(room);
   });
 
-  void levels(int mine) => room.setState(
-    Event(
-      eventId: r'$levels',
-      type: EventTypes.RoomPowerLevels,
-      stateKey: '',
-      senderId: '@admin:example.org',
-      originServerTs: DateTime(2026),
-      content: {
-        'users': {_me: mine},
-        'invite': 0,
-        'kick': 50,
-      },
-      room: room,
-    ),
-  );
+  Future<void> levels(int mine) => setPowerLevels(room, {
+    'users': {_me: mine},
+    'invite': 0,
+    'kick': 50,
+  }, senderId: '@admin:example.org');
 
-  void asking(String userId, String name) => room.setState(
-    User(userId, membership: 'knock', displayName: name, room: room),
+  Future<void> asking(String userId, String name) => syncRoom(
+    room,
+    state: [User(userId, membership: 'knock', displayName: name, room: room)],
   );
 
   Future<void> pump(WidgetTester tester, Widget child) async {
@@ -99,8 +82,8 @@ void main() {
 
   group('the card in the chat', () {
     testWidgets('shows nothing to someone who cannot answer', (tester) async {
-      levels(0);
-      asking('@maya:example.org', 'Maya');
+      await levels(0);
+      await asking('@maya:example.org', 'Maya');
 
       await pump(tester, JoinRequestsBanner(room: room));
 
@@ -109,7 +92,7 @@ void main() {
     });
 
     testWidgets('shows nothing when nobody is asking', (tester) async {
-      levels(50);
+      await levels(50);
 
       await pump(tester, JoinRequestsBanner(room: room));
 
@@ -124,8 +107,8 @@ void main() {
     });
 
     testWidgets('one request can be answered right there', (tester) async {
-      levels(50);
-      asking('@maya:example.org', 'Maya');
+      await levels(50);
+      await asking('@maya:example.org', 'Maya');
       await pump(tester, JoinRequestsBanner(room: room));
 
       expect(find.text('Maya'), findsOneWidget);
@@ -142,8 +125,8 @@ void main() {
     });
 
     testWidgets('Decline removes the request', (tester) async {
-      levels(50);
-      asking('@maya:example.org', 'Maya');
+      await levels(50);
+      await asking('@maya:example.org', 'Maya');
       await pump(tester, JoinRequestsBanner(room: room));
 
       await tester.tap(find.text('Decline'));
@@ -155,8 +138,8 @@ void main() {
 
     testWidgets('an answer that cannot be sent says so and keeps the '
         'request', (tester) async {
-      levels(50);
-      asking('@maya:example.org', 'Maya');
+      await levels(50);
+      await asking('@maya:example.org', 'Maya');
       offline = true;
       await pump(tester, JoinRequestsBanner(room: room));
 
@@ -173,11 +156,11 @@ void main() {
     });
 
     testWidgets('names the first asker and counts the rest', (tester) async {
-      levels(50);
-      asking('@maya:example.org', 'Maya');
-      asking('@leo:example.org', 'Leo');
-      asking('@sam:example.org', 'Sam');
-      asking('@ida:example.org', 'Ida');
+      await levels(50);
+      await asking('@maya:example.org', 'Maya');
+      await asking('@leo:example.org', 'Leo');
+      await asking('@sam:example.org', 'Sam');
+      await asking('@ida:example.org', 'Ida');
       await pump(tester, JoinRequestsBanner(room: room));
 
       expect(find.textContaining('and 3 others'), findsOneWidget);
@@ -185,9 +168,9 @@ void main() {
 
     testWidgets('several requests open a sheet that closes when all are '
         'answered', (tester) async {
-      levels(50);
-      asking('@maya:example.org', 'Maya');
-      asking('@leo:example.org', 'Leo');
+      await levels(50);
+      await asking('@maya:example.org', 'Maya');
+      await asking('@leo:example.org', 'Leo');
       await pump(tester, JoinRequestsBanner(room: room));
 
       expect(find.textContaining('and 1 other'), findsOneWidget);
@@ -211,12 +194,6 @@ void main() {
       await tester.pump();
       await tester.pumpAndSettle();
 
-      client.onRoomState.add((
-        roomId: room.id,
-        state: User('@leo:example.org', membership: 'leave', room: room),
-      ));
-      await tester.pumpAndSettle();
-
       expect(find.text('Asking to join Beginners'), findsNothing);
       expect(find.byType(JoinRequestsBanner), findsOneWidget);
       expect(calls(), unorderedEquals(['invite', 'kick']));
@@ -227,15 +204,15 @@ void main() {
     testWidgets('survives the layout matrix, one request or several', (
       tester,
     ) async {
-      levels(50);
-      asking('@maya:example.org', 'Maya Silva de Oliveira Costa');
+      await levels(50);
+      await asking('@maya:example.org', 'Maya Silva de Oliveira Costa');
       Widget banner() => Scaffold(
         body: Column(children: [JoinRequestsBanner(room: room)]),
       );
 
       await expectSurvivesLayoutMatrix(tester, banner, theme: zunoLightTheme);
 
-      asking('@leo:example.org', 'Leonardo Park');
+      await asking('@leo:example.org', 'Leonardo Park');
       await expectSurvivesLayoutMatrix(tester, banner, theme: zunoLightTheme);
     });
   });
@@ -243,7 +220,7 @@ void main() {
   group('loading', () {
     late _CountingDatabase database;
 
-    setUp(() {
+    setUp(() async {
       database = _CountingDatabase();
       client = buildTestClient(
         userId: _me,
@@ -268,28 +245,16 @@ void main() {
       );
       client.baseUri = Uri.parse('https://example.org');
       client.bearerToken = 'test-token';
-      room = buildTestRoom(client, id: '!beginners:example.org')
-        ..membership = Membership.join
-        ..partial = false;
-      room.setState(User(_me, membership: 'join', room: room));
-      client.rooms.add(room);
-      levels(50);
+      room = buildTestRoom(client, id: '!beginners:example.org');
+      await syncRoom(
+        room,
+        state: [User(_me, membership: 'join', room: room)],
+      );
+      await levels(50);
     });
 
-    void joinRule(String rule) => room.setState(
-      Event(
-        eventId: r'$rule',
-        type: EventTypes.RoomJoinRules,
-        stateKey: '',
-        senderId: '@admin:example.org',
-        originServerTs: DateTime(2026),
-        content: {'join_rule': rule},
-        room: room,
-      ),
-    );
-
     testWidgets('requests are looked up where people can ask', (tester) async {
-      joinRule('knock');
+      await setJoinRule(room, JoinRules.knock);
 
       await pump(tester, JoinRequestsBanner(room: room));
       await tester.pump();
@@ -299,7 +264,7 @@ void main() {
     });
 
     testWidgets('and nowhere else', (tester) async {
-      joinRule('invite');
+      await setJoinRule(room, JoinRules.invite);
 
       await pump(tester, JoinRequestsBanner(room: room));
       await tester.pump();
@@ -310,8 +275,8 @@ void main() {
 
   group('room info', () {
     testWidgets('lists the requests for those who can answer', (tester) async {
-      levels(100);
-      asking('@maya:example.org', 'Maya');
+      await levels(100);
+      await asking('@maya:example.org', 'Maya');
 
       await pump(tester, JoinRequestsSection(room: room));
 
@@ -326,8 +291,8 @@ void main() {
     });
 
     testWidgets('lists nothing for members', (tester) async {
-      levels(0);
-      asking('@maya:example.org', 'Maya');
+      await levels(0);
+      await asking('@maya:example.org', 'Maya');
 
       await pump(tester, JoinRequestsSection(room: room));
 

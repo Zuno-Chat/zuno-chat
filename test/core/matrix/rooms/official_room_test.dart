@@ -1,4 +1,3 @@
-import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
@@ -8,7 +7,7 @@ import 'package:zuno/core/matrix/rooms/official_room.dart';
 
 import '../../../helpers/fake_matrix.dart';
 
-Room _room({required String creator, bool tagged = true}) {
+Future<Room> _room({required String creator, bool tagged = true}) async {
   final client = buildTestClient(userId: '@alice:zuno.chat');
   final room = Room(
     id: '!room:zuno.chat',
@@ -24,32 +23,37 @@ Room _room({required String creator, bool tagged = true}) {
           }
         : {},
   );
-  room.setState(
-    Event(
-      eventId: '\$create',
-      type: EventTypes.RoomCreate,
-      senderId: creator,
-      originServerTs: clock.now(),
-      content: {'creator': creator},
-      room: room,
-      stateKey: '',
-    ),
+  await syncRoom(
+    room,
+    state: [
+      roomState(room, EventTypes.RoomCreate, {
+        'creator': creator,
+      }, senderId: creator),
+    ],
   );
   return room;
 }
 
 void main() {
-  test('the server notice room from the notices account is official', () {
-    expect(isOfficialZunoRoom(_room(creator: officialNoticesUserId)), isTrue);
-  });
-
-  test('a room someone else created and tagged themselves is not', () {
-    expect(isOfficialZunoRoom(_room(creator: '@mallory:zuno.chat')), isFalse);
-  });
-
-  test('an untagged room from the notices account is not', () {
+  test('the server notice room from the notices account is official', () async {
     expect(
-      isOfficialZunoRoom(_room(creator: officialNoticesUserId, tagged: false)),
+      isOfficialZunoRoom(await _room(creator: officialNoticesUserId)),
+      isTrue,
+    );
+  });
+
+  test('a room someone else created and tagged themselves is not', () async {
+    expect(
+      isOfficialZunoRoom(await _room(creator: '@mallory:zuno.chat')),
+      isFalse,
+    );
+  });
+
+  test('an untagged room from the notices account is not', () async {
+    expect(
+      isOfficialZunoRoom(
+        await _room(creator: officialNoticesUserId, tagged: false),
+      ),
       isFalse,
     );
   });

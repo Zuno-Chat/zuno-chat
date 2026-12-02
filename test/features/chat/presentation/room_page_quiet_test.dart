@@ -17,7 +17,7 @@ void main() {
   testWidgets('only a change to this room\'s state rebuilds the page', (
     tester,
   ) async {
-    final harness = RoomPageHarness();
+    final harness = await RoomPageHarness.create();
     harness.db.events = [harness.message(r'$m1')];
     await harness.pumpRoomPage(tester);
     final before = list(tester);
@@ -68,15 +68,18 @@ void main() {
     await tester.pump();
     expect(identical(list(tester), before), isTrue);
 
-    harness.room.setState(
-      buildTestEvent(
-        harness.room,
-        eventId: r'$topic',
-        senderId: '@bob:example.org',
-        type: EventTypes.RoomTopic,
-        stateKey: '',
-        content: {'topic': 'Plans'},
-      ),
+    await syncRoom(
+      harness.room,
+      state: [
+        buildTestEvent(
+          harness.room,
+          eventId: r'$topic',
+          senderId: '@bob:example.org',
+          type: EventTypes.RoomTopic,
+          stateKey: '',
+          content: {'topic': 'Plans'},
+        ),
+      ],
     );
     await tester.pump();
     await tester.pump();
@@ -84,7 +87,7 @@ void main() {
   });
 
   testWidgets('a room turning direct rebuilds the page', (tester) async {
-    final harness = RoomPageHarness();
+    final harness = await RoomPageHarness.create();
     harness.db.events = [harness.message(r'$m1')];
     await harness.pumpRoomPage(tester);
     expect(find.byType(MentionSuggestions), findsOneWidget);
@@ -106,7 +109,7 @@ void main() {
   });
 
   testWidgets('a recording tick does not rebuild the list', (tester) async {
-    final harness = RoomPageHarness();
+    final harness = await RoomPageHarness.create();
     harness.db.events = [harness.message(r'$m1')];
     await harness.pumpRoomPage(tester);
     final before = list(tester);
@@ -124,7 +127,7 @@ void main() {
   testWidgets('the scroll button toggles without rebuilding the list', (
     tester,
   ) async {
-    final harness = RoomPageHarness();
+    final harness = await RoomPageHarness.create();
     harness.db.events = [
       for (var i = 40; i > 0; i--)
         harness.message(

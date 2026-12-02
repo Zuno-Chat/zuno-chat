@@ -35,17 +35,20 @@ void main() {
   late Client client;
   late Room room;
 
-  setUp(() {
+  setUp(() async {
     client = buildTestClient(userId: _me);
     room = buildTestRoom(client);
-    client.rooms.add(room);
-    for (final (id, membership) in [
-      (_me, 'join'),
-      (_bob, 'join'),
-      (_carol, 'invite'),
-    ]) {
-      room.setState(User(id, membership: membership, room: room));
-    }
+    await syncRoom(
+      room,
+      state: [
+        for (final (id, membership) in [
+          (_me, 'join'),
+          (_bob, 'join'),
+          (_carol, 'invite'),
+        ])
+          User(id, membership: membership, room: room),
+      ],
+    );
   });
 
   Future<void> pump(

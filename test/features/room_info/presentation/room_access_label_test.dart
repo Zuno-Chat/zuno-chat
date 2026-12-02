@@ -11,24 +11,27 @@ void main() {
   late Client client;
   late Room room;
 
-  void put(
+  Future<void> put(
     Room target,
     String type,
     Map<String, Object?> content, {
     String key = '',
-  }) => target.setState(
-    StrippedStateEvent(
-      type: type,
-      senderId: '@admin:example.org',
-      stateKey: key,
-      content: content,
-    ),
+  }) => syncRoom(
+    target,
+    state: [
+      roomState(
+        target,
+        type,
+        content,
+        stateKey: key,
+        senderId: '@admin:example.org',
+      ),
+    ],
   );
 
   setUp(() {
     client = buildTestClient(userId: '@me:example.org');
-    room = buildTestRoom(client, id: '!gear:example.org')
-      ..membership = Membership.join;
+    room = buildTestRoom(client, id: '!gear:example.org');
     client.rooms.add(room);
   });
 
@@ -40,33 +43,38 @@ void main() {
     ),
   );
 
-  Room community(String id, String name) {
-    final space = buildTestRoom(client, id: id)..membership = Membership.join;
-    put(space, EventTypes.RoomCreate, {'type': 'm.space'});
-    put(space, EventTypes.RoomName, {'name': name});
-    put(space, EventTypes.SpaceChild, {
-      'via': ['example.org'],
-    }, key: room.id);
-    put(room, EventTypes.SpaceParent, {
+  Future<Room> community(String id, String name) async {
+    final space = buildTestRoom(client, id: id);
+    await syncRoom(
+      space,
+      state: [
+        roomState(space, EventTypes.RoomCreate, {'type': 'm.space'}),
+        roomState(space, EventTypes.RoomName, {'name': name}),
+        roomState(space, EventTypes.SpaceChild, {
+          'via': ['example.org'],
+        }, stateKey: room.id),
+      ],
+    );
+    await put(room, EventTypes.SpaceParent, {
       'via': ['example.org'],
     }, key: id);
-    client.rooms.add(space);
     return space;
   }
 
-  void openTo(List<String> communities) => put(room, EventTypes.RoomJoinRules, {
-    'join_rule': 'restricted',
-    'allow': [
-      for (final id in communities)
-        {'type': 'm.room_membership', 'room_id': id},
-    ],
-  });
+  Future<void> openTo(List<String> communities) =>
+      put(room, EventTypes.RoomJoinRules, {
+        'join_rule': 'restricted',
+        'allow': [
+          for (final id in communities)
+            {'type': 'm.room_membership', 'room_id': id},
+        ],
+      });
 
   testWidgets('a room open to its community names the community', (
     tester,
   ) async {
-    final club = community('!club:example.org', 'Climbing club');
-    openTo([club.id]);
+    final club = await community('!club:example.org', 'Climbing club');
+    await openTo([club.id]);
 
     await pump(tester);
 
@@ -76,9 +84,9 @@ void main() {
 
   testWidgets('names the community whose members can join, not another that '
       'holds the room', (tester) async {
-    community('!hall:example.org', 'Town hall');
-    final club = community('!club:example.org', 'Climbing club');
-    openTo([club.id]);
+    await community('!hall:example.org', 'Town hall');
+    final club = await community('!club:example.org', 'Climbing club');
+    await openTo([club.id]);
 
     await pump(tester);
 
@@ -87,7 +95,7 @@ void main() {
   });
 
   testWidgets('a community you are not in is not named', (tester) async {
-    openTo(['!elsewhere:example.org']);
+    await openTo(['!elsewhere:example.org']);
 
     await pump(tester);
 
@@ -97,7 +105,7 @@ void main() {
   testWidgets('without a known community it just says Community', (
     tester,
   ) async {
-    put(room, EventTypes.RoomJoinRules, {'join_rule': 'restricted'});
+    await setJoinRule(room, JoinRules.restricted);
 
     await pump(tester);
 
@@ -106,8 +114,8 @@ void main() {
 
   testWidgets('a community room people ask to join reads as private, with a '
       'hand', (tester) async {
-    community('!club:example.org', 'Climbing club');
-    put(room, EventTypes.RoomJoinRules, {'join_rule': 'knock'});
+    await community('!club:example.org', 'Climbing club');
+    await setJoinRule(room, JoinRules.knock);
 
     await pump(tester);
 
@@ -117,7 +125,7 @@ void main() {
 
   testWidgets('a room people ask to join outside any community says Ask to '
       'join', (tester) async {
-    put(room, EventTypes.RoomJoinRules, {'join_rule': 'knock'});
+    await setJoinRule(room, JoinRules.knock);
 
     await pump(tester);
 
@@ -129,8 +137,8 @@ void main() {
   testWidgets('an invite-only room inside a community says Invite only', (
     tester,
   ) async {
-    community('!club:example.org', 'Climbing club');
-    put(room, EventTypes.RoomJoinRules, {'join_rule': 'invite'});
+    await community('!club:example.org', 'Climbing club');
+    await setJoinRule(room, JoinRules.invite);
 
     await pump(tester);
 
@@ -141,10 +149,10 @@ void main() {
 
   testWidgets('an invite-only room naming a community that does not list it '
       'is just private', (tester) async {
-    put(room, EventTypes.SpaceParent, {
+    await put(room, EventTypes.SpaceParent, {
       'via': ['example.org'],
     }, key: '!club:example.org');
-    put(room, EventTypes.RoomJoinRules, {'join_rule': 'invite'});
+    await setJoinRule(room, JoinRules.invite);
 
     await pump(tester);
 
@@ -153,11 +161,11 @@ void main() {
   });
 
   testWidgets('public and private keep their globes', (tester) async {
-    put(room, EventTypes.RoomJoinRules, {'join_rule': 'public'});
+    await setJoinRule(room, JoinRules.public);
     await pump(tester);
     expect(find.byIcon(Icons.public), findsOneWidget);
 
-    put(room, EventTypes.RoomJoinRules, {'join_rule': 'invite'});
+    await setJoinRule(room, JoinRules.invite);
     await pump(tester);
     expect(find.byIcon(Icons.public_off), findsOneWidget);
     expect(find.text('Private'), findsOneWidget);

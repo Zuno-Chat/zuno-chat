@@ -105,16 +105,7 @@ void main() {
   test(
     'does not ring a member without permission to publish call state',
     () async {
-      room.setState(
-        buildTestEvent(
-          room,
-          eventId: r'$powerlevels',
-          senderId: '@creator:example.org',
-          type: EventTypes.RoomPowerLevels,
-          stateKey: '',
-          content: {'state_default': 50, 'users_default': 0},
-        ),
-      );
+      await setPowerLevels(room, {'state_default': 50, 'users_default': 0});
       client.onTimelineEvent.add(
         invite(eventId: r'$1', senderId: '@bob:example.org'),
       );
@@ -133,7 +124,7 @@ void main() {
               callId: 'call1',
               callerId: caller,
               callerName: 'Bob',
-              roomName: '',
+              roomName: null,
               kind: CallKind.voice,
               appInFront: true,
             ),
@@ -170,17 +161,7 @@ void main() {
 
     test('does not ring a member without permission to publish call '
         'state', () async {
-      client.rooms.add(room);
-      room.setState(
-        buildTestEvent(
-          room,
-          eventId: r'$powerlevels',
-          senderId: '@creator:example.org',
-          type: EventTypes.RoomPowerLevels,
-          stateKey: '',
-          content: {'state_default': 50, 'users_default': 0},
-        ),
-      );
+      await setPowerLevels(room, {'state_default': 50, 'users_default': 0});
 
       await serverRings();
 
@@ -193,7 +174,7 @@ void main() {
 
     setUp(() async {
       decryption = FakeRoomDecryption();
-      client = DecryptingTestClient(decryption)..setUserId('@me:example.org');
+      client = DecryptingTestClient(decryption)..userID = '@me:example.org';
       room = buildTestRoom(client);
       listen();
       await pumpEventQueue();

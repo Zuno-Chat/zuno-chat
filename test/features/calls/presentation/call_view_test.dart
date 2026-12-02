@@ -30,16 +30,21 @@ void main() {
   late List<String> pressed;
   late List<SnapCorner> corners;
 
-  setUp(() {
+  setUp(() async {
     final client = buildTestClient(userId: '@me:example.org');
     room = buildTestRoom(client);
-    room.setState(
-      StrippedStateEvent(
-        type: EventTypes.RoomName,
-        senderId: '@me:example.org',
-        stateKey: '',
-        content: {'name': 'Weekend hike'},
-      ),
+    await syncRoom(
+      room,
+      state: [
+        roomState(room, EventTypes.RoomName, {'name': 'Weekend hike'}),
+        for (final name in ['Me', 'Ann', 'Ben', 'Bob', 'Cat', 'Dan', 'Eve'])
+          User(
+            '@${name.toLowerCase()}:example.org',
+            membership: 'join',
+            displayName: name,
+            room: room,
+          ),
+      ],
     );
     pressed = [];
     corners = [];
@@ -55,14 +60,6 @@ void main() {
     bool camera = false,
   }) {
     final userId = '@${name.toLowerCase()}:example.org';
-    room.setState(
-      StrippedStateEvent(
-        type: EventTypes.RoomMember,
-        senderId: userId,
-        stateKey: userId,
-        content: {'membership': 'join', 'displayname': name},
-      ),
-    );
     return CallViewParticipant(
       participant: CallEngineParticipant(
         id: VoipParticipantId(userId: userId, deviceId: 'D'),

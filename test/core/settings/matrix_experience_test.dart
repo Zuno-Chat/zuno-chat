@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 
-import 'package:zuno/core/matrix/rooms/optimistic_room_state.dart';
 import 'package:zuno/core/settings/matrix_experience.dart';
 
 import '../../helpers/fake_matrix.dart';
@@ -17,13 +16,15 @@ void main() {
   Widget addressLabel(Room room) =>
       label((context) => context.matrixRoomAddress(room) ?? 'no address');
 
-  Room roomWithAlias(String? alias) {
+  Future<Room> roomWithAlias(String? alias) async {
     final room = buildTestRoom(buildTestClient());
-    if (alias != null) {
-      applyOptimisticRoomState(room, EventTypes.RoomCanonicalAlias, {
-        'alias': alias,
-      });
-    }
+    await syncRoom(
+      room,
+      state: [
+        if (alias != null)
+          roomState(room, EventTypes.RoomCanonicalAlias, {'alias': alias}),
+      ],
+    );
     return room;
   }
 
@@ -68,7 +69,7 @@ void main() {
       inZunoApp(
         MatrixExperience(
           on: true,
-          child: addressLabel(roomWithAlias('#chess:example.org')),
+          child: addressLabel(await roomWithAlias('#chess:example.org')),
         ),
       ),
     );
@@ -83,7 +84,7 @@ void main() {
       inZunoApp(
         MatrixExperience(
           on: false,
-          child: addressLabel(roomWithAlias('#chess:example.org')),
+          child: addressLabel(await roomWithAlias('#chess:example.org')),
         ),
       ),
     );
@@ -95,7 +96,10 @@ void main() {
       'experience', (tester) async {
     await tester.pumpWidget(
       inZunoApp(
-        MatrixExperience(on: true, child: addressLabel(roomWithAlias(null))),
+        MatrixExperience(
+          on: true,
+          child: addressLabel(await roomWithAlias(null)),
+        ),
       ),
     );
 

@@ -28,6 +28,24 @@ DeviceKeys testDeviceKeys(
   client,
 );
 
+DeviceKeys storedTestDeviceKeys(
+  Client client,
+  String userId,
+  String deviceId, {
+  bool verified = false,
+  bool blocked = false,
+}) => DeviceKeys.fromDb({
+  'content': {
+    ...testDeviceKeysJson(userId, deviceId),
+    'signatures': {
+      userId: {'ed25519:$deviceId': 'self-signature'},
+    },
+  },
+  'device_id': deviceId,
+  'verified': verified,
+  'blocked': blocked,
+}, client);
+
 void openTestOlmSession(Encryption encryption, String deviceId) =>
     encryption.olmManager.olmSessions['curve-$deviceId'] = [
       OlmSession(
@@ -95,10 +113,17 @@ CrossSigningKey testMasterKey(
   Client client,
   String userId, {
   String? publicKey,
-}) => _crossSigningKey(client, userId, 'master', publicKey ?? 'master-$userId');
+  bool verified = false,
+}) => _crossSigningKey(
+  client,
+  userId,
+  'master',
+  publicKey ?? 'master-$userId',
+  verified: verified,
+);
 
 CrossSigningKey testTrustedOwnIdentity(Client client) =>
-    testMasterKey(client, client.userID!)..setDirectVerified(true);
+    testMasterKey(client, client.userID!, verified: true);
 
 void testConfirmByMyAccount(CrossSigningKey identity) {
   final client = identity.client;
@@ -117,13 +142,19 @@ CrossSigningKey _crossSigningKey(
   Client client,
   String userId,
   String usage,
-  String publicKey,
-) {
-  final key = CrossSigningKey.fromJson({
-    'user_id': userId,
-    'usage': [usage],
-    'keys': {'ed25519:$publicKey': publicKey},
-    'signatures': <String, Object?>{},
+  String publicKey, {
+  bool verified = false,
+}) {
+  final key = CrossSigningKey.fromDbJson({
+    'content': {
+      'user_id': userId,
+      'usage': [usage],
+      'keys': {'ed25519:$publicKey': publicKey},
+      'signatures': <String, Object?>{},
+    },
+    'public_key': publicKey,
+    'verified': verified,
+    'blocked': false,
   }, client);
   _keysOf(client, userId).crossSigningKeys
     ..removeWhere((_, existing) => existing.usage.contains(usage))

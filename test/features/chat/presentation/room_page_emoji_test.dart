@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:matrix/matrix.dart';
 import 'package:zuno/core/navigation/chat_route.dart';
 import 'package:zuno/core/platform/platform_capabilities.dart';
 import 'package:zuno/features/chat/presentation/message_composer.dart';
@@ -43,7 +42,7 @@ void main() {
     PlatformCapabilities? capabilities,
   }) async {
     phone(tester);
-    harness = RoomPageHarness(
+    harness = await RoomPageHarness.create(
       db: SendingFakeDatabaseApi(),
       capabilities: capabilities,
     );
@@ -459,7 +458,7 @@ void main() {
     'a chat with the list open still lets an earlier chat come back',
     (tester) async {
       await openRoom(tester);
-      harness.addChat('!other:example.org', 'Other');
+      await harness.addChat('!other:example.org', 'Other');
       final navigator = Navigator.of(tester.element(find.byType(RoomPage)));
       unawaited(
         navigator.push(
@@ -591,11 +590,7 @@ void main() {
     await openRoom(tester);
     await showEmojiList(tester);
 
-    harness.blockPosting();
-    harness.client.onRoomState.add((
-      roomId: harness.room.id,
-      state: harness.room.getState(EventTypes.RoomPowerLevels)!,
-    ));
+    await harness.blockPosting();
     await harness.settle(tester);
     expect(find.byType(MessageComposer), findsNothing);
 

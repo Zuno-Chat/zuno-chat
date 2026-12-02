@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/encryption.dart';
+import 'package:matrix/encryption/olm_manager.dart';
 import 'package:matrix/encryption/utils/ssss_cache.dart';
 import 'package:matrix/matrix.dart';
+import 'package:zuno/core/matrix/client/zuno_client.dart';
 
 import 'fake_http.dart';
 import 'fake_matrix.dart';
@@ -46,8 +48,12 @@ class EncryptionDatabase extends FakeDatabaseApi {
 
 class EncryptedTestClient extends Client {
   EncryptedTestClient({String? userId, this.testDeviceId, super.httpClient})
-    : super('test', database: EncryptionDatabase()) {
-    if (userId != null) setUserId(userId);
+    : super(
+        'test',
+        database: EncryptionDatabase(),
+        importantStateEvents: {...zunoImportantStateEvents},
+      ) {
+    if (userId != null) userID = userId;
   }
 
   final String? testDeviceId;
@@ -101,6 +107,18 @@ class FakeRoomDecryption extends Fake implements Encryption {
   @override
   bool get enabled => true;
 
+  @override
+  late final OlmManager olmManager = OlmManager(this);
+
+  @override
+  void handleDeviceOneTimeKeysCount(
+    Map<String, int>? countJson,
+    List<String>? unusedFallbackKeyTypes,
+  ) {}
+
+  @override
+  Future<void> handleEventUpdate(Event event, EventUpdateType type) async {}
+
   void keyArrives(Room room, {Event? opens, String sessionId = 'session'}) {
     if (opens != null) decrypted.add(opens);
     room.onSessionKeyReceived.add(sessionId);
@@ -135,6 +153,7 @@ class DecryptingTestClient extends Client with TestDecryption {
         'test',
         database: TimelineCapableFakeDatabaseApi(),
         httpClient: FakeHttpClient((_) async => http.Response('{}', 200)),
+        importantStateEvents: {...zunoImportantStateEvents},
       );
 
   @override

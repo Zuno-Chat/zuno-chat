@@ -40,7 +40,7 @@ void main() {
       'size', (tester) async {
     final args = await pickFrom(
       tester,
-      RoomPageHarness(
+      await RoomPageHarness.create(
         capabilities: capabilitiesLike(
           iosCapabilities,
           nativeImageResize: false,
@@ -60,7 +60,7 @@ void main() {
       'size', (tester) async {
     final args = await pickFrom(
       tester,
-      RoomPageHarness(
+      await RoomPageHarness.create(
         capabilities: capabilitiesLike(
           iosCapabilities,
           nativeImageResize: false,
@@ -81,7 +81,7 @@ void main() {
   ) async {
     final args = await pickFrom(
       tester,
-      RoomPageHarness(capabilities: androidCapabilities),
+      await RoomPageHarness.create(capabilities: androidCapabilities),
       'Choose from gallery',
     );
 
@@ -96,7 +96,7 @@ void main() {
   ) async {
     final args = await pickFrom(
       tester,
-      RoomPageHarness(capabilities: iosCapabilities),
+      await RoomPageHarness.create(capabilities: iosCapabilities),
       'Choose from gallery',
     );
 

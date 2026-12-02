@@ -8,8 +8,7 @@ import 'package:zuno/core/matrix/events/reactions.dart';
 import '../../../helpers/fake_http.dart';
 import '../../../helpers/fake_matrix.dart';
 
-class _ReactionsDatabase extends StoredEventsFakeDatabaseApi
-    with SendCapableDatabase {
+class _ReactionsDatabase extends StoredEventsFakeDatabaseApi {
   @override
   Future<void> removeEvent(String eventId, String roomId) async {}
 }
@@ -51,7 +50,7 @@ void main() {
     );
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'token';
-    room = buildTestRoom(client)..partial = false;
+    room = buildTestRoom(client);
     message = buildTestEvent(
       room,
       eventId: r'$message',
@@ -65,7 +64,7 @@ void main() {
     String senderId,
     String? key, {
     bool redacted = false,
-    EventStatus? status,
+    EventStatus status = Event.defaultStatus,
   }) {
     final event = buildTestEvent(
       room,

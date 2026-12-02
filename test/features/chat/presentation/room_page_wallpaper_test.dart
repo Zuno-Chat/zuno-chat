@@ -10,7 +10,7 @@ void main() {
   testWidgets('every chat has the one wallpaper, behind the messages', (
     tester,
   ) async {
-    final harness = RoomPageHarness();
+    final harness = await RoomPageHarness.create();
     harness.db.events = [harness.message(r'$m1')];
     await harness.pumpRoomPage(tester);
 

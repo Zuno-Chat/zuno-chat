@@ -20,6 +20,7 @@ import '../../matrix/events/event_display.dart';
 import '../../matrix/media/media_gallery_group.dart';
 import '../../matrix/rooms/currently_open_room_provider.dart';
 import '../../matrix/rooms/room_title.dart';
+import '../../matrix/sync/finished_syncs.dart';
 import '../../platform/platform_capabilities.dart';
 import '../../push/nse/extension_claims.dart';
 import '../../push/nse/nse_app_channel.dart';
@@ -295,7 +296,7 @@ class MessageNotificationNotifier extends Notifier<void> {
   }
 
   Future<void> _handleSync(Client client, SyncUpdate update) async {
-    if (!_synced) {
+    if (!_synced && isServerSync(update)) {
       _synced = true;
       _takeOverWaitingLines(client);
     }

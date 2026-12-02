@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart' hide CallSession;
 
 import 'package:zuno/core/calls/active_call_provider.dart';
 import 'package:zuno/core/calls/matrixrtc/call_session.dart';
@@ -28,8 +29,7 @@ class _SlowVideoEngine extends FakeCallEngine {
 }
 
 class _SlowVideoSession extends FakeCallSession {
-  _SlowVideoSession()
-    : super(room: CallPageHarness.buildRoom(), kind: CallKind.voice);
+  _SlowVideoSession(Room room) : super(room: room, kind: CallKind.voice);
 
   final _engine = _SlowVideoEngine();
 
@@ -38,8 +38,7 @@ class _SlowVideoSession extends FakeCallSession {
 }
 
 class _SlowPermissionSession extends FakeCallSession {
-  _SlowPermissionSession()
-    : super(room: CallPageHarness.buildRoom(), kind: CallKind.video);
+  _SlowPermissionSession(Room room) : super(room: room, kind: CallKind.video);
 
   final granted = Completer<void>();
 
@@ -74,14 +73,14 @@ class _NativeAudio {
 }
 
 void main() {
-  FakeCallSession callerSession() => FakeCallSession(
-    room: CallPageHarness.buildRoom(),
+  Future<FakeCallSession> callerSession() async => FakeCallSession(
+    room: await CallPageHarness.buildRoom(),
     kind: CallKind.voice,
     role: CallSessionRole.caller,
   );
 
-  FakeCallSession calleeSession(CallKind kind) =>
-      FakeCallSession(room: CallPageHarness.buildRoom(), kind: kind);
+  Future<FakeCallSession> calleeSession(CallKind kind) async =>
+      FakeCallSession(room: await CallPageHarness.buildRoom(), kind: kind);
 
   FakeCallSession callInAnotherRoom({CallKind kind = CallKind.voice}) =>
       FakeCallSession(
@@ -106,7 +105,7 @@ void main() {
     CallPageHarness harness,
     CallKind kind,
   ) async {
-    final session = calleeSession(kind);
+    final session = await calleeSession(kind);
     await startTalking(harness, session);
     return session;
   }
@@ -114,7 +113,7 @@ void main() {
   testWidgets('android runs the call in its service and plays ringback to '
       'the caller', (tester) async {
     final harness = CallPageHarness(tester, capabilities: androidCapabilities);
-    final session = callerSession();
+    final session = await callerSession();
     await harness.open(session);
 
     expect(harness.count('startCallForegroundService'), 1);
@@ -139,7 +138,7 @@ void main() {
       harness.headsets = ['bluetooth'];
       return {'headsets': <String>[]};
     };
-    final session = callerSession();
+    final session = await callerSession();
     await harness.open(session);
 
     expect(harness.argsOf('startCallAudio'), [
@@ -174,7 +173,7 @@ void main() {
   testWidgets('a speaker choice made before the call knows its route is '
       'kept', (tester) async {
     final harness = CallPageHarness(tester, capabilities: androidCapabilities);
-    final session = _SlowPermissionSession();
+    final session = _SlowPermissionSession(await CallPageHarness.buildRoom());
     session.engine.participants = [localParticipant(camera: true)];
     await harness.open(session);
 
@@ -191,7 +190,7 @@ void main() {
   testWidgets('ios plays the native ringback, leaves the starting route to '
       'the system, and runs no call service', (tester) async {
     final harness = CallPageHarness(tester, capabilities: iosCapabilities);
-    final session = callerSession();
+    final session = await callerSession();
     await harness.open(session);
 
     expect(find.byType(CallPage), findsOneWidget);
@@ -232,7 +231,7 @@ void main() {
         nativeCallAudio: false,
       ),
     );
-    final session = callerSession();
+    final session = await callerSession();
     await harness.open(session);
 
     expect(find.byType(CallPage), findsOneWidget);
@@ -255,7 +254,7 @@ void main() {
         'is sent to change it, even once the call goes active', (tester) async {
       final harness = CallPageHarness(tester, capabilities: iosCapabilities);
       _NativeAudio(harness, route: 'speaker');
-      final session = calleeSession(CallKind.voice);
+      final session = await calleeSession(CallKind.voice);
       await harness.open(session);
 
       expect(harness.count('audioRoute'), 1);
@@ -511,7 +510,7 @@ void main() {
         tester,
         capabilities: androidCapabilities,
       );
-      final session = _SlowPermissionSession();
+      final session = _SlowPermissionSession(await CallPageHarness.buildRoom());
       await harness.open(session);
       session.end();
       await harness.settle();
@@ -538,7 +537,7 @@ void main() {
         if (call.method == 'audioRoute') await reading.future;
         return null;
       };
-      final session = callerSession();
+      final session = await callerSession();
       await harness.open(session);
 
       session.end();
@@ -556,7 +555,7 @@ void main() {
     ) async {
       final harness = CallPageHarness(tester, capabilities: iosCapabilities);
       _NativeAudio(harness, route: 'earpiece');
-      final session = _SlowVideoSession();
+      final session = _SlowVideoSession(await CallPageHarness.buildRoom());
       await startTalking(harness, session);
       await tester.tap(find.byTooltip('Switch to video call'));
       await tester.pump();
@@ -618,7 +617,7 @@ void main() {
       final harness = CallPageHarness(tester, capabilities: iosCapabilities);
       harness.container.read(systemCallSyncProvider);
       await harness.showChat();
-      final ended = calleeSession(CallKind.voice);
+      final ended = await calleeSession(CallKind.voice);
       harness.pushCall(ended);
       ended.end();
       await tester.idle();
@@ -642,7 +641,7 @@ void main() {
       final harness = CallPageHarness(tester, capabilities: iosCapabilities);
       harness.container.read(systemCallSyncProvider);
       await harness.showChat();
-      final ended = calleeSession(CallKind.voice);
+      final ended = await calleeSession(CallKind.voice);
       harness.pushCall(ended);
       ended.end();
       await tester.idle();

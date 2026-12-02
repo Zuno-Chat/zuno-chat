@@ -41,24 +41,27 @@ void main() {
     String callKind = 'voice',
     List<Override> overrides = const [],
   }) async {
-    harness = RoomPageHarness(
+    harness = await RoomPageHarness.create(
       overrides: [
         connectionStatusProvider.overrideWith((ref) => status.stream),
         ...overrides,
       ],
     );
-    harness.room.setState(
-      buildTestEvent(
-        harness.room,
-        eventId: r'$name',
-        senderId: '@bob:example.org',
-        type: EventTypes.RoomName,
-        stateKey: '',
-        content: {'name': 'Hikers'},
-      ),
+    await syncRoom(
+      harness.room,
+      state: [
+        buildTestEvent(
+          harness.room,
+          eventId: r'$name',
+          senderId: '@bob:example.org',
+          type: EventTypes.RoomName,
+          stateKey: '',
+          content: {'name': 'Hikers'},
+        ),
+      ],
     );
     if (callInProgress != null) {
-      joinCall(
+      await joinCall(
         harness.room,
         userId: '@bob:example.org',
         deviceId: 'BOBPHONE',
@@ -325,7 +328,7 @@ void main() {
       await openRoom(tester);
       expect(find.text('Voice call in progress'), findsNothing);
 
-      joinCall(
+      await joinCall(
         harness.room,
         userId: '@bob:example.org',
         deviceId: 'BOBPHONE',
@@ -365,8 +368,7 @@ void main() {
     Future<Room> answeredInAnotherChat(WidgetTester tester) async {
       CallChannelMocks();
       await openRoom(tester);
-      final callRoom = buildTestRoom(harness.client, id: '!other:example.org')
-        ..partial = false;
+      final callRoom = buildTestRoom(harness.client, id: '!other:example.org');
       harness.client.rooms.add(callRoom);
       alreadyInCall(tester, room: callRoom);
       showCallScreen(

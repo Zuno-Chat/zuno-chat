@@ -17,6 +17,7 @@ Future<void> loadRingIdentity(
   IncomingCall call, {
   bool allowNetwork = false,
 }) async {
+  if (call.roomName != null) return;
   final room = call.room;
   final fetch = allowNetwork && room.isDirectChat;
   await Future.wait([
@@ -38,6 +39,14 @@ Future<void> loadRingIdentity(
 
 RingIdentity ringIdentity(IncomingCall call, AppLocalizations l10n) {
   final room = call.room;
+  if (call.roomName case final name?) {
+    return (
+      name: name,
+      caller: call.callerName,
+      avatarUrl: null,
+      toneSeed: roomToneSeed(room),
+    );
+  }
   final caller = room
       .getState(EventTypes.RoomMember, call.callerId)
       ?.asUser(room);

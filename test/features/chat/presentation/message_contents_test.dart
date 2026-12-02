@@ -34,12 +34,12 @@ void main() {
   final colors = zunoLightTheme.colorScheme;
   final noon = DateTime(2026, 9, 20, 12);
 
-  setUp(() {
+  setUp(() async {
     db = StoredEventsFakeDatabaseApi();
-    room = buildTestRoom(buildTestClient(userId: me, database: db))
-      ..partial = false;
-    room.setState(
-      User(bob, membership: 'join', displayName: 'Bob', room: room),
+    room = buildTestRoom(buildTestClient(userId: me, database: db));
+    await syncRoom(
+      room,
+      state: [User(bob, membership: 'join', displayName: 'Bob', room: room)],
     );
   });
 

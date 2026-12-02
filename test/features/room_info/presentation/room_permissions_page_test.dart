@@ -34,18 +34,9 @@ void main() {
     room = buildTestRoom(client);
   });
 
-  void setOwnLevel(int level) {
-    room.setState(
-      StrippedStateEvent(
-        type: EventTypes.RoomPowerLevels,
-        senderId: '@owner:example.org',
-        stateKey: '',
-        content: {
-          'users': {'@owner:example.org': 100, '@me:example.org': level},
-        },
-      ),
-    );
-  }
+  Future<void> setOwnLevel(int level) => setPowerLevels(room, {
+    'users': {'@owner:example.org': 100, '@me:example.org': level},
+  }, senderId: '@owner:example.org');
 
   Future<void> pumpPage(WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(800, 3000));
@@ -64,7 +55,7 @@ void main() {
       tester.widget<ListTile>(find.widgetWithText(ListTile, title));
 
   testWidgets('every permission sits on a card', (tester) async {
-    setOwnLevel(100);
+    await setOwnLevel(100);
     await pumpPage(tester);
 
     expectEveryRowOnACard();
@@ -73,7 +64,7 @@ void main() {
   testWidgets('an admin can change a permission and sees no notice', (
     tester,
   ) async {
-    setOwnLevel(100);
+    await setOwnLevel(100);
     await pumpPage(tester);
 
     expect(row(tester, 'Change room name').onTap, isNotNull);
@@ -81,7 +72,7 @@ void main() {
   });
 
   testWidgets('a moderator only views, and is told why', (tester) async {
-    setOwnLevel(50);
+    await setOwnLevel(50);
     await pumpPage(tester);
 
     expect(row(tester, 'Change room name').onTap, isNull);
@@ -94,7 +85,7 @@ void main() {
   });
 
   testWidgets('the notice goes away when dismissed', (tester) async {
-    setOwnLevel(50);
+    await setOwnLevel(50);
     await pumpPage(tester);
 
     await tester.tap(find.text('Dismiss'));
@@ -120,7 +111,7 @@ void main() {
 
   testWidgets('the role picker lists every role, highest first, with the '
       'current one ticked', (tester) async {
-    setOwnLevel(100);
+    await setOwnLevel(100);
     await pumpPage(tester);
 
     await tester.tap(find.text('Change room name'));
@@ -146,7 +137,7 @@ void main() {
   testWidgets('an admin picks a new role and it is saved and shown', (
     tester,
   ) async {
-    setOwnLevel(100);
+    await setOwnLevel(100);
     await pumpPage(tester);
 
     await tester.tap(find.text('Change room name'));
@@ -168,7 +159,7 @@ void main() {
   testWidgets('the default role for new members can be changed', (
     tester,
   ) async {
-    setOwnLevel(100);
+    await setOwnLevel(100);
     await pumpPage(tester);
 
     expect(roleOf(tester, 'Default role for new members'), 'Member');
@@ -184,7 +175,7 @@ void main() {
   testWidgets('picking the current role, or nothing, saves nothing', (
     tester,
   ) async {
-    setOwnLevel(100);
+    await setOwnLevel(100);
     await pumpPage(tester);
 
     await tester.tap(find.text('Invite people'));
@@ -203,7 +194,7 @@ void main() {
   testWidgets('a refused change keeps the old role and says so', (
     tester,
   ) async {
-    setOwnLevel(100);
+    await setOwnLevel(100);
     refuse = true;
     await pumpPage(tester);
 
@@ -218,21 +209,21 @@ void main() {
   });
 
   group('a community', () {
-    setUp(() {
-      room.setState(
-        StrippedStateEvent(
-          type: EventTypes.RoomCreate,
-          senderId: '@owner:example.org',
-          stateKey: '',
-          content: {'type': 'm.space'},
-        ),
-      );
-    });
+    setUp(
+      () => syncRoom(
+        room,
+        state: [
+          roomState(room, EventTypes.RoomCreate, {
+            'type': 'm.space',
+          }, senderId: '@owner:example.org'),
+        ],
+      ),
+    );
 
     testWidgets('shows its own rules and none a community lacks', (
       tester,
     ) async {
-      setOwnLevel(100);
+      await setOwnLevel(100);
       await pumpPage(tester);
 
       expect(find.text('Community defaults'), findsOneWidget);

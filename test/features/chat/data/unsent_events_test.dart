@@ -29,7 +29,7 @@ void main() {
     );
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'token';
-    room = buildTestRoom(client)..partial = false;
+    room = buildTestRoom(client);
   });
 
   Event message(
@@ -157,16 +157,10 @@ void main() {
     });
 
     test('never goes again once its message is deleted', () async {
-      final deleted = message(EventStatus.synced)
-        ..setRedactionEvent(
-          buildTestEvent(
-            room,
-            eventId: r'$redaction',
-            senderId: '@me:x',
-            type: EventTypes.Redaction,
-            originServerTs: latest,
-          ),
-        );
+      final deleted = redactedTestEvent(
+        message(EventStatus.synced),
+        senderId: '@me:x',
+      );
 
       final selected = notSentOwnEvents(
         await timelineOf([

@@ -22,7 +22,7 @@ void main() {
     WidgetTester tester,
     String text,
   ) async {
-    final harness = RoomPageHarness(db: SendingFakeDatabaseApi());
+    final harness = await RoomPageHarness.create(db: SendingFakeDatabaseApi());
     await harness.pumpRoomPage(tester);
     await tester.enterText(find.byType(TextField), text);
     await tester.pump();
@@ -59,7 +59,10 @@ void main() {
   testWidgets('a message whose post never gets an answer shows as not sent '
       'once nothing has moved for the stall limit', (tester) async {
     final harness =
-        RoomPageHarness(db: SendingFakeDatabaseApi(), sendsGiveUpAtOnce: true)
+        await RoomPageHarness.create(
+            db: SendingFakeDatabaseApi(),
+            sendsGiveUpAtOnce: true,
+          )
           ..respond = (request) => request.url.path.contains('/send/')
               ? Completer<http.Response?>().future
               : null;
@@ -79,7 +82,7 @@ void main() {
   testWidgets('a double tap on send while the recovery-code check is still '
       'loading sends the message once', (tester) async {
     final wordlist = Completer<RecoveryWordlist>();
-    final harness = RoomPageHarness(
+    final harness = await RoomPageHarness.create(
       db: SendingFakeDatabaseApi(),
       overrides: [
         recoveryWordlistProvider.overrideWith((ref) => wordlist.future),

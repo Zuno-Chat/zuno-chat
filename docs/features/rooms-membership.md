@@ -118,7 +118,7 @@ files, and the media viewer pages through it (`chats-messaging.md`).
   A public room differs only in calls and live location, which need a moderator. The table applies at creation only: making an existing room public leaves the permissions an admin may have set.
 - **History visibility is never retroactive.** Each event stays readable under the setting it was sent with, so every room Zuno creates, direct chats included, starts at "from when they were invited" in its initial state, and the setting says a change applies from now on.
 - **Encrypted rooms offer only history from the invite or the join.** The SDK shares message keys with joined and invited members only and never hands older keys to a newcomer, so "including history before they joined" and "Anyone" would show only locked messages; a room already set to one keeps it listed until changed.
-- **Edits are optimistic.** Settings, access, role and member changes write local state once the server accepts them, because the SDK setters return only an event ID and a page would otherwise stay stale.
+- **Edits are optimistic.** Settings, access, role and member changes go to the SDK as a local sync once the server accepts them, because the SDK setters return only an event ID and a page would otherwise stay stale; only a room the client still holds as joined takes one, so a late edit never brings back a room just left.
 
 **Roles and permissions**
 - **Read-only (`-1`) is a Zuno extension.** The SDK does not floor power levels at 0, so the existing power checks already refuse messages, edits and calls, and read-only needs no code of its own.
@@ -161,6 +161,7 @@ files, and the media viewer pages through it (`chats-messaging.md`).
 
 ## Gotchas
 
+- **A leave sync drops the room from the client but leaves its `Room` saying joined** (Zuno syncs without left rooms), so "still in this room" means the client still holds it as joined: an open community page closes on that, and edits and reloads check it.
 - **Member state is not loaded at cold start**, so invitation checks after a restart read the `RoomSummary` counts and heroes, and `loadInviteMembers` restores the member state before an accept or decline.
 - **A member event whose sender is its own subject is an SDK-made substitute**, since nobody invites themselves, so it is treated as not loaded rather than allowed to overwrite real invite data.
 - **Never reload members right after changing one**, because `requestParticipants` would re-read the database and restore the old membership, so room info edits its list in place.

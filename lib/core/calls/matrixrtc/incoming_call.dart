@@ -8,6 +8,8 @@ class IncomingCall {
   final String callerId;
   final CallKind kind;
   final Duration? ringFor;
+  final String? roomName;
+  final String? callerName;
 
   const IncomingCall({
     required this.room,
@@ -15,5 +17,7 @@ class IncomingCall {
     required this.callerId,
     required this.kind,
     this.ringFor,
+    this.roomName,
+    this.callerName,
   });
 }

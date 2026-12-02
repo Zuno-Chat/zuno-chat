@@ -223,7 +223,7 @@ Future<String> createCommunityRoom(
     reportCaught('add a room to its community', e, s);
     throw RoomNotAddedToCommunity(roomId);
   }
-  applyOptimisticRoomState(community, EventTypes.SpaceChild, {
+  await applyOptimisticRoomState(community, EventTypes.SpaceChild, {
     'via': via,
   }, stateKey: roomId);
   await _awaitInSync(client, roomId);

@@ -15,6 +15,7 @@ import '../../errors/caught_errors.dart';
 import '../../l10n/l10n.dart';
 import '../../matrix/encryption/late_decryptions.dart';
 import '../../matrix/encryption/olm_sender.dart';
+import '../../matrix/sync/finished_syncs.dart';
 import '../../platform/platform_capabilities.dart';
 import '../call_engine.dart';
 import '../media/call_connection.dart';
@@ -894,7 +895,7 @@ class CallSession {
   bool _leftRoom(SyncUpdate update) {
     if (update.rooms?.leave?.containsKey(_roomId) ?? false) return true;
     final live = client.getRoomById(_roomId);
-    if (live == null) return _roomSeen && update.nextBatch.isNotEmpty;
+    if (live == null) return _roomSeen && isServerSync(update);
     return live.membership == Membership.leave ||
         live.membership == Membership.ban;
   }

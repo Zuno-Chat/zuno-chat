@@ -28,7 +28,7 @@ import '../../../helpers/uia_challenge.dart';
 class _DeactivatingClient extends Client {
   _DeactivatingClient(this.journal)
     : super('test', database: FakeDatabaseApi()) {
-    setUserId('@alice:example.org');
+    userID = '@alice:example.org';
   }
 
   final passwords = <String>[];
@@ -247,8 +247,8 @@ void main() {
       silenceMethodChannels(const ['zuno/background_sync']);
     });
 
-    FakeCallSession call() => FakeCallSession(
-      room: buildCallRoom(),
+    Future<FakeCallSession> call() async => FakeCallSession(
+      room: await buildCallRoom(),
       kind: CallKind.voice,
       journal: client.journal,
     );
@@ -309,7 +309,7 @@ void main() {
 
     testWidgets('a call in progress ends once the password is in, before '
         'the account goes', (tester) async {
-      await reachPassword(tester, activeCall: call());
+      await reachPassword(tester, activeCall: await call());
       expect(client.journal, isEmpty);
 
       await enterPassword(tester, 'hunter2');
@@ -321,7 +321,7 @@ void main() {
     testWidgets('a call answered while the password prompt is open still '
         'ends before the account goes', (tester) async {
       await reachPassword(tester);
-      answer(tester, call());
+      answer(tester, await call());
 
       await enterPassword(tester, 'hunter2');
       await untilDeleted(tester);
@@ -348,7 +348,7 @@ void main() {
       tester,
     ) async {
       await share();
-      await reachPassword(tester, activeCall: call());
+      await reachPassword(tester, activeCall: await call());
 
       await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
       await tester.pumpAndSettle();
@@ -382,7 +382,7 @@ void main() {
     ]) {
       testWidgets(name, (tester) async {
         if (sharingNow) await share();
-        await reachPassword(tester, activeCall: inCall ? call() : null);
+        await reachPassword(tester, activeCall: inCall ? await call() : null);
 
         expect(find.text(notice), findsOneWidget);
       });
@@ -399,7 +399,7 @@ void main() {
     testWidgets('a wrong password has already ended the call, but Cancel then '
         'keeps the account', (tester) async {
       client.refusals.add(uiaPasswordChallenge(errcode: 'M_FORBIDDEN'));
-      await reachPassword(tester, activeCall: call());
+      await reachPassword(tester, activeCall: await call());
 
       await enterPassword(tester, 'wrong');
       expect(find.text('Wrong password.'), findsOneWidget);

@@ -33,7 +33,7 @@ import '../../../helpers/fake_matrix.dart';
 import '../../../helpers/native_method_calls.dart';
 import '../../../helpers/platform_capabilities.dart';
 
-class _PartialProfilesDatabaseApi extends SendCapableFakeDatabaseApi {
+class _PartialProfilesDatabaseApi extends FakeDatabaseApi {
   final Map<String, User> partialRoomProfiles = {};
 
   @override
@@ -109,7 +109,7 @@ void main() {
     );
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
-    room = buildTestRoom(client);
+    room = buildTestRoom(client, partial: true);
 
     navigatorKey = GlobalKey<NavigatorState>();
     observer = _RecordingNavigatorObserver();
@@ -606,15 +606,13 @@ void main() {
       },
     );
 
-    void nameRoom() => room.setState(
-      buildTestEvent(
-        room,
-        eventId: r'$name',
-        senderId: '@bob:example.org',
-        type: EventTypes.RoomName,
-        stateKey: '',
-        content: {'name': 'Weekend hike'},
-      ),
+    Future<void> nameRoom() => syncRoom(
+      room,
+      state: [
+        roomState(room, EventTypes.RoomName, {
+          'name': 'Weekend hike',
+        }, senderId: '@bob:example.org'),
+      ],
     );
 
     testWidgets('a one-to-one call shows the caller\'s instant fallback name '
@@ -658,7 +656,7 @@ void main() {
 
     testWidgets('a group call shows the group\'s name, with the caller this '
         'device knows under it', (tester) async {
-      nameRoom();
+      await nameRoom();
       db.partialRoomProfiles['@bob:example.org'] = User(
         '@bob:example.org',
         displayName: 'Bob Resolved',
@@ -675,7 +673,7 @@ void main() {
 
     testWidgets('a group call from a caller this device does not know names '
         'no caller and asks the server nothing', (tester) async {
-      nameRoom();
+      await nameRoom();
       await pumpShell(tester);
       pushIncomingCall(call());
       await tester.pumpAndSettle();

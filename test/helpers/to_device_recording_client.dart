@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:http/http.dart' as http;
 import 'package:matrix/encryption.dart';
 import 'package:matrix/matrix.dart';
+import 'package:zuno/core/matrix/client/zuno_client.dart';
 
 import 'fake_device_keys.dart';
 import 'fake_matrix.dart';
@@ -15,8 +16,12 @@ typedef ToDeviceSend = ({
 
 class ToDeviceRecordingClient extends Client {
   ToDeviceRecordingClient({String userId = '@me:example.org'})
-    : super('test', database: FakeDatabaseApi()) {
-    setUserId(userId);
+    : super(
+        'test',
+        database: FakeDatabaseApi(),
+        importantStateEvents: {...zunoImportantStateEvents},
+      ) {
+    userID = userId;
   }
 
   final unreachable = <String>{};

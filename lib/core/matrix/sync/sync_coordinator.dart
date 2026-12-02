@@ -7,6 +7,7 @@ import 'package:matrix/matrix.dart';
 
 import '../../errors/caught_errors.dart';
 import '../http/sync_request_canceller.dart';
+import 'finished_syncs.dart';
 
 enum SyncReason { foreground, call, ring, liveShare, delivery }
 
@@ -43,7 +44,9 @@ class SyncCoordinator {
     _client.backgroundSync = false;
     _subscriptions.addAll([
       _client.onSync.stream.listen(
-        (_) => _lastSync = clock.now(),
+        (update) {
+          if (isServerSync(update)) _lastSync = clock.now();
+        },
         onError: (Object e, StackTrace s) =>
             reportCaught('client sync stream', e, s),
       ),

@@ -1,5 +1,6 @@
 import 'package:matrix/encryption.dart';
 import 'package:matrix/matrix.dart';
+import 'package:zuno/core/matrix/client/zuno_client.dart';
 
 import 'fake_encryption.dart';
 import 'fake_matrix.dart';
@@ -10,7 +11,11 @@ class PushTestClient extends Client with TestDecryption {
     this.disposing,
     this.decryption,
     super.httpClient,
-  }) : super('test', database: FakeDatabaseApi());
+  }) : super(
+         'test',
+         database: FakeDatabaseApi(),
+         importantStateEvents: {...zunoImportantStateEvents},
+       );
 
   bool signedIn;
   final Future<void>? disposing;

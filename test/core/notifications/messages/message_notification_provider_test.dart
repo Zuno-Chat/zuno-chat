@@ -16,10 +16,15 @@ void main() {
   late Client client;
   late Room room;
 
-  setUp(() {
+  setUp(() async {
     client = buildTestClient(userId: '@me:x');
     room = buildTestRoom(client);
-    room.setState(User('@a:x', displayName: 'Alice', room: room));
+    await syncRoom(
+      room,
+      state: [
+        User('@a:x', membership: 'join', displayName: 'Alice', room: room),
+      ],
+    );
   });
 
   EvaluatedPushRuleAction actionWith({

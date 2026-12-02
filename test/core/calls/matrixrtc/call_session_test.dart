@@ -23,6 +23,7 @@ import 'package:zuno/core/calls/models/call_kind.dart';
 import 'package:zuno/core/calls/models/voip_participant_id.dart';
 import 'package:zuno/core/calls/module/call_provider_discovery.dart';
 import 'package:zuno/core/calls/module/calls_module.dart';
+import 'package:zuno/core/matrix/client/zuno_client.dart';
 import 'package:zuno/core/platform/platform_capabilities.dart';
 
 import '../../../helpers/app_lifecycle.dart';
@@ -57,8 +58,13 @@ int _publishedJoinTime(String body) =>
         .createdAtMs;
 
 class _PublishCountingClient extends Client {
-  _PublishCountingClient() : super('test', database: FakeDatabaseApi()) {
-    setUserId(_me);
+  _PublishCountingClient()
+    : super(
+        'test',
+        database: FakeDatabaseApi(),
+        importantStateEvents: {...zunoImportantStateEvents},
+      ) {
+    userID = _me;
   }
 
   final publishes = <String>[];
@@ -189,9 +195,9 @@ void main() {
   }
 
   SendRecordingRoom sendRoom([Client? on]) =>
-      SendRecordingRoom(client: on ?? client);
+      SendRecordingRoom(client: on ?? client)..partial = false;
 
-  void joinTheCall(
+  Future<void> joinTheCall(
     Room r,
     String userId, {
     String deviceId = 'DEVICE',
@@ -200,42 +206,21 @@ void main() {
     String? eventId,
     int createdAtMs = 0,
     Duration expiresIn = const Duration(minutes: 5),
-  }) => r.setState(
-    callMemberEvent(
-      r,
-      userId: userId,
-      deviceId: deviceId,
-      callId: callId,
-      fociActive: fociActive,
-      createdAtMs: createdAtMs,
-      expiresIn: expiresIn,
-      eventId: eventId,
-    ),
+  }) => joinCall(
+    r,
+    userId: userId,
+    deviceId: deviceId,
+    callId: callId,
+    fociActive: fociActive,
+    createdAtMs: createdAtMs,
+    expiresIn: expiresIn,
+    eventId: eventId,
   );
 
-  void leaveTheCall(Room r, String userId) => r.setState(
-    buildTestEvent(
-      r,
-      eventId: '\$left-$userId',
-      senderId: userId,
-      type: callMemberEventType,
-      stateKey: userId,
-      content: const {'memberships': <Object?>[]},
-    ),
+  Future<void> joinMembers(Room r, List<String> userIds) => syncRoom(
+    r,
+    state: [for (final id in userIds) User(id, membership: 'join', room: r)],
   );
-
-  void joinMembers(Room r, List<String> userIds) {
-    for (final id in userIds) {
-      r.setState(
-        StrippedStateEvent(
-          type: EventTypes.RoomMember,
-          senderId: id,
-          stateKey: id,
-          content: {'membership': 'join'},
-        ),
-      );
-    }
-  }
 
   Event declineFrom(Room r, String senderId, String callId) => buildTestEvent(
     r,
@@ -301,18 +286,18 @@ void main() {
         : null,
   );
 
-  _KeyDeliveryCall keyDeliveryCall({
+  Future<_KeyDeliveryCall> keyDeliveryCall({
     ToDeviceRecordingClient? over,
     Map<String, String> inCall = const {_bob: 'BOBDEVICE'},
     Map<String, Map<String, Object?>> fociActive = const {},
     CallEngine? engine,
     Duration? keyDeliveryDelay,
-  }) {
+  }) async {
     final c = over ?? ToDeviceRecordingClient();
     final r = buildTestRoom(c);
     for (final MapEntry(key: userId, value: deviceId) in inCall.entries) {
       setSelfSignedTestDevices(c, userId, [deviceId]);
-      joinTheCall(
+      await joinTheCall(
         r,
         userId,
         deviceId: deviceId,
@@ -372,7 +357,7 @@ void main() {
       'a key that arrives but cannot be applied ends the call as failed',
       () async {
         setSelfSignedTestDevices(client, _caller, ['CALLERDEV']);
-        joinTheCall(room, _caller, deviceId: 'CALLERDEV');
+        await joinTheCall(room, _caller, deviceId: 'CALLERDEV');
         final session = incoming(engine: FakeCallEngine(failPeerKey: true));
         await session.accept();
         expect(session.phase, CallSessionPhase.active);
@@ -547,8 +532,8 @@ void main() {
       expect(session.failure, const CallConnectionLost());
 
       final callsBeforeSeed = engine.updatedRemotes.length;
-      joinTheCall(raceRoom, _bob);
-      await sync(raceClient);
+      await joinTheCall(raceRoom, _bob);
+      await pumpEventQueue();
 
       expect(engine.updatedRemotes.length, callsBeforeSeed);
     });
@@ -916,17 +901,18 @@ void main() {
     CallSession delivering() =>
         incoming(inRoom: deliveryRoom, keyDeliveryDelay: Duration.zero);
 
-    void bobInCall([Map<String, Object?> fociActive = _encryptedFoci]) =>
-        joinTheCall(
-          deliveryRoom,
-          _bob,
-          deviceId: 'BOBDEVICE',
-          fociActive: fociActive,
-        );
+    Future<void> bobInCall([
+      Map<String, Object?> fociActive = _encryptedFoci,
+    ]) => joinTheCall(
+      deliveryRoom,
+      _bob,
+      deviceId: 'BOBDEVICE',
+      fociActive: fociActive,
+    );
 
     test('a device is asked for its device keys the moment it is '
         'discovered', () async {
-      bobInCall();
+      await bobInCall();
       final session = delivering();
 
       await session.accept();
@@ -938,7 +924,7 @@ void main() {
 
     test('a failed device-key fetch is retried', () async {
       failNextQuery = true;
-      bobInCall();
+      await bobInCall();
 
       await delivering().accept();
       await pumpEventQueue();
@@ -949,8 +935,8 @@ void main() {
     test('a device whose keys are already known is sent the key without '
         'asking the server for them again', () async {
       setTestDevices(deliveryClient, _bob, {'BOBDEVICE': null});
-      bobInCall();
-      joinTheCall(
+      await bobInCall();
+      await joinTheCall(
         deliveryRoom,
         _caller,
         deviceId: 'CALLERDEV',
@@ -968,7 +954,7 @@ void main() {
         'out: no query, no key and no retries', () async {
       final logs = recordDebugPrints();
       setTestDevices(deliveryClient, _bob, {'BOBOLDDEVICE': null});
-      bobInCall();
+      await bobInCall();
 
       await delivering().accept();
       await pumpEventQueue();
@@ -980,7 +966,7 @@ void main() {
     test('a device missing from an up-to-date device list is asked for once '
         'the server says that user\'s devices changed', () async {
       setTestDevices(deliveryClient, _bob, {'BOBOLDDEVICE': null});
-      bobInCall();
+      await bobInCall();
       await delivering().accept();
       await pumpEventQueue();
       expect(keyQueries, isEmpty);
@@ -996,7 +982,7 @@ void main() {
       setTestDevices(deliveryClient, _bob, {
         'BOBOLDDEVICE': null,
       }, outdated: true);
-      bobInCall();
+      await bobInCall();
 
       await delivering().accept();
       await pumpEventQueue();
@@ -1006,18 +992,18 @@ void main() {
 
     test('a known device whose only fociActive sessionId changes is not sent '
         'the key again', () async {
-      final call = keyDeliveryCall();
+      final call = await keyDeliveryCall();
       await call.session.accept();
       await pumpEventQueue();
       expect(call.client.tries, ['BOBDEVICE']);
 
-      joinTheCall(
+      await joinTheCall(
         call.room,
         _bob,
         deviceId: 'BOBDEVICE',
         fociActive: {..._encryptedFoci, 'sessionId': 'bob-session-2'},
       );
-      await sync(call.client);
+      await pumpEventQueue();
 
       expect(call.client.tries, ['BOBDEVICE']);
     });
@@ -1026,8 +1012,11 @@ void main() {
       FakeAsync async, {
       ToDeviceRecordingClient? over,
     }) {
-      final call = keyDeliveryCall(
-        over: over ?? (ToDeviceRecordingClient()..unreachable.add('BOBDEVICE')),
+      final call = async.waitFor(
+        keyDeliveryCall(
+          over:
+              over ?? (ToDeviceRecordingClient()..unreachable.add('BOBDEVICE')),
+        ),
       );
       unawaited(call.session.accept());
       async.flushMicrotasks();
@@ -1088,19 +1077,19 @@ void main() {
       fakeAsync((async) {
         final call = deliveringOverToDevice(async);
         setSelfSignedTestDevices(call.client, _caller, ['CALLERDEV']);
-        joinTheCall(
-          call.room,
-          _caller,
-          deviceId: 'CALLERDEV',
-          fociActive: _encryptedFoci,
+        async.waitFor(
+          joinTheCall(
+            call.room,
+            _caller,
+            deviceId: 'CALLERDEV',
+            fociActive: _encryptedFoci,
+          ),
         );
-        call.client.onSync.add(SyncUpdate(nextBatch: 'next'));
         async.elapse(const Duration(seconds: 30));
         expect(call.client.keysSent.keys, ['CALLERDEV']);
         expect(triesFor(call, 'BOBDEVICE'), greaterThan(3));
 
-        leaveTheCall(call.room, _bob);
-        call.client.onSync.add(SyncUpdate(nextBatch: 'next'));
+        async.waitFor(leaveCalls(call.room, userId: _bob));
         async.flushMicrotasks();
         final tries = triesFor(call, 'BOBDEVICE');
         async.elapse(const Duration(minutes: 1));
@@ -1147,7 +1136,7 @@ void main() {
         return http.Response('{"event_id":"\$evt"}', 200);
       });
       final endingRoom = buildTestRoom(endingClient);
-      joinTheCall(
+      await joinTheCall(
         endingRoom,
         _bob,
         deviceId: 'BOBDEVICE',
@@ -1172,21 +1161,21 @@ void main() {
 
     test('a known device republishing the same created_ts is not sent our key '
         'again', () async {
-      final call = keyDeliveryCall();
-      void bobPublishes({required bool audioMuted}) => joinTheCall(
+      final call = await keyDeliveryCall();
+      Future<void> bobPublishes({required bool audioMuted}) => joinTheCall(
         call.room,
         _bob,
         deviceId: 'BOBDEVICE',
         createdAtMs: 1,
         fociActive: {..._encryptedFoci, 'audioMuted': audioMuted},
       );
-      bobPublishes(audioMuted: false);
+      await bobPublishes(audioMuted: false);
       await call.session.accept();
       await pumpEventQueue();
       expect(call.client.tries, ['BOBDEVICE']);
 
-      bobPublishes(audioMuted: true);
-      await sync(call.client);
+      await bobPublishes(audioMuted: true);
+      await pumpEventQueue();
 
       expect(call.client.tries, ['BOBDEVICE']);
     });
@@ -1214,11 +1203,11 @@ void main() {
 
     test('a blocked device is never sent our key, nor chased', () {
       fakeAsync((async) {
-        final call = keyDeliveryCall(
-          over: ToDeviceRecordingClient()..olm = true,
+        final call = async.waitFor(
+          keyDeliveryCall(over: ToDeviceRecordingClient()..olm = true),
         );
-        call.client.userDeviceKeys[_bob]!.deviceKeys['BOBDEVICE']!.blocked =
-            true;
+        call.client.userDeviceKeys[_bob]!.deviceKeys['BOBDEVICE'] =
+            storedTestDeviceKeys(call.client, _bob, 'BOBDEVICE', blocked: true);
         unawaited(call.session.accept());
         async.elapse(const Duration(minutes: 1));
 
@@ -1228,7 +1217,7 @@ void main() {
 
     test('a device in the call that starts a new Olm session is sent our key '
         'again over it', () async {
-      final call = keyDeliveryCall();
+      final call = await keyDeliveryCall();
       await call.session.accept();
       await pumpEventQueue();
       expect(call.client.tries, ['BOBDEVICE']);
@@ -1241,7 +1230,7 @@ void main() {
 
     test('a new Olm session from a device outside the call, or a dummy that '
         'was never encrypted, sends nothing', () async {
-      final call = keyDeliveryCall();
+      final call = await keyDeliveryCall();
       setSelfSignedTestDevices(call.client, _mallory, ['MALDEV']);
       await call.session.accept();
       await pumpEventQueue();
@@ -1276,14 +1265,15 @@ void main() {
           expect(call.client.tries, ['BOBDEVICE']);
 
           call.client.unreachable.add('BOBDEVICE');
-          joinTheCall(
-            call.room,
-            _bob,
-            deviceId: 'BOBDEVICE',
-            createdAtMs: 2,
-            fociActive: _encryptedFoci,
+          async.waitFor(
+            joinTheCall(
+              call.room,
+              _bob,
+              deviceId: 'BOBDEVICE',
+              createdAtMs: 2,
+              fociActive: _encryptedFoci,
+            ),
           );
-          call.client.onSync.add(SyncUpdate(nextBatch: 'next'));
           async.flushMicrotasks();
           expect(call.client.tries, ['BOBDEVICE', 'BOBDEVICE']);
           final retries = retriesLogged();
@@ -1311,13 +1301,13 @@ void main() {
       final joins = <void>[];
       session.remoteJoinedStream.listen(joins.add);
 
-      joinTheCall(room, _bob);
+      await joinTheCall(room, _bob);
       await session.accept();
       await pumpEventQueue();
       expect(session.everHadRemote, isTrue);
 
-      joinTheCall(room, _bob);
-      await sync();
+      await joinTheCall(room, _bob);
+      await pumpEventQueue();
 
       expect(joins, hasLength(1));
     });
@@ -1329,7 +1319,7 @@ void main() {
         final joins = <void>[];
         session.remoteJoinedStream.listen(joins.add);
 
-        joinTheCall(room, _bob, callId: 'some-other-call');
+        await joinTheCall(room, _bob, callId: 'some-other-call');
         await session.accept();
         await pumpEventQueue();
 
@@ -1344,20 +1334,23 @@ void main() {
     await session.accept();
     await pumpEventQueue();
 
-    room.setState(
-      buildTestEvent(
-        room,
-        eventId: r'$broken',
-        senderId: _mallory,
-        type: callMemberEventType,
-        stateKey: _mallory,
-        content: {
-          'memberships': [<String, Object?>{}],
-        },
-      ),
+    await syncRoom(
+      room,
+      state: [
+        buildTestEvent(
+          room,
+          eventId: r'$broken',
+          senderId: _mallory,
+          type: callMemberEventType,
+          stateKey: _mallory,
+          content: {
+            'memberships': [<String, Object?>{}],
+          },
+        ),
+      ],
     );
-    joinTheCall(room, _bob, fociActive: {'sessionId': 7});
-    await sync();
+    await joinTheCall(room, _bob, fociActive: {'sessionId': 7});
+    await pumpEventQueue();
 
     expect(session.phase, CallSessionPhase.active);
     expect(session.everHadRemote, isTrue);
@@ -1727,7 +1720,7 @@ void main() {
       Duration? ringTimeout,
     }) async {
       final r = sendRoom();
-      joinMembers(r, [_me, _bob]);
+      await joinMembers(r, [_me, _bob]);
       final engine = FakeCallEngine();
       final session = outgoing(r, engine: engine, ringTimeout: ringTimeout);
       await untilPhase(session, CallSessionPhase.active);
@@ -1742,10 +1735,10 @@ void main() {
     }
 
     Future<void> bobAnswersThenLeaves(CallSession session, Room r) async {
-      joinTheCall(r, _bob, callId: session.callId);
-      await sync();
-      leaveTheCall(r, _bob);
-      await sync();
+      await joinTheCall(r, _bob, callId: session.callId);
+      await pumpEventQueue();
+      await leaveCalls(r, userId: _bob);
+      await pumpEventQueue();
     }
 
     test('declined when the other side declines', () async {
@@ -1805,8 +1798,8 @@ void main() {
       'none when hung up while the other side is still in the call',
       () async {
         final status = await statusAfter((session, r, _) async {
-          joinTheCall(r, _bob, callId: session.callId);
-          await sync();
+          await joinTheCall(r, _bob, callId: session.callId);
+          await pumpEventQueue();
           await session.hangUp(byUser: true);
         });
 
@@ -1831,7 +1824,7 @@ void main() {
       final c = _PublishCountingClient();
       final engine = FakeCallEngine();
       final r = buildTestRoom(c);
-      joinTheCall(r, _bob);
+      async.waitFor(joinTheCall(r, _bob));
       final session = incoming(inRoom: r, engine: engine);
       unawaited(session.accept());
       async.elapse(Duration.zero);
@@ -2040,7 +2033,7 @@ void main() {
         'is published, then again with its tracks', () async {
       final c = _PublishCountingClient();
       final r = buildTestRoom(c);
-      joinTheCall(r, _caller, deviceId: 'CALLERDEV');
+      await joinTheCall(r, _caller, deviceId: 'CALLERDEV');
       final joinGate = Completer<void>();
       final engine = _OpeningSessionEngine(joinGate: joinGate);
       final session = incoming(inRoom: r, engine: engine);
@@ -2067,7 +2060,7 @@ void main() {
       () async {
         final joinGate = Completer<void>();
         final engine = _OpeningSessionEngine(joinGate: joinGate);
-        final call = keyDeliveryCall(
+        final call = await keyDeliveryCall(
           inCall: const {_caller: 'CALLERDEV'},
           engine: engine,
           keyDeliveryDelay: Duration.zero,
@@ -2094,7 +2087,7 @@ void main() {
     test('a session that opens as the callee hangs up takes in no '
         'one', () async {
       final engine = _OpeningSessionEngine(joinGate: Completer<void>());
-      final call = keyDeliveryCall(
+      final call = await keyDeliveryCall(
         inCall: const {_caller: 'CALLERDEV'},
         engine: engine,
         keyDeliveryDelay: Duration.zero,
@@ -2113,7 +2106,7 @@ void main() {
     test('answers while its microphone and camera are still opening', () async {
       final c = _PublishCountingClient();
       final r = buildTestRoom(c);
-      joinTheCall(r, _caller, deviceId: 'CALLERDEV');
+      await joinTheCall(r, _caller, deviceId: 'CALLERDEV');
       final joinGate = Completer<void>();
       final startGate = Completer<void>();
       final engine = _OpeningSessionEngine(joinGate: joinGate)
@@ -2140,7 +2133,7 @@ void main() {
         'call and takes the membership back', () async {
       final c = _PublishCountingClient();
       final r = sendRoom(c);
-      joinTheCall(r, _caller, deviceId: 'CALLERDEV');
+      await joinTheCall(r, _caller, deviceId: 'CALLERDEV');
       final startGate = Completer<void>();
       final engine = _OpeningSessionEngine(joinGate: Completer<void>())
         ..startGate = startGate;
@@ -2165,7 +2158,7 @@ void main() {
         'there', () async {
       final c = _PublishCountingClient();
       final r = sendRoom(c);
-      joinTheCall(r, _caller, deviceId: 'CALLERDEV');
+      await joinTheCall(r, _caller, deviceId: 'CALLERDEV');
       final joinGate = Completer<void>();
       final engine = _OpeningSessionEngine(joinGate: joinGate, failJoin: true);
       final session = incoming(inRoom: r, engine: engine);
@@ -2198,7 +2191,7 @@ void main() {
       );
       final r = buildTestRoom(logging);
       setSelfSignedTestDevices(logging, _caller, ['CALLERDEV']);
-      joinTheCall(r, _caller, deviceId: 'CALLERDEV');
+      await joinTheCall(r, _caller, deviceId: 'CALLERDEV');
       final joinGate = Completer<void>();
       final engine = _OpeningSessionEngine(joinGate: joinGate);
       final session = incoming(inRoom: r, engine: engine);
@@ -2500,7 +2493,7 @@ void main() {
   group('auto-hangup when the remote membership reads empty', () {
     Future<_RoomCall> startJoinedCall() async {
       final r = sendRoom();
-      joinTheCall(r, _bob, deviceId: 'BOBDEVICE');
+      await joinTheCall(r, _bob, deviceId: 'BOBDEVICE');
       final engine = FakeCallEngine();
       final session = incoming(inRoom: r, engine: engine);
       await session.accept();
@@ -2516,14 +2509,13 @@ void main() {
     _CountingSession startJoinedCallIn(FakeAsync async) {
       final c = _PublishCountingClient();
       final r = sendRoom(c);
-      joinTheCall(r, _bob, deviceId: 'BOBDEVICE');
+      async.waitFor(joinTheCall(r, _bob, deviceId: 'BOBDEVICE'));
       final engine = FakeCallEngine();
       final session = incoming(inRoom: r, engine: engine);
       unawaited(session.accept());
       async.elapse(Duration.zero);
       expect(session.everHadRemote, isTrue);
-      leaveTheCall(r, _bob);
-      c.onSync.add(SyncUpdate(nextBatch: 'empty'));
+      async.waitFor(leaveCalls(r, userId: _bob));
       async.flushMicrotasks();
       return (
         session: session,
@@ -2537,8 +2529,8 @@ void main() {
         'membership, so it does not push', () async {
       final call = await startJoinedCall();
 
-      leaveTheCall(call.room, _bob);
-      await sync();
+      await leaveCalls(call.room, userId: _bob);
+      await pumpEventQueue();
       await sync();
 
       final summary = call.room.sentEvents.singleWhere(
@@ -2555,8 +2547,8 @@ void main() {
         'consecutive pass', () async {
       final call = await startJoinedCall();
 
-      leaveTheCall(call.room, _bob);
-      await sync();
+      await leaveCalls(call.room, userId: _bob);
+      await pumpEventQueue();
       await sync();
 
       expect(call.session.phase, CallSessionPhase.ended);
@@ -2583,8 +2575,9 @@ void main() {
       fakeAsync((async) {
         final call = startJoinedCallIn(async);
 
-        joinTheCall(call.session.room, _bob, deviceId: 'BOBDEVICE');
-        call.client.onSync.add(SyncUpdate(nextBatch: 'back'));
+        async.waitFor(
+          joinTheCall(call.session.room, _bob, deviceId: 'BOBDEVICE'),
+        );
         async.elapse(const Duration(seconds: 5));
 
         expect(call.session.phase, CallSessionPhase.active);
@@ -2596,12 +2589,12 @@ void main() {
         '— the exact republish-race this guards against', () async {
       final call = await startJoinedCall();
 
-      leaveTheCall(call.room, _bob);
-      await sync();
-      joinTheCall(call.room, _bob, deviceId: 'BOBDEVICE');
-      await sync();
-      leaveTheCall(call.room, _bob);
-      await sync();
+      await leaveCalls(call.room, userId: _bob);
+      await pumpEventQueue();
+      await joinTheCall(call.room, _bob, deviceId: 'BOBDEVICE');
+      await pumpEventQueue();
+      await leaveCalls(call.room, userId: _bob);
+      await pumpEventQueue();
 
       expect(call.session.phase, CallSessionPhase.active);
       expect(call.engine.leaveCalls, 0);
@@ -2611,8 +2604,8 @@ void main() {
         'it, with no confirmation wait', () async {
       final call = await startJoinedCall();
 
-      hangUpFromCall(call.room, userId: _bob, callId: 'call1');
-      await sync();
+      await hangUpFromCall(call.room, userId: _bob, callId: 'call1');
+      await pumpEventQueue();
 
       expect(call.session.phase, CallSessionPhase.ended);
       expect(call.session.endReason, CallEndReason.hungUp);
@@ -2623,8 +2616,8 @@ void main() {
         'it can be a late write from an earlier call', () async {
       final call = await startJoinedCall();
 
-      hangUpFromCall(call.room, userId: _bob, callId: 'an-earlier-call');
-      await sync();
+      await hangUpFromCall(call.room, userId: _bob, callId: 'an-earlier-call');
+      await pumpEventQueue();
 
       expect(call.session.phase, CallSessionPhase.active);
       expect(call.engine.leaveCalls, 0);
@@ -2634,15 +2627,15 @@ void main() {
       'one person hanging up leaves the call running for the rest',
       () async {
         final r = sendRoom();
-        joinTheCall(r, _bob, deviceId: 'BOBDEVICE');
-        joinTheCall(r, _carol, deviceId: 'CAROLDEVICE');
+        await joinTheCall(r, _bob, deviceId: 'BOBDEVICE');
+        await joinTheCall(r, _carol, deviceId: 'CAROLDEVICE');
         final engine = FakeCallEngine();
         final session = incoming(inRoom: r, engine: engine);
         await session.accept();
         await pumpEventQueue();
 
-        hangUpFromCall(r, userId: _carol, callId: 'call1');
-        await sync();
+        await hangUpFromCall(r, userId: _carol, callId: 'call1');
+        await pumpEventQueue();
         await sync();
 
         expect(session.phase, CallSessionPhase.active);
@@ -2656,7 +2649,7 @@ void main() {
         'device out', () async {
       final memberPuts = <String>[];
       final r = sendRoom(loggingMemberPuts(memberPuts));
-      joinTheCall(r, _me, deviceId: 'TABLET');
+      await joinTheCall(r, _me, deviceId: 'TABLET');
       final engine = FakeCallEngine();
       final session = incoming(inRoom: r, engine: engine);
 
@@ -2673,7 +2666,7 @@ void main() {
 
     test('an engine asked for after the refusal is released at once', () async {
       final r = sendRoom();
-      joinTheCall(r, _me, deviceId: 'TABLET');
+      await joinTheCall(r, _me, deviceId: 'TABLET');
       final engine = FakeCallEngine();
       final session = incoming(inRoom: r, engine: engine);
       await session.accept();
@@ -2687,7 +2680,7 @@ void main() {
 
     test('a membership this device left behind does not count', () async {
       final r = sendRoom();
-      joinTheCall(r, _me, deviceId: 'TESTDEVICE');
+      await joinTheCall(r, _me, deviceId: 'TESTDEVICE');
       final session = incoming(inRoom: r);
 
       await session.accept();
@@ -2777,7 +2770,7 @@ void main() {
     test('a call with many people in it is still answered when the module '
         'lets it through', () async {
       for (var i = 1; i <= 10; i++) {
-        joinTheCall(room, '@p$i:example.org');
+        await joinTheCall(room, '@p$i:example.org');
       }
       final session = incoming();
 
@@ -2862,7 +2855,7 @@ void main() {
 
     test('is left alone by the summary once someone joined', () async {
       final r = sendRoom();
-      joinTheCall(r, _bob);
+      await joinTheCall(r, _bob);
       final session = incoming(inRoom: r);
       await session.accept();
       await pumpEventQueue();
@@ -3005,8 +2998,7 @@ void main() {
         async.elapse(emptyCallTimeout - const Duration(seconds: 1));
         expect(session.phase, CallSessionPhase.active);
 
-        joinTheCall(r, _bob);
-        c.onSync.add(SyncUpdate(nextBatch: 'joined'));
+        async.waitFor(joinTheCall(r, _bob));
         async.elapse(emptyCallTimeout * 2);
 
         expect(session.phase, CallSessionPhase.active);
@@ -3037,7 +3029,7 @@ void main() {
       'one person declining a room call keeps it ringing for the rest',
       () async {
         final r = sendRoom();
-        joinMembers(r, [_me, _bob, '@carol:example.org']);
+        await joinMembers(r, [_me, _bob, '@carol:example.org']);
         final session = await ringing(r);
 
         client.onTimelineEvent.add(declineFrom(r, _bob, session.callId));
@@ -3049,7 +3041,7 @@ void main() {
 
     test('a decline of some other call is ignored', () async {
       final r = sendRoom();
-      joinMembers(r, [_me, _bob]);
+      await joinMembers(r, [_me, _bob]);
       final session = await ringing(r);
 
       client.onTimelineEvent.add(declineFrom(r, _bob, 'another-call'));
@@ -3060,10 +3052,10 @@ void main() {
 
     test('a decline is ignored once someone has joined the call', () async {
       final r = sendRoom();
-      joinMembers(r, [_me, _bob]);
+      await joinMembers(r, [_me, _bob]);
       final session = await ringing(r);
-      joinTheCall(r, _bob, callId: session.callId);
-      await sync();
+      await joinTheCall(r, _bob, callId: session.callId);
+      await pumpEventQueue();
       expect(session.everHadRemote, isTrue);
 
       client.onTimelineEvent.add(declineFrom(r, _bob, session.callId));
@@ -3074,7 +3066,7 @@ void main() {
 
     test('our own decline echoed back does not end the call', () async {
       final r = sendRoom();
-      joinMembers(r, [_me, _bob]);
+      await joinMembers(r, [_me, _bob]);
       final session = await ringing(r);
 
       client.onTimelineEvent.add(declineFrom(r, _me, session.callId));
@@ -3110,23 +3102,22 @@ void main() {
         async.elapse(Duration.zero);
         expect(session.phase, CallSessionPhase.active);
 
-        joinTheCall(r, _bob, callId: session.callId);
-        c.onSync.add(SyncUpdate(nextBatch: 'answered'));
+        async.waitFor(joinTheCall(r, _bob, callId: session.callId));
         async.elapse(const Duration(minutes: 1));
 
         expect(session.phase, CallSessionPhase.active);
       });
     });
 
-    void othersInCall(Room r) {
-      joinTheCall(r, '@ann:example.org', deviceId: 'ANN');
-      joinTheCall(r, _bob, deviceId: 'BOB');
+    Future<void> othersInCall(Room r) async {
+      await joinTheCall(r, '@ann:example.org', deviceId: 'ANN');
+      await joinTheCall(r, _bob, deviceId: 'BOB');
     }
 
     test('a joiner who backs out while others are in the call posts no '
         'summary', () async {
       final r = sendRoom();
-      othersInCall(r);
+      await othersInCall(r);
       final joinGate = Completer<void>();
       final session = incoming(
         inRoom: r,
@@ -3157,7 +3148,7 @@ void main() {
           },
         ),
       );
-      othersInCall(r);
+      await othersInCall(r);
       final session = incoming(inRoom: r);
       final accepting = session.accept();
       await pumpEventQueue();
@@ -3253,24 +3244,24 @@ void main() {
       client.rooms.add(room);
       final (_, engine) = await activeIn(room);
 
-      joinTheCall(
+      await joinTheCall(
         room,
         '@ann:example.org',
         deviceId: 'ANN',
         fociActive: {'sessionId': 'remote'},
         eventId: r'$first',
       );
-      await sync();
+      await pumpEventQueue();
       expect(engine.updatedMembershipEventIds.last, r'$first');
 
-      joinTheCall(
+      await joinTheCall(
         room,
         '@ann:example.org',
         deviceId: 'ANN',
         fociActive: {'sessionId': 'remote'},
         eventId: r'$refreshed',
       );
-      await sync();
+      await pumpEventQueue();
       expect(engine.updatedMembershipEventIds.last, r'$refreshed');
     });
 
@@ -3279,16 +3270,16 @@ void main() {
       final (session, engine) = await activeIn(room);
 
       final rebuilt = buildTestRoom(client);
-      joinTheCall(
+      client.rooms
+        ..clear()
+        ..add(rebuilt);
+      await joinTheCall(
         rebuilt,
         '@ann:example.org',
         deviceId: 'ANN',
         fociActive: {'sessionId': 'fresh'},
       );
-      client.rooms
-        ..clear()
-        ..add(rebuilt);
-      await sync();
+      await pumpEventQueue();
 
       expect(session.phase, CallSessionPhase.active);
       expect(engine.updatedRemotes.length, greaterThan(0));
@@ -3447,22 +3438,26 @@ void main() {
     const carolId = VoipParticipantId(userId: _carol, deviceId: 'CAROL');
     const sends = _encryptedFoci;
 
-    ({
-      CallSession session,
-      ToDeviceRecordingClient client,
-      Room room,
-      FakeCallEngine engine,
-    })
-    inCall({Map<String, Map<String, Object?>> others = const {_bob: sends}}) {
+    Future<
+      ({
+        CallSession session,
+        ToDeviceRecordingClient client,
+        Room room,
+        FakeCallEngine engine,
+      })
+    >
+    inCall({
+      Map<String, Map<String, Object?>> others = const {_bob: sends},
+    }) async {
       const devices = {_bob: 'BOB', _carol: 'CAROL'};
       final engine = FakeCallEngine();
-      final call = keyDeliveryCall(
+      final call = await keyDeliveryCall(
         inCall: {for (final userId in others.keys) userId: devices[userId]!},
         fociActive: others,
         engine: engine,
         keyDeliveryDelay: Duration.zero,
       );
-      setPowerLevels(call.room, {
+      await setPowerLevels(call.room, {
         'users': {mod: 50},
       });
       return (
@@ -3495,7 +3490,7 @@ void main() {
     );
 
     test('our key goes to every device in the call', () async {
-      final call = inCall(others: {_bob: sends, _carol: sends});
+      final call = await inCall(others: {_bob: sends, _carol: sends});
 
       await call.session.accept();
       await pumpEventQueue();
@@ -3505,7 +3500,7 @@ void main() {
     });
 
     test('a device the key policy refuses gets no sender key', () async {
-      final call = inCall();
+      final call = await inCall();
       testMasterKey(call.client, _bob);
       setTestDevices(call.client, _bob, {'BOB': null});
 
@@ -3516,7 +3511,7 @@ void main() {
     });
 
     test('a key from a participant is loaded into its slot', () async {
-      final call = inCall();
+      final call = await inCall();
       await call.session.accept();
 
       call.client.onToDeviceEvent.add(senderKeyFrom(_bob, 'BOB', keyOf(3)));
@@ -3527,7 +3522,7 @@ void main() {
 
     test('a key from a device not yet in the call is held and loaded once it '
         'joins', () async {
-      final call = inCall(others: const {});
+      final call = await inCall(others: const {});
       setSelfSignedTestDevices(call.client, _bob, ['BOB']);
       await call.session.accept();
 
@@ -3535,14 +3530,14 @@ void main() {
       await pumpEventQueue();
       expect(call.engine.peerKeys, isEmpty);
 
-      joinTheCall(call.room, _bob, deviceId: 'BOB', fociActive: sends);
-      await sync(call.client);
+      await joinTheCall(call.room, _bob, deviceId: 'BOB', fociActive: sends);
+      await pumpEventQueue();
 
       expect(call.engine.peerKeys[bob], {1: keyOf(2).key});
     });
 
     test('an older key arriving after a newer one is ignored', () async {
-      final call = inCall();
+      final call = await inCall();
       await call.session.accept();
 
       call.client.onToDeviceEvent
@@ -3555,18 +3550,18 @@ void main() {
 
     test('a device that rejoins under a new membership gets our key '
         'again', () async {
-      final call = inCall();
+      final call = await inCall();
       await call.session.accept();
       await pumpEventQueue();
 
-      joinTheCall(
+      await joinTheCall(
         call.room,
         _bob,
         deviceId: 'BOB',
         fociActive: sends,
         createdAtMs: 99,
       );
-      await sync(call.client);
+      await pumpEventQueue();
 
       expect(senderKeyGensTo(call.client, 'BOB'), [1, 1]);
     });
@@ -3574,12 +3569,13 @@ void main() {
     test('a leave moves us to a new key after the leave and use delays, sent '
         'to whoever stays', () {
       fakeAsync((async) {
-        final call = inCall(others: {_bob: sends, _carol: sends});
+        final call = async.waitFor(
+          inCall(others: {_bob: sends, _carol: sends}),
+        );
         unawaited(call.session.accept());
         async.flushMicrotasks();
 
-        leaveTheCall(call.room, _carol);
-        call.client.onSync.add(SyncUpdate(nextBatch: 'next'));
+        async.waitFor(leaveCalls(call.room, userId: _carol));
         async.elapse(const Duration(seconds: 2));
 
         expect(call.engine.ownKeys.keys, [0, 1]);
@@ -3595,7 +3591,9 @@ void main() {
     test('a removal in room state moves us to a new key at once, forgets the '
         'removed device and never takes or sends it a key again', () {
       fakeAsync((async) {
-        final call = inCall(others: {_bob: sends, _carol: sends});
+        final call = async.waitFor(
+          inCall(others: {_bob: sends, _carol: sends}),
+        );
         unawaited(call.session.accept());
         async.flushMicrotasks();
         call.client.onToDeviceEvent.add(
@@ -3604,8 +3602,7 @@ void main() {
         async.flushMicrotasks();
         expect(call.engine.peerKeys[carolId], isNotNull);
 
-        setCallRemoval(call.room, _carol, by: mod);
-        call.client.onSync.add(SyncUpdate(nextBatch: 'next'));
+        async.waitFor(setCallRemoval(call.room, _carol, by: mod));
         async.flushMicrotasks();
 
         expect(call.engine.ownKeys.keys, [0, 1]);
@@ -3626,7 +3623,9 @@ void main() {
     test('a device the key policy starts refusing mid-call moves us to a new '
         'key it never gets', () {
       fakeAsync((async) {
-        final call = inCall(others: {_bob: sends, _carol: sends});
+        final call = async.waitFor(
+          inCall(others: {_bob: sends, _carol: sends}),
+        );
         unawaited(call.session.accept());
         async.flushMicrotasks();
 
@@ -3643,7 +3642,7 @@ void main() {
     });
 
     test('a key sent from another user\'s device is ignored', () async {
-      final call = inCall();
+      final call = await inCall();
       setSelfSignedTestDevices(call.client, _mallory, ['MALDEV']);
       await call.session.accept();
 
@@ -3656,7 +3655,7 @@ void main() {
     });
 
     test('a key for another call is ignored', () async {
-      final call = inCall();
+      final call = await inCall();
       await call.session.accept();
 
       call.client.onToDeviceEvent.add(
@@ -3674,8 +3673,8 @@ void main() {
 
     test('a device that rejoins with its clock set back is heard under its new '
         'membership, and a late key from its old one is not', () async {
-      final call = inCall();
-      joinTheCall(
+      final call = await inCall();
+      await joinTheCall(
         call.room,
         _bob,
         deviceId: 'BOB',
@@ -3688,14 +3687,14 @@ void main() {
       );
       await pumpEventQueue();
 
-      joinTheCall(
+      await joinTheCall(
         call.room,
         _bob,
         deviceId: 'BOB',
         fociActive: sends,
         createdAtMs: 100,
       );
-      await sync(call.client);
+      await pumpEventQueue();
       call.client.onToDeviceEvent
         ..add(senderKeyFrom(_bob, 'BOB', keyOf(1, epoch: 100, fill: 2)))
         ..add(senderKeyFrom(_bob, 'BOB', keyOf(2, epoch: 500, fill: 3)));
@@ -3707,7 +3706,9 @@ void main() {
     test('a device the key policy refuses before its new Olm session lands '
         'still moves us to a new key', () {
       fakeAsync((async) {
-        final call = inCall(others: {_bob: sends, _carol: sends});
+        final call = async.waitFor(
+          inCall(others: {_bob: sends, _carol: sends}),
+        );
         unawaited(call.session.accept());
         async.flushMicrotasks();
 
@@ -3725,8 +3726,8 @@ void main() {
 
     test('a device removed before we join never gets our key or reaches the '
         'engine', () async {
-      final call = inCall(others: {_bob: sends, _carol: sends});
-      setCallRemoval(call.room, _carol, by: mod);
+      final call = await inCall(others: {_bob: sends, _carol: sends});
+      await setCallRemoval(call.room, _carol, by: mod);
 
       await call.session.accept();
       await pumpEventQueue();
@@ -3739,19 +3740,18 @@ void main() {
     test('someone who leaves the room is gone from the call at once, though '
         'their membership still lists it', () {
       fakeAsync((async) {
-        final call = inCall(others: {_bob: sends, _carol: sends});
+        final call = async.waitFor(
+          inCall(others: {_bob: sends, _carol: sends}),
+        );
         unawaited(call.session.accept());
         async.flushMicrotasks();
 
-        call.room.setState(
-          StrippedStateEvent(
-            type: EventTypes.RoomMember,
-            senderId: _carol,
-            stateKey: _carol,
-            content: const {'membership': 'leave'},
+        async.waitFor(
+          syncRoom(
+            call.room,
+            state: [User(_carol, membership: 'leave', room: call.room)],
           ),
         );
-        call.client.onSync.add(SyncUpdate(nextBatch: 'next'));
         async.elapse(const Duration(seconds: 4));
 
         expect(call.engine.removedRemotes, [carolId]);
@@ -3762,20 +3762,20 @@ void main() {
 
     test('a device that restarts has its old keys dropped, so its media waits '
         'for its new key', () async {
-      final call = inCall();
+      final call = await inCall();
       await call.session.accept();
       call.client.onToDeviceEvent.add(senderKeyFrom(_bob, 'BOB', keyOf(1)));
       await pumpEventQueue();
       expect(call.engine.peerKeys[bob], {0: keyOf(1).key});
 
-      joinTheCall(
+      await joinTheCall(
         call.room,
         _bob,
         deviceId: 'BOB',
         fociActive: sends,
         createdAtMs: 99,
       );
-      await sync(call.client);
+      await pumpEventQueue();
 
       expect(call.engine.forgotten, [bob]);
       expect(call.engine.peerKeys[bob], isNull);
@@ -3788,27 +3788,27 @@ void main() {
 
     test('a removal drops the keys of a device that had already left', () {
       fakeAsync((async) {
-        final call = inCall(others: {_bob: sends, _carol: sends});
+        final call = async.waitFor(
+          inCall(others: {_bob: sends, _carol: sends}),
+        );
         unawaited(call.session.accept());
         async.flushMicrotasks();
         call.client.onToDeviceEvent.add(
           senderKeyFrom(_carol, 'CAROL', keyOf(1)),
         );
         async.flushMicrotasks();
-        leaveTheCall(call.room, _carol);
-        call.client.onSync.add(SyncUpdate(nextBatch: 'left'));
+        async.waitFor(leaveCalls(call.room, userId: _carol));
         async.elapse(const Duration(seconds: 5));
         expect(call.engine.forgotten, isEmpty);
 
-        setCallRemoval(call.room, _carol, by: mod);
-        call.client.onSync.add(SyncUpdate(nextBatch: 'removed'));
+        async.waitFor(setCallRemoval(call.room, _carol, by: mod));
         async.flushMicrotasks();
 
         expect(call.engine.forgotten, [carolId]);
       });
     });
 
-    void joinsLater(
+    Future<void> joinsLater(
       ({
         CallSession session,
         ToDeviceRecordingClient client,
@@ -3816,20 +3816,24 @@ void main() {
         FakeCallEngine engine,
       })
       call,
-    ) {
+    ) async {
       setSelfSignedTestDevices(call.client, _caller, ['CALLERDEV']);
-      joinTheCall(call.room, _caller, deviceId: 'CALLERDEV', fociActive: sends);
+      await joinTheCall(
+        call.room,
+        _caller,
+        deviceId: 'CALLERDEV',
+        fociActive: sends,
+      );
     }
 
     test('a device that joins while our key is under 10 s old gets that '
         'key', () {
       fakeAsync((async) {
-        final call = inCall();
+        final call = async.waitFor(inCall());
         unawaited(call.session.accept());
         async.elapse(const Duration(seconds: 9));
 
-        joinsLater(call);
-        call.client.onSync.add(SyncUpdate(nextBatch: 'next'));
+        async.waitFor(joinsLater(call));
         async.elapse(const Duration(seconds: 5));
 
         expect(senderKeyGensTo(call.client, 'CALLERDEV'), [1]);
@@ -3840,12 +3844,11 @@ void main() {
     test('in a call we sat in alone for a while, the first device to join '
         'gets the key nobody has received yet, with no new key', () {
       fakeAsync((async) {
-        final call = inCall(others: const {});
+        final call = async.waitFor(inCall(others: const {}));
         unawaited(call.session.accept());
         async.elapse(const Duration(seconds: 12));
 
-        joinsLater(call);
-        call.client.onSync.add(SyncUpdate(nextBatch: 'next'));
+        async.waitFor(joinsLater(call));
         async.elapse(const Duration(seconds: 5));
 
         expect(senderKeyGensTo(call.client, 'CALLERDEV'), [1]);
@@ -3856,12 +3859,11 @@ void main() {
     test('a device that joins once our key is 10 s old gets only a new key, '
         'which everyone gets and we use after the use delay', () {
       fakeAsync((async) {
-        final call = inCall();
+        final call = async.waitFor(inCall());
         unawaited(call.session.accept());
         async.elapse(const Duration(seconds: 10));
 
-        joinsLater(call);
-        call.client.onSync.add(SyncUpdate(nextBatch: 'next'));
+        async.waitFor(joinsLater(call));
         async.flushMicrotasks();
 
         expect(senderKeyGensTo(call.client, 'CALLERDEV'), [2]);
@@ -3876,13 +3878,14 @@ void main() {
     test('a leave and a join in one sync never hand the leaver the new '
         'key', () {
       fakeAsync((async) {
-        final call = inCall(others: {_bob: sends, _carol: sends});
+        final call = async.waitFor(
+          inCall(others: {_bob: sends, _carol: sends}),
+        );
         unawaited(call.session.accept());
         async.elapse(const Duration(seconds: 10));
 
-        leaveTheCall(call.room, _carol);
-        joinsLater(call);
-        call.client.onSync.add(SyncUpdate(nextBatch: 'next'));
+        async.waitFor(leaveCalls(call.room, userId: _carol));
+        async.waitFor(joinsLater(call));
         async.elapse(const Duration(seconds: 5));
 
         expect(senderKeyGensTo(call.client, 'CAROL'), [1]);
@@ -3893,13 +3896,15 @@ void main() {
 
     test('our key is replaced every 90 minutes', () {
       fakeAsync((async) {
-        final call = inCall();
-        joinTheCall(
-          call.room,
-          _bob,
-          deviceId: 'BOB',
-          fociActive: sends,
-          expiresIn: const Duration(hours: 4),
+        final call = async.waitFor(inCall());
+        async.waitFor(
+          joinTheCall(
+            call.room,
+            _bob,
+            deviceId: 'BOB',
+            fociActive: sends,
+            expiresIn: const Duration(hours: 4),
+          ),
         );
         unawaited(call.session.accept());
         async.flushMicrotasks();
@@ -3947,16 +3952,18 @@ void main() {
       },
     );
 
-    ({
-      CallSession session,
-      FakeCallEngine engine,
-      SendRecordingRoom room,
-      List<String> puts,
-    })
-    joined() {
+    Future<
+      ({
+        CallSession session,
+        FakeCallEngine engine,
+        SendRecordingRoom room,
+        List<String> puts,
+      })
+    >
+    joined() async {
       final puts = <String>[];
       final r = sendRoom(loggingMemberPuts(puts));
-      setPowerLevels(r, {
+      await setPowerLevels(r, {
         'users': {mod: 50},
       });
       final engine = FakeCallEngine();
@@ -3968,8 +3975,8 @@ void main() {
 
     test('someone who outranks us removing us ends the call as removed by '
         'them, clears our membership and posts nothing', () async {
-      final call = joined();
-      joinTheCall(call.room, mod, deviceId: 'MOD');
+      final call = await joined();
+      await joinTheCall(call.room, mod, deviceId: 'MOD');
       await call.session.accept();
 
       deliver(removal(call.room, userId: _me));
@@ -3991,7 +3998,7 @@ void main() {
       ('another call', mod, 'another-call'),
     ]) {
       test('a removal from $reason is ignored', () async {
-        final call = joined();
+        final call = await joined();
         await call.session.accept();
 
         deliver(
@@ -4004,7 +4011,7 @@ void main() {
     }
 
     test('a callee removed while it still rings declines nothing', () async {
-      final call = joined();
+      final call = await joined();
 
       deliver(removal(call.room, userId: _me));
       await untilPhase(call.session, CallSessionPhase.ended);
@@ -4016,8 +4023,8 @@ void main() {
 
     test('someone else\'s removal seen in the timeline drops them from our '
         'call at once and moves us to a new key', () async {
-      final call = joined();
-      joinTheCall(call.room, _bob, deviceId: 'BOB');
+      final call = await joined();
+      await joinTheCall(call.room, _bob, deviceId: 'BOB');
       await call.session.accept();
 
       deliver(removal(call.room, userId: _bob));
@@ -4031,8 +4038,8 @@ void main() {
     test(
       'a removal heard before we join changes nothing until we do',
       () async {
-        final call = joined();
-        joinTheCall(call.room, _bob, deviceId: 'BOB');
+        final call = await joined();
+        await joinTheCall(call.room, _bob, deviceId: 'BOB');
         call.session.engine;
 
         deliver(removal(call.room, userId: _carol));
@@ -4044,8 +4051,8 @@ void main() {
     );
 
     test('a removal heard before we join keeps them out once we do', () async {
-      final call = joined();
-      joinTheCall(call.room, _bob, deviceId: 'BOB');
+      final call = await joined();
+      await joinTheCall(call.room, _bob, deviceId: 'BOB');
       call.session.engine;
       deliver(removal(call.room, userId: _bob));
       await pumpEventQueue();
@@ -4060,8 +4067,8 @@ void main() {
     test(
       'a removal from someone who does not outrank them is ignored',
       () async {
-        final call = joined();
-        joinTheCall(call.room, _bob, deviceId: 'BOB');
+        final call = await joined();
+        await joinTheCall(call.room, _bob, deviceId: 'BOB');
         await call.session.accept();
 
         deliver(removal(call.room, sender: _carol, userId: _bob));
@@ -4074,12 +4081,12 @@ void main() {
 
     test('a removal of us in room state ends the call naming the '
         'moderator', () async {
-      final call = joined();
-      joinTheCall(call.room, _bob, deviceId: 'BOB');
+      final call = await joined();
+      await joinTheCall(call.room, _bob, deviceId: 'BOB');
       await call.session.accept();
 
-      setCallRemoval(call.room, _me, by: mod);
-      await sync(call.room.client);
+      await setCallRemoval(call.room, _me, by: mod);
+      await pumpEventQueue();
 
       expect(call.session.phase, CallSessionPhase.ended);
       expect(call.session.endReason, CallEndReason.removed);
@@ -4088,9 +4095,9 @@ void main() {
 
     test('joining a call that already names us as removed never shows it '
         'active', () async {
-      final call = joined();
-      joinTheCall(call.room, _bob, deviceId: 'BOB');
-      setCallRemoval(call.room, _me, by: mod);
+      final call = await joined();
+      await joinTheCall(call.room, _bob, deviceId: 'BOB');
+      await setCallRemoval(call.room, _me, by: mod);
       final phases = <CallSessionPhase>[];
       call.session.phaseStream.listen(phases.add);
 
@@ -4115,7 +4122,7 @@ void main() {
     });
 
     test('a mute in a direct chat is ignored, whatever the roles', () async {
-      final call = joined();
+      final call = await joined();
       call.room.client.accountData['m.direct'] = BasicEvent(
         type: 'm.direct',
         content: {
@@ -4133,7 +4140,7 @@ void main() {
     test(
       'the server cutting us off ends the call as removed, naming nobody',
       () async {
-        final call = joined();
+        final call = await joined();
         await call.session.accept();
 
         call.engine.setStatus(CallEngineStatus.removed);
@@ -4169,7 +4176,7 @@ void main() {
 
     test('a mute aimed at our join mutes the microphone, republishes and '
         'names who did it until we unmute', () async {
-      final call = joined();
+      final call = await joined();
       await call.session.accept();
       final published = call.puts.length;
 
@@ -4201,7 +4208,7 @@ void main() {
           ),
         ]) {
       test('a mute aimed at $reason changes nothing', () async {
-        final call = joined();
+        final call = await joined();
         await call.session.accept();
 
         deliver(build(call.room, _publishedJoinTime(call.puts.first)));
@@ -4213,7 +4220,7 @@ void main() {
     }
 
     test('a mute while we are already muted names nobody', () async {
-      final call = joined();
+      final call = await joined();
       await call.session.accept();
       call.engine.setParticipants([localParticipant(muted: true)]);
 
@@ -4225,8 +4232,8 @@ void main() {
     });
 
     test('muting someone asks for this call', () async {
-      final call = joined();
-      joinTheCall(call.room, _bob, deviceId: 'BOB');
+      final call = await joined();
+      await joinTheCall(call.room, _bob, deviceId: 'BOB');
       await call.session.accept();
 
       await call.session.mute(_bob);

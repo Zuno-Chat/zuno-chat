@@ -36,6 +36,7 @@ jobs:
       - run: flutter test
         working-directory: packages/zuno_http
       - run: dart analyze --fatal-infos
+      - run: dart tool/ci/vodozemac_library.dart
       - run: |
           flutter test --file-reporter json:build/test-report.json ${{ inputs.coverage && '--coverage' || '' }} || {
             dart tool/ci/failed_tests.dart build/test-report.json | tee -a "$GITHUB_STEP_SUMMARY"

@@ -7,9 +7,9 @@ import '../../../helpers/fake_matrix.dart';
 void main() {
   test('tells its listeners when the timeline is replaced and when it '
       'changes', () async {
-    final timeline = await (buildTestRoom(
+    final timeline = await buildTestRoom(
       buildTestClient(database: TimelineCapableFakeDatabaseApi()),
-    )..partial = false).getTimeline();
+    ).getTimeline();
     addTearDown(timeline.cancelSubscriptions);
     final chat = ChatTimeline();
     addTearDown(chat.dispose);

@@ -79,7 +79,7 @@ void main() {
 
     client = buildTestClient(
       userId: '@me:example.org',
-      database: SendCapableFakeDatabaseApi(),
+      database: FakeDatabaseApi(),
       httpClient: FakeHttpClient((request) async {
         if (request.method == 'PUT' && request.url.path.contains('/send/')) {
           await sendGate?.future;

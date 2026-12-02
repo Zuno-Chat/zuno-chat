@@ -14,7 +14,7 @@ void main() {
   testWidgets('the timeline is not applied while the route animates', (
     tester,
   ) async {
-    final harness = RoomPageHarness();
+    final harness = await RoomPageHarness.create();
     harness.db.events = [
       buildTestEvent(
         harness.room,
@@ -70,7 +70,7 @@ void main() {
     tester,
   ) async {
     final db = GatedTimelineFakeDatabaseApi();
-    final harness = RoomPageHarness(db: db);
+    final harness = await RoomPageHarness.create(db: db);
     harness.db.events = [harness.message(r'$m1')];
     await tester.pumpWidget(
       await harness.app(

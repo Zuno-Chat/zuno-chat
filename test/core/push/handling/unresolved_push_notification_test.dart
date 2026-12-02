@@ -61,27 +61,27 @@ void main() {
     });
   });
 
-  test('names the room from the local cache when the gateway sent no name', () {
-    final local = buildTestClient();
-    final room = buildTestRoom(local, id: '!known:example.org');
-    room.setState(
-      buildTestEvent(
+  test(
+    'names the room from the local cache when the gateway sent no name',
+    () async {
+      final local = buildTestClient();
+      final room = buildTestRoom(local, id: '!known:example.org');
+      await syncRoom(
         room,
-        eventId: r'$name',
-        senderId: '@a:x',
-        type: EventTypes.RoomName,
-        stateKey: '',
-        content: {'name': 'Team'},
-      ),
-    );
-    local.rooms.add(room);
+        state: [
+          roomState(room, EventTypes.RoomName, {
+            'name': 'Team',
+          }, senderId: '@a:x'),
+        ],
+      );
 
-    final content = unresolvedPushNotification(
-      local,
-      const PushNotification(roomId: '!known:example.org', eventId: r'$e'),
-    );
+      final content = unresolvedPushNotification(
+        local,
+        const PushNotification(roomId: '!known:example.org', eventId: r'$e'),
+      );
 
-    expect(content?.title, 'Team');
-    expect(content?.text, 'New message');
-  });
+      expect(content?.title, 'Team');
+      expect(content?.text, 'New message');
+    },
+  );
 }

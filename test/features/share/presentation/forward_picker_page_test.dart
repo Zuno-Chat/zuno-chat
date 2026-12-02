@@ -4,7 +4,6 @@ import 'package:matrix/matrix.dart';
 
 import 'package:zuno/core/l10n/l10n.dart';
 import 'package:zuno/core/matrix/media/avatars/mxc_avatar.dart';
-import 'package:zuno/core/matrix/rooms/optimistic_room_state.dart';
 import 'package:zuno/core/security/security_emphasis.dart';
 import 'package:zuno/features/share/presentation/forward_picker_page.dart';
 
@@ -22,7 +21,7 @@ void main() {
     returned = false;
   });
 
-  Room named(
+  Future<Room> named(
     String id,
     String name, {
     bool encrypted = true,
@@ -68,9 +67,9 @@ void main() {
     'lists the chats the share picker lists, with a red lock on unencrypted ones',
     (tester) async {
       client.rooms = [
-        named('!a:example.org', 'Alice'),
-        named('!b:example.org', 'Bob', encrypted: false),
-        named('!i:example.org', 'Invite', membership: Membership.invite),
+        await named('!a:example.org', 'Alice'),
+        await named('!b:example.org', 'Bob', encrypted: false),
+        await named('!i:example.org', 'Invite', membership: Membership.invite),
       ];
       await openPicker(tester);
 
@@ -91,16 +90,35 @@ void main() {
 
   testWidgets('a chat in a community carries the community avatar in its '
       'corner; other groups keep the group mark', (tester) async {
-    final crew = named('!crew:example.org', 'Belay crew');
-    final other = named('!other:example.org', 'Book club');
-    final club = named('!club:example.org', 'Climbing club');
-    applyOptimisticRoomState(club, EventTypes.RoomCreate, {'type': 'm.space'});
-    applyOptimisticRoomState(club, EventTypes.SpaceChild, {
-      'via': ['example.org'],
-    }, stateKey: crew.id);
-    applyOptimisticRoomState(crew, EventTypes.SpaceParent, {
-      'via': ['example.org'],
-    }, stateKey: club.id);
+    final crew = buildTestRoom(client, id: '!crew:example.org');
+    final other = await named('!other:example.org', 'Book club');
+    final club = buildTestRoom(client, id: '!club:example.org');
+    StrippedStateEvent encryption(Room room) => roomState(
+      room,
+      EventTypes.Encryption,
+      {'algorithm': AlgorithmTypes.megolmV1AesSha2},
+    );
+    await syncRoom(
+      crew,
+      state: [
+        roomState(crew, EventTypes.RoomName, {'name': 'Belay crew'}),
+        encryption(crew),
+        roomState(crew, EventTypes.SpaceParent, {
+          'via': ['example.org'],
+        }, stateKey: club.id),
+      ],
+    );
+    await syncRoom(
+      club,
+      state: [
+        roomState(club, EventTypes.RoomName, {'name': 'Climbing club'}),
+        encryption(club),
+        roomState(club, EventTypes.RoomCreate, {'type': 'm.space'}),
+        roomState(club, EventTypes.SpaceChild, {
+          'via': ['example.org'],
+        }, stateKey: crew.id),
+      ],
+    );
     client.rooms = [crew, other, club];
     await openPicker(tester);
 
@@ -133,7 +151,8 @@ void main() {
   ) async {
     final names = ['Ana', 'Ben', 'Cy', 'Dee', 'Eve', 'Fox'];
     client.rooms = [
-      for (final (i, name) in names.indexed) named('!$i:example.org', name),
+      for (final (i, name) in names.indexed)
+        await named('!$i:example.org', name),
     ];
     await openPicker(tester);
 
@@ -153,9 +172,9 @@ void main() {
     'Send is off until a chat is ticked, and returns the ticked chats',
     (tester) async {
       client.rooms = [
-        named('!a:example.org', 'Alice'),
-        named('!b:example.org', 'Bob'),
-        named('!c:example.org', 'Cleo'),
+        await named('!a:example.org', 'Alice'),
+        await named('!b:example.org', 'Bob'),
+        await named('!c:example.org', 'Cleo'),
       ];
       await openPicker(tester);
 
@@ -180,15 +199,14 @@ void main() {
 
   testWidgets('a ticked chat that drops out of the list is no longer ticked '
       'or sent to', (tester) async {
-    final bob = named('!b:example.org', 'Bob');
-    client.rooms = [named('!a:example.org', 'Alice'), bob];
+    final bob = await named('!b:example.org', 'Bob');
+    client.rooms = [await named('!a:example.org', 'Alice'), bob];
     await openPicker(tester);
     await tester.tap(find.text('Alice'));
     await tester.tap(find.text('Bob'));
     await tester.pump();
 
-    bob.membership = Membership.leave;
-    client.onSync.add(SyncUpdate(nextBatch: ''));
+    await syncRoom(bob, membership: Membership.leave);
     await tester.pump();
     expect(find.text('Bob'), findsNothing);
 
@@ -198,7 +216,7 @@ void main() {
   });
 
   testWidgets('going back returns nothing', (tester) async {
-    client.rooms = [named('!a:example.org', 'Alice')];
+    client.rooms = [await named('!a:example.org', 'Alice')];
     await openPicker(tester);
 
     await tester.tap(find.text('Alice'));
@@ -214,8 +232,8 @@ void main() {
     'from an encrypted chat, ticking an unencrypted chat shows the note; unticking hides it',
     (tester) async {
       client.rooms = [
-        named('!a:example.org', 'Alice'),
-        named('!b:example.org', 'Bob', encrypted: false),
+        await named('!a:example.org', 'Alice'),
+        await named('!b:example.org', 'Bob', encrypted: false),
       ];
       await openPicker(tester);
 
@@ -238,9 +256,9 @@ void main() {
     tester,
   ) async {
     client.rooms = [
-      named('!a:example.org', 'Alice'),
-      named('!b:example.org', 'Bob', encrypted: false),
-      named('!c:example.org', 'Cleo', encrypted: false),
+      await named('!a:example.org', 'Alice'),
+      await named('!b:example.org', 'Bob', encrypted: false),
+      await named('!c:example.org', 'Cleo', encrypted: false),
     ];
     await openPicker(tester);
 
@@ -255,7 +273,7 @@ void main() {
   });
 
   testWidgets('from an unencrypted chat no note shows', (tester) async {
-    client.rooms = [named('!b:example.org', 'Bob', encrypted: false)];
+    client.rooms = [await named('!b:example.org', 'Bob', encrypted: false)];
     await openPicker(tester, fromEncrypted: false);
 
     await tester.tap(find.text('Bob'));

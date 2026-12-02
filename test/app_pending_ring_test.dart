@@ -36,7 +36,7 @@ void main() {
 
     client = buildTestClient(
       userId: '@me:example.org',
-      database: SendCapableFakeDatabaseApi(),
+      database: FakeDatabaseApi(),
       httpClient: FakeHttpClient(
         (request) async =>
             http.Response(jsonEncode({'event_id': r'$evt'}), 200),

@@ -38,9 +38,16 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(shortcuts, null));
   });
 
-  RoomPageHarness makeHarness({PlatformCapabilities? capabilities}) {
+  Future<RoomPageHarness> makeHarness({
+    PlatformCapabilities? capabilities,
+    Membership membership = Membership.join,
+  }) async {
     db = SendingFakeDatabaseApi();
-    final harness = RoomPageHarness(db: db, capabilities: capabilities);
+    final harness = await RoomPageHarness.create(
+      db: db,
+      capabilities: capabilities,
+      membership: membership,
+    );
     harness.respond = (request) {
       final path = request.url.path;
       if (refuse && (path.endsWith('/invite') || path.endsWith('/leave'))) {
@@ -64,12 +71,12 @@ void main() {
   }
 
   Future<void> openRoom(WidgetTester tester) async {
-    harness = makeHarness();
+    harness = await makeHarness();
     await harness.pumpRoomPage(tester);
   }
 
   Future<void> openPushedRoom(WidgetTester tester) async {
-    harness = makeHarness();
+    harness = await makeHarness();
     await tester.pumpWidget(
       await harness.app(
         home: routeLauncher((_) => RoomPage(room: harness.room)),
@@ -163,7 +170,7 @@ void main() {
     });
 
     testWidgets('a direct chat has no Add members', (tester) async {
-      harness = makeHarness();
+      harness = await makeHarness();
       harness.client.accountData['m.direct'] = BasicEvent(
         type: 'm.direct',
         content: {
@@ -198,16 +205,19 @@ void main() {
     });
 
     testWidgets('carries the room picture as the icon', (tester) async {
-      harness = makeHarness();
-      harness.room.setState(
-        buildTestEvent(
-          harness.room,
-          eventId: r'$avatar',
-          senderId: '@bob:example.org',
-          type: EventTypes.RoomAvatar,
-          stateKey: '',
-          content: {'url': 'mxc://example.org/pic'},
-        ),
+      harness = await makeHarness();
+      await syncRoom(
+        harness.room,
+        state: [
+          buildTestEvent(
+            harness.room,
+            eventId: r'$avatar',
+            senderId: '@bob:example.org',
+            type: EventTypes.RoomAvatar,
+            stateKey: '',
+            content: {'url': 'mxc://example.org/pic'},
+          ),
+        ],
       );
       await harness.pumpRoomPage(tester);
 
@@ -238,7 +248,7 @@ void main() {
     });
 
     testWidgets('iOS does not offer it', (tester) async {
-      harness = makeHarness(capabilities: iosCapabilities);
+      harness = await makeHarness(capabilities: iosCapabilities);
       await harness.pumpRoomPage(tester);
 
       await openMenu(tester);
@@ -277,8 +287,7 @@ void main() {
     testWidgets('a room you are no longer in does not offer it', (
       tester,
     ) async {
-      harness = makeHarness();
-      harness.room.membership = Membership.leave;
+      harness = await makeHarness(membership: Membership.leave);
       await harness.pumpRoomPage(tester);
 
       await openMenu(tester);

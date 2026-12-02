@@ -12,8 +12,8 @@ void main() {
   late LiveLocationHarness harness;
   late List<Room> opened;
 
-  setUp(() {
-    harness = LiveLocationHarness();
+  setUp(() async {
+    harness = await LiveLocationHarness.create();
     opened = [];
   });
 

@@ -15,7 +15,7 @@ void main() {
   setUp(() {
     db = StoredMembersFakeDatabaseApi()..displayNames['@a:x'] = 'Alice';
     client = buildTestClient(userId: '@me:x', database: db);
-    room = buildTestRoom(client);
+    room = buildTestRoom(client, partial: true);
     client.rooms.add(room);
     renderer = ClientNotificationRenderer(client);
   });
@@ -98,26 +98,21 @@ void main() {
     }
   });
 
-  void setRoomState(
+  StrippedStateEvent state(
     String type,
     Map<String, Object?> content, {
     String stateKey = '',
     String senderId = '@admin:x',
-  }) => room.setState(
-    Event(
-      eventId: '\$$type$stateKey',
-      type: type,
-      stateKey: stateKey,
-      senderId: senderId,
-      originServerTs: DateTime(2026),
-      content: content,
-      room: room,
-    ),
-  );
+  }) => roomState(room, type, content, stateKey: stateKey, senderId: senderId);
 
   test('a placeholder is credited to the room, as when it was first '
       'shown', () async {
-    setRoomState(EventTypes.RoomName, {'name': 'Climbing club'});
+    await syncRoom(
+      room,
+      state: [
+        state(EventTypes.RoomName, {'name': 'Climbing club'}),
+      ],
+    );
 
     final line = await renderer.line(room.id, stored(r'$p', placeholder: true));
 
@@ -127,14 +122,19 @@ void main() {
 
   test("an invitation with no event of its own is rebuilt from the room's "
       'invite', () async {
-    setRoomState(EventTypes.RoomName, {'name': 'Weekend plans'});
-    setRoomState(
-      EventTypes.RoomMember,
-      {'membership': 'invite'},
-      stateKey: '@me:x',
-      senderId: '@a:x',
+    await syncRoom(
+      room,
+      membership: Membership.invite,
+      state: [
+        state(EventTypes.RoomName, {'name': 'Weekend plans'}),
+        state(
+          EventTypes.RoomMember,
+          {'membership': 'invite'},
+          stateKey: '@me:x',
+          senderId: '@a:x',
+        ),
+      ],
     );
-    room.membership = Membership.invite;
 
     final line = await renderer.line(
       room.id,
@@ -151,9 +151,15 @@ void main() {
   });
 
   test('a join request keeps the shortened name it was shown with', () async {
-    setRoomState(EventTypes.RoomPowerLevels, {
-      'users': {'@me:x': 100},
-    });
+    room.partial = false;
+    await syncRoom(
+      room,
+      state: [
+        state(EventTypes.RoomPowerLevels, {
+          'users': {'@me:x': 100},
+        }),
+      ],
+    );
     db.events.add(
       buildTestEvent(
         room,
@@ -180,14 +186,22 @@ void main() {
     expect(line.text, startsWith(line.senderName));
   });
 
-  test('a sender picture comes only from members already in memory', () {
-    room.setState(
-      User(
-        '@a:x',
-        displayName: 'Alice',
-        avatarUrl: 'mxc://x/alice',
-        room: room,
-      ),
+  test('a sender picture comes only from members already in memory', () async {
+    room.partial = false;
+    await syncRoom(
+      room,
+      state: [
+        state(
+          EventTypes.RoomMember,
+          {
+            'membership': 'join',
+            'displayname': 'Alice',
+            'avatar_url': 'mxc://x/alice',
+          },
+          stateKey: '@a:x',
+          senderId: '@a:x',
+        ),
+      ],
     );
 
     expect(renderer.avatarOf(room.id, '@a:x'), Uri.parse('mxc://x/alice'));

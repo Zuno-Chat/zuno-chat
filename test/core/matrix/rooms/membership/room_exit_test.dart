@@ -42,10 +42,10 @@ void main() {
     });
     return Client(
         'test',
-        database: ForgettingFakeDatabaseApi(),
+        database: TimelineCapableFakeDatabaseApi(),
         httpClient: httpClient,
       )
-      ..setUserId('@me:example.org')
+      ..userID = '@me:example.org'
       ..homeserver = Uri.parse('https://example.org')
       ..accessToken = 'test-token';
   }
@@ -53,24 +53,21 @@ void main() {
   Future<void> endCallsIn(Iterable<String> roomIds) async =>
       requests.add('END ${roomIds.join(',')}');
 
-  Room joinedRoom(Client client) =>
-      buildTestRoom(client)..membership = Membership.join;
+  Future<void> joinedCount(Room room, int count) => syncRoom(
+    room,
+    summary: RoomSummary.fromJson({'m.joined_member_count': count}),
+  );
 
-  Room asLastAdmin(Room room) {
-    room.setState(
-      Event(
-        eventId: '\$power-${room.id}',
-        type: EventTypes.RoomPowerLevels,
-        senderId: '@me:example.org',
-        originServerTs: DateTime(2026),
-        content: {
+  Future<Room> asLastAdmin(Room room) async {
+    await syncRoom(
+      room,
+      state: [
+        roomState(room, EventTypes.RoomPowerLevels, {
           'users': {'@me:example.org': 100, '@bob:example.org': 0},
-        },
-        room: room,
-        stateKey: '',
-      ),
+        }),
+      ],
+      summary: RoomSummary.fromJson({'m.joined_member_count': 3}),
     );
-    room.summary.mJoinedMemberCount = 3;
     return room;
   }
 
@@ -111,7 +108,7 @@ void main() {
   }
 
   test('a direct chat is left and then forgotten', () async {
-    await exitRoom(joinedRoom(exitClient()), isDirect: true);
+    await exitRoom(buildTestRoom(exitClient()), isDirect: true);
 
     expect(leaveRequests(), hasLength(1));
     expect(forgetRequests(), hasLength(1));
@@ -122,14 +119,14 @@ void main() {
   });
 
   test('a group room is left but kept', () async {
-    await exitRoom(joinedRoom(exitClient()), isDirect: false);
+    await exitRoom(buildTestRoom(exitClient()), isDirect: false);
 
     expect(leaveRequests(), hasLength(1));
     expect(forgetRequests(), isEmpty);
   });
 
   test('an invitation is left rather than skipped', () async {
-    final room = buildTestRoom(exitClient())..membership = Membership.invite;
+    final room = buildTestRoom(exitClient(), membership: Membership.invite);
 
     await exitRoom(room, isDirect: false);
 
@@ -137,7 +134,7 @@ void main() {
   });
 
   test('a room that was already left is not left twice', () async {
-    final room = buildTestRoom(exitClient())..membership = Membership.leave;
+    final room = buildTestRoom(exitClient(), membership: Membership.leave);
 
     await exitRoom(room, isDirect: true);
 
@@ -146,7 +143,7 @@ void main() {
   });
 
   test('a homeserver that refuses to forget still exits cleanly', () async {
-    final room = joinedRoom(exitClient(forgetStatus: 403));
+    final room = buildTestRoom(exitClient(forgetStatus: 403));
 
     await expectLater(exitRoom(room, isDirect: true), completes);
 
@@ -157,7 +154,7 @@ void main() {
     testWidgets('a room is not left until the prompt is confirmed', (
       tester,
     ) async {
-      await tapExit(tester, joinedRoom(exitClient()));
+      await tapExit(tester, buildTestRoom(exitClient()));
 
       expect(find.text('Leave room?'), findsOneWidget);
       expect(find.widgetWithText(TextButton, 'Leave'), findsOneWidget);
@@ -167,7 +164,7 @@ void main() {
     testWidgets('the confirm button is red, since leaving is destructive', (
       tester,
     ) async {
-      await tapExit(tester, joinedRoom(exitClient()));
+      await tapExit(tester, buildTestRoom(exitClient()));
 
       final leave = tester.widget<TextButton>(
         find.widgetWithText(TextButton, 'Leave'),
@@ -181,7 +178,7 @@ void main() {
 
     testWidgets('cancelling the prompt leaves the room alone and ends no '
         'call', (tester) async {
-      await tapExit(tester, joinedRoom(exitClient()));
+      await tapExit(tester, buildTestRoom(exitClient()));
 
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -195,7 +192,7 @@ void main() {
     testWidgets('confirming ends a call in the room before leaving it', (
       tester,
     ) async {
-      await tapExit(tester, joinedRoom(exitClient()));
+      await tapExit(tester, buildTestRoom(exitClient()));
 
       await tester.tap(find.widgetWithText(TextButton, 'Leave'));
       await tester.pumpAndSettle();
@@ -207,7 +204,7 @@ void main() {
     testWidgets('leaving while offline says the room was not left', (
       tester,
     ) async {
-      await tapExit(tester, joinedRoom(exitClient(offline: true)));
+      await tapExit(tester, buildTestRoom(exitClient(offline: true)));
 
       await tester.tap(find.widgetWithText(TextButton, 'Leave'));
       await tester.pumpAndSettle();
@@ -229,7 +226,7 @@ void main() {
         if (message != null) logged.add(message);
       };
       try {
-        await tapExit(tester, joinedRoom(exitClient(refuseLeave: true)));
+        await tapExit(tester, buildTestRoom(exitClient(refuseLeave: true)));
 
         await tester.tap(find.widgetWithText(TextButton, 'Leave'));
         await tester.pumpAndSettle();
@@ -249,7 +246,7 @@ void main() {
     testWidgets('deleting a chat while offline says it was not deleted', (
       tester,
     ) async {
-      await tapExit(tester, direct(joinedRoom(exitClient(offline: true))));
+      await tapExit(tester, direct(buildTestRoom(exitClient(offline: true))));
 
       await tester.tap(find.widgetWithText(TextButton, 'Delete'));
       await tester.pumpAndSettle();
@@ -266,7 +263,7 @@ void main() {
 
   group('last admin', () {
     test('leaving a room as its last admin says to hand it on first', () async {
-      final room = asLastAdmin(joinedRoom(exitClient()));
+      final room = await asLastAdmin(buildTestRoom(exitClient()));
 
       expect(
         await roomExitMessage(room, englishLocalizations),
@@ -276,8 +273,8 @@ void main() {
     });
 
     test('a room with nobody else in it needs no warning', () async {
-      final room = asLastAdmin(joinedRoom(exitClient()));
-      room.summary.mJoinedMemberCount = 1;
+      final room = await asLastAdmin(buildTestRoom(exitClient()));
+      await joinedCount(room, 1);
 
       expect(
         await roomExitMessage(room, englishLocalizations),
@@ -286,7 +283,7 @@ void main() {
     });
 
     test('deleting a chat never warns about admins', () async {
-      final room = asLastAdmin(direct(joinedRoom(exitClient())));
+      final room = await asLastAdmin(direct(buildTestRoom(exitClient())));
 
       expect(
         await roomExitMessage(room, englishLocalizations),
@@ -295,7 +292,7 @@ void main() {
     });
 
     testWidgets('the leave prompt carries the warning', (tester) async {
-      await tapExit(tester, asLastAdmin(joinedRoom(exitClient())));
+      await tapExit(tester, await asLastAdmin(buildTestRoom(exitClient())));
 
       expect(
         find.textContaining('Make someone else an admin of this room first'),
@@ -306,7 +303,7 @@ void main() {
 
   group('labels', () {
     test('a direct chat reads as deleting', () {
-      final room = direct(joinedRoom(exitClient()));
+      final room = direct(buildTestRoom(exitClient()));
 
       expect(roomExitLabel(room, englishLocalizations), 'Delete chat');
       expect(roomExitConfirmLabel(room, englishLocalizations), 'Delete');
@@ -314,7 +311,7 @@ void main() {
     });
 
     test('a group room reads as leaving', () {
-      final room = joinedRoom(exitClient());
+      final room = buildTestRoom(exitClient());
 
       expect(roomExitLabel(room, englishLocalizations), 'Leave room');
       expect(roomExitConfirmLabel(room, englishLocalizations), 'Leave');
@@ -323,76 +320,38 @@ void main() {
   });
 
   group('communities', () {
-    Room community(Client client, {List<Room> rooms = const []}) {
-      final space = buildTestRoom(client, id: '!club:example.org')
-        ..membership = Membership.join;
-      space.setState(
-        Event(
-          eventId: r'$create',
-          type: EventTypes.RoomCreate,
-          senderId: '@me:example.org',
-          originServerTs: DateTime(2026),
-          content: {'type': 'm.space'},
-          room: space,
-          stateKey: '',
-        ),
+    Future<Room> community(Client client, {List<Room> rooms = const []}) async {
+      final space = buildTestRoom(client, id: '!club:example.org');
+      await syncRoom(
+        space,
+        state: [
+          roomState(space, EventTypes.RoomCreate, {'type': 'm.space'}),
+          for (final room in rooms)
+            roomState(space, EventTypes.SpaceChild, {
+              'via': ['example.org'],
+            }, stateKey: room.id),
+        ],
       );
       for (final room in rooms) {
-        space.setState(
-          Event(
-            eventId: '\$child-${room.id}',
-            type: EventTypes.SpaceChild,
-            senderId: '@me:example.org',
-            originServerTs: DateTime(2026),
-            content: {
+        await syncRoom(
+          room,
+          state: [
+            roomState(room, EventTypes.SpaceParent, {
               'via': ['example.org'],
-            },
-            room: space,
-            stateKey: room.id,
-          ),
-        );
-        room.setState(
-          Event(
-            eventId: '\$parent-${room.id}',
-            type: EventTypes.SpaceParent,
-            senderId: '@me:example.org',
-            originServerTs: DateTime(2026),
-            content: {
-              'via': ['example.org'],
-            },
-            room: room,
-            stateKey: space.id,
-          ),
+            }, stateKey: space.id),
+          ],
         );
       }
-      client.rooms.add(space);
       return space;
-    }
-
-    Room member(Client client, String id, String name) {
-      final room = buildTestRoom(client, id: id)..membership = Membership.join;
-      room.setState(
-        Event(
-          eventId: '\$name-$id',
-          type: EventTypes.RoomName,
-          senderId: '@me:example.org',
-          originServerTs: DateTime(2026),
-          content: {'name': name},
-          room: room,
-          stateKey: '',
-        ),
-      );
-      client.rooms.add(room);
-      return room;
     }
 
     test(
       'leaving a community leaves its rooms too and forgets nothing',
       () async {
         final client = exitClient();
-        final gear = member(client, '!gear:example.org', 'Gear swap');
+        final gear = await namedRoom(client, '!gear:example.org', 'Gear swap');
 
-        await exitRoom(community(client, rooms: [gear]), isDirect: false);
+        await exitRoom(await community(client, rooms: [gear]), isDirect: false);
 
         expect(leaveRequests(), hasLength(2));
         expect(forgetRequests(), isEmpty);
@@ -401,10 +360,14 @@ void main() {
 
     test('a community reads as leaving, and names what else is left', () async {
       final client = exitClient();
-      final gear = member(client, '!gear:example.org', 'Gear swap');
-      final general = member(client, '!general:example.org', 'General');
+      final gear = await namedRoom(client, '!gear:example.org', 'Gear swap');
+      final general = await namedRoom(
+        client,
+        '!general:example.org',
+        'General',
+      );
 
-      final empty = community(buildTestClient(userId: '@me:example.org'));
+      final empty = await community(buildTestClient(userId: '@me:example.org'));
       expect(roomExitLabel(empty, englishLocalizations), 'Leave community');
       expect(roomExitTitle(empty, englishLocalizations), 'Leave community?');
       expect(roomExitConfirmLabel(empty, englishLocalizations), 'Leave');
@@ -413,14 +376,14 @@ void main() {
         'You will stop seeing its rooms.',
       );
 
-      final one = community(client, rooms: [gear]);
+      final one = await community(client, rooms: [gear]);
       expect(
         await roomExitMessage(one, englishLocalizations),
         'You also leave Gear swap.',
       );
 
       client.rooms.remove(one);
-      final two = community(client, rooms: [gear, general]);
+      final two = await community(client, rooms: [gear, general]);
       expect(
         await roomExitMessage(two, englishLocalizations),
         'You also leave 2 of its rooms.',
@@ -429,20 +392,24 @@ void main() {
 
     test('a community names what it would leave without an admin', () async {
       final client = exitClient();
-      final gear = asLastAdmin(
-        member(client, '!gear:example.org', 'Gear swap'),
+      final gear = await asLastAdmin(
+        await namedRoom(client, '!gear:example.org', 'Gear swap'),
       );
-      final general = member(client, '!general:example.org', 'General');
+      final general = await namedRoom(
+        client,
+        '!general:example.org',
+        'General',
+      );
 
-      final one = community(client, rooms: [gear, general]);
+      final one = await community(client, rooms: [gear, general]);
       expect(
         await roomExitMessage(one, englishLocalizations),
         'You also leave 2 of its rooms. Make someone else an admin of Gear '
         'swap first, or nobody can manage it again.',
       );
 
-      asLastAdmin(one);
-      asLastAdmin(general);
+      await asLastAdmin(one);
+      await asLastAdmin(general);
       expect(
         await roomExitMessage(one, englishLocalizations),
         'You also leave 2 of its rooms. Make someone else an admin of this '
@@ -455,15 +422,17 @@ void main() {
         required int rooms,
         required bool communityToo,
         int orphaned = 0,
-      }) {
+      }) async {
         final client = exitClient();
         final members = [
           for (final (i, name) in ['Gear swap', 'General', 'Trips'].indexed)
-            if (i < rooms) member(client, '!r$i:example.org', name),
+            if (i < rooms) await namedRoom(client, '!r$i:example.org', name),
         ];
-        members.take(orphaned).forEach(asLastAdmin);
-        final space = community(client, rooms: members);
-        if (communityToo) asLastAdmin(space);
+        for (final room in members.take(orphaned)) {
+          await asLastAdmin(room);
+        }
+        final space = await community(client, rooms: members);
+        if (communityToo) await asLastAdmin(space);
         return roomExitMessage(space, englishLocalizations);
       }
 
@@ -528,8 +497,8 @@ void main() {
       tester,
     ) async {
       final client = exitClient();
-      final gear = member(client, '!gear:example.org', 'Gear swap');
-      final space = community(client, rooms: [gear]);
+      final gear = await namedRoom(client, '!gear:example.org', 'Gear swap');
+      final space = await community(client, rooms: [gear]);
       await tapExit(tester, space);
 
       await tester.tap(find.widgetWithText(TextButton, 'Leave'));
@@ -542,7 +511,7 @@ void main() {
     testWidgets('leaving a community while offline says it was not left', (
       tester,
     ) async {
-      await tapExit(tester, community(exitClient(offline: true)));
+      await tapExit(tester, await community(exitClient(offline: true)));
       expect(find.text('Leave community?'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(TextButton, 'Leave'));

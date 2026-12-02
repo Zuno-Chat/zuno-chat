@@ -11,9 +11,9 @@ void main() {
   late RoomPageHarness harness;
   late bool refuseReports;
 
-  setUp(() {
+  setUp(() async {
     refuseReports = false;
-    harness = RoomPageHarness();
+    harness = await RoomPageHarness.create();
     harness.respond = (request) =>
         refuseReports && request.url.path.contains('/report/')
         ? http.Response(

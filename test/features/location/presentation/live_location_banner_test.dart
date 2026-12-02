@@ -15,10 +15,10 @@ import '../../../helpers/fake_live_location.dart';
 void main() {
   late LiveLocationHarness harness;
 
-  setUp(() {
-    harness = LiveLocationHarness();
+  setUp(() async {
+    harness = await LiveLocationHarness.create();
     setSelfSignedTestDevices(harness.client, '@alex:x', ['PHONE']);
-    harness.member('@alex:x', 'Alex');
+    await harness.member('@alex:x', 'Alex');
   });
 
   tearDown(() => harness.dispose());
@@ -53,7 +53,7 @@ void main() {
   testWidgets('names who shares, watches them and opens the map', (
     tester,
   ) async {
-    harness.shareFrom('@alex:x');
+    await harness.shareFrom('@alex:x');
 
     await pumpBanner(tester);
 
@@ -67,7 +67,7 @@ void main() {
   });
 
   testWidgets('stops watching once the room closes', (tester) async {
-    harness.shareFrom('@alex:x');
+    await harness.shareFrom('@alex:x');
     await pumpBanner(tester);
 
     await tester.pumpWidget(const SizedBox());
@@ -79,7 +79,7 @@ void main() {
   });
 
   testWidgets('offers Stop while this device shares', (tester) async {
-    harness.shareFrom('@alex:x');
+    await harness.shareFrom('@alex:x');
     await harness.startSharing();
 
     await pumpBanner(tester);

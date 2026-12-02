@@ -12,11 +12,14 @@ void main() {
   late Client client;
   late Room room;
 
-  setUp(() {
+  setUp(() async {
     db = StoredEventsFakeDatabaseApi();
     client = buildTestClient(userId: '@me:example.org', database: db);
-    room = buildTestRoom(client)..partial = false;
-    room.setState(User('@bob:example.org', membership: 'join', room: room));
+    room = buildTestRoom(client);
+    await syncRoom(
+      room,
+      state: [User('@bob:example.org', membership: 'join', room: room)],
+    );
   });
 
   Future<Timeline> timelineOf(List<Event> events) async {

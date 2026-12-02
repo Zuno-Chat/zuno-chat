@@ -13,19 +13,8 @@ const _me = '@me:example.org';
 const _alice = '@alice:example.org';
 const _bob = '@bob:example.org';
 
-void _join(Room room, String id, {String membership = 'join'}) =>
-    room.setState(User(id, membership: membership, room: room));
-
-void _setJoinRule(Room room, String joinRule) => room.setState(
-  buildTestEvent(
-    room,
-    eventId: r'$join',
-    senderId: _me,
-    type: EventTypes.RoomJoinRules,
-    stateKey: '',
-    content: {'join_rule': joinRule},
-  ),
-);
+User _member(Room room, String id, {String membership = 'join'}) =>
+    User(id, membership: membership, room: room);
 
 void main() {
   group('newSignInAlerts', () {
@@ -183,39 +172,44 @@ void main() {
   });
 
   group('peopleWhoseDevicesWeWatch', () {
-    test('watches private-room members, skips public rooms and self', () {
+    test('watches private-room members, skips public rooms and self', () async {
       final client = buildTestClient(userId: _me);
       final private = buildTestRoom(client, id: '!private:example.org');
-      _join(private, _me);
-      _join(private, _alice);
+      await syncRoom(
+        private,
+        state: [_member(private, _me), _member(private, _alice)],
+      );
       final public = buildTestRoom(client, id: '!public:example.org');
-      _setJoinRule(public, 'public');
-      _join(public, _me);
-      _join(public, '@stranger:example.org');
-      client.rooms.addAll([private, public]);
+      await setJoinRule(public, JoinRules.public);
+      await syncRoom(
+        public,
+        state: [_member(public, _me), _member(public, '@stranger:example.org')],
+      );
 
       expect(peopleWhoseDevicesWeWatch(client), {_alice});
     });
 
     test('watches rooms open to community members, not the community '
-        'itself', () {
+        'itself', () async {
       final client = buildTestClient(userId: _me);
       final room = buildTestRoom(client, id: '!gear:example.org');
-      _setJoinRule(room, 'restricted');
-      _join(room, '@maya:example.org');
+      await setJoinRule(room, JoinRules.restricted);
+      await syncRoom(room, state: [_member(room, '@maya:example.org')]);
       final community = buildTestRoom(client, id: '!club:example.org');
-      community.setState(
-        buildTestEvent(
-          community,
-          eventId: r'$create',
-          senderId: _me,
-          type: EventTypes.RoomCreate,
-          stateKey: '',
-          content: {'type': 'm.space'},
-        ),
+      await syncRoom(
+        community,
+        state: [
+          buildTestEvent(
+            community,
+            eventId: r'$create',
+            senderId: _me,
+            type: EventTypes.RoomCreate,
+            stateKey: '',
+            content: {'type': 'm.space'},
+          ),
+          _member(community, '@leo:example.org'),
+        ],
       );
-      _join(community, '@leo:example.org');
-      client.rooms.addAll([room, community]);
 
       expect(peopleWhoseDevicesWeWatch(client), {'@maya:example.org'});
     });
@@ -545,13 +539,18 @@ void main() {
     late Client client;
     late Room room;
 
-    setUp(() {
+    setUp(() async {
       client = buildTestClient(userId: _me);
-      room = buildTestRoom(client);
-      _join(room, _me);
-      _join(room, _alice);
-      _join(room, _bob, membership: 'invite');
-      _join(room, '@dave:example.org', membership: 'leave');
+      room = buildTestRoom(client, id: '!room:example.org');
+      await syncRoom(
+        room,
+        state: [
+          _member(room, _me),
+          _member(room, _alice),
+          _member(room, _bob, membership: 'invite'),
+          _member(room, '@dave:example.org', membership: 'leave'),
+        ],
+      );
     });
 
     UserTrustState Function(String) changed(Set<String> ids) =>
@@ -586,8 +585,8 @@ void main() {
       ]);
     });
 
-    test('a flagged person is not shown in a public room', () {
-      _setJoinRule(room, 'public');
+    test('a flagged person is not shown in a public room', () async {
+      await setJoinRule(room, JoinRules.public);
 
       expect(
         roomSecurityAlerts(

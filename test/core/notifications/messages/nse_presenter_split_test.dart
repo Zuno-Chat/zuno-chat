@@ -59,10 +59,14 @@ void main() {
         });
     addTearDown(OpaqueThreadIds.instance.reset);
     addTearDown(() => inFront(true));
-    client = NotifyingClient()..setUserId('@me:x');
+    client = NotifyingClient()..userID = '@me:x';
     room = buildTestRoom(client);
-    room.setState(User('@a:x', displayName: 'Alice', room: room));
-    client.rooms.add(room);
+    await syncRoom(
+      room,
+      state: [
+        User('@a:x', membership: 'join', displayName: 'Alice', room: room),
+      ],
+    );
     container = await containerWithPreferences(
       {},
       overrides: [
@@ -199,7 +203,7 @@ void main() {
 
   test('an invitation in the background is left to the extension', () async {
     inFront(false);
-    room.membership = Membership.invite;
+    await syncRoom(room, membership: Membership.invite);
 
     await deliverInvite();
 

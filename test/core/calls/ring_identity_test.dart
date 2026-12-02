@@ -44,7 +44,7 @@ void main() {
         return http.Response('{}', 404);
       }),
     )..homeserver = Uri.parse('https://example.org');
-    room = buildTestRoom(client);
+    room = buildTestRoom(client, partial: true);
   });
 
   IncomingCall call() => IncomingCall(
@@ -54,23 +54,25 @@ void main() {
     kind: CallKind.voice,
   );
 
-  void setState(String type, Map<String, Object?> content, {String? key}) =>
-      room.setState(
-        buildTestEvent(
-          room,
-          eventId: '\$$type-$key',
-          senderId: '@bob:example.org',
-          type: type,
-          stateKey: key ?? '',
-          content: content,
-        ),
-      );
+  StrippedStateEvent fromBob(String type, Map<String, Object?> content) =>
+      roomState(room, type, content, senderId: '@bob:example.org');
 
-  void addCaller() => setState(EventTypes.RoomMember, {
-    'membership': 'join',
-    'displayname': 'Bob Jones',
-    'avatar_url': 'mxc://example.org/bob',
-  }, key: '@bob:example.org');
+  Future<void> addCaller([List<StrippedStateEvent> alongside = const []]) {
+    room.partial = false;
+    return syncRoom(
+      room,
+      state: [
+        User(
+          '@bob:example.org',
+          membership: 'join',
+          displayName: 'Bob Jones',
+          avatarUrl: 'mxc://example.org/bob',
+          room: room,
+        ),
+        ...alongside,
+      ],
+    );
+  }
 
   void markDirect() => client.accountData['m.direct'] = BasicEvent(
     type: 'm.direct',
@@ -81,10 +83,11 @@ void main() {
 
   group('a group call', () {
     test('rings under the group\'s name and picture, never the '
-        'caller\'s', () {
-      addCaller();
-      setState(EventTypes.RoomName, {'name': 'Weekend hike'});
-      setState(EventTypes.RoomAvatar, {'url': 'mxc://example.org/hike'});
+        'caller\'s', () async {
+      await addCaller([
+        fromBob(EventTypes.RoomName, {'name': 'Weekend hike'}),
+        fromBob(EventTypes.RoomAvatar, {'url': 'mxc://example.org/hike'}),
+      ]);
 
       final ring = ringIdentity(call(), englishLocalizations);
 
@@ -93,15 +96,21 @@ void main() {
       expect(ring.toneSeed, room.id);
     });
 
-    test('names the caller under the group when the room knows them', () {
-      addCaller();
-      setState(EventTypes.RoomName, {'name': 'Weekend hike'});
+    test('names the caller under the group when the room knows them', () async {
+      await addCaller([
+        fromBob(EventTypes.RoomName, {'name': 'Weekend hike'}),
+      ]);
 
       expect(ringIdentity(call(), englishLocalizations).caller, 'Bob Jones');
     });
 
     test('names a caller kept on this device once loaded', () async {
-      setState(EventTypes.RoomName, {'name': 'Weekend hike'});
+      await syncRoom(
+        room,
+        state: [
+          fromBob(EventTypes.RoomName, {'name': 'Weekend hike'}),
+        ],
+      );
       db.users['@bob:example.org'] = User(
         '@bob:example.org',
         displayName: 'Bob Stored',
@@ -116,7 +125,12 @@ void main() {
 
     test('names no caller it does not already know, and asks the server '
         'nothing to find one', () async {
-      setState(EventTypes.RoomName, {'name': 'Weekend hike'});
+      await syncRoom(
+        room,
+        state: [
+          fromBob(EventTypes.RoomName, {'name': 'Weekend hike'}),
+        ],
+      );
 
       await loadRingIdentity(call(), allowNetwork: true);
       final ring = ringIdentity(call(), englishLocalizations);
@@ -135,7 +149,12 @@ void main() {
     });
 
     test('of a group named after its members loads them first', () async {
-      room.summary.mHeroes = ['@carol:example.org'];
+      await syncRoom(
+        room,
+        summary: RoomSummary.fromJson({
+          'm.heroes': ['@carol:example.org'],
+        }),
+      );
       db.users['@carol:example.org'] = User(
         '@carol:example.org',
         displayName: 'Carol Stored',
@@ -156,10 +175,31 @@ void main() {
     });
   });
 
+  group('a ring for a room this client does not know', () {
+    test('rings under the names the server sent with it', () {
+      final ring = ringIdentity(
+        IncomingCall(
+          room: Room(id: '!unknown:example.org', client: client),
+          callId: 'call1',
+          callerId: '@bob:example.org',
+          kind: CallKind.voice,
+          roomName: 'Weekend hike',
+          callerName: 'Bob Jones',
+        ),
+        englishLocalizations,
+      );
+
+      expect(ring.name, 'Weekend hike');
+      expect(ring.caller, 'Bob Jones');
+      expect(ring.avatarUrl, isNull);
+      expect(ring.toneSeed, '!unknown:example.org');
+    });
+  });
+
   group('a one-to-one call', () {
-    test('rings under the caller\'s name and picture', () {
+    test('rings under the caller\'s name and picture', () async {
       markDirect();
-      addCaller();
+      await addCaller();
 
       final ring = ringIdentity(call(), englishLocalizations);
 

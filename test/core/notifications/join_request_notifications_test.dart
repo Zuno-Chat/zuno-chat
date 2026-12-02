@@ -37,23 +37,6 @@ void main() {
     client = buildTestClient(userId: _me);
   });
 
-  Room named(String id, String name, Membership membership) {
-    final room = buildTestRoom(client, id: id)..membership = membership;
-    room.setState(
-      Event(
-        eventId: '\$name-$id',
-        type: EventTypes.RoomName,
-        stateKey: '',
-        senderId: '@admin:example.org',
-        originServerTs: DateTime(2026),
-        content: {'name': name},
-        room: room,
-      ),
-    );
-    client.rooms.add(room);
-    return room;
-  }
-
   group('invitations', () {
     Event invite(Room room) => Event(
       eventId: '\$invite-${room.id}',
@@ -66,7 +49,12 @@ void main() {
     );
 
     test('an approval of a request stays quiet, since Zuno joins it', () async {
-      final coaches = named('!coaches:x', 'Coaches', Membership.invite);
+      final coaches = await namedRoom(
+        client,
+        '!coaches:x',
+        'Coaches',
+        membership: Membership.invite,
+      );
       final c = await container(asked: [coaches.id]);
       c.read(roomInviteNotificationProvider);
 
@@ -94,7 +82,12 @@ void main() {
             'zuno/nse',
             reply: (call) => call.method == 'shownByExtension' ? [true] : null,
           );
-          final trips = named('!trips:x', 'Trips', Membership.invite);
+          final trips = await namedRoom(
+            client,
+            '!trips:x',
+            'Trips',
+            membership: Membership.invite,
+          );
           final c = await container();
           c.read(roomInviteNotificationProvider);
 
@@ -119,7 +112,12 @@ void main() {
           'zuno/nse',
           reply: (call) => call.method == 'shownByExtension' ? [claimed] : null,
         );
-        final trips = named('!trips:x', 'Trips', Membership.invite);
+        final trips = await namedRoom(
+          client,
+          '!trips:x',
+          'Trips',
+          membership: Membership.invite,
+        );
         final c = await container();
         c.read(roomInviteNotificationProvider);
         client.onNotification.add(invite(trips));
@@ -138,7 +136,12 @@ void main() {
     });
 
     test('any other invitation still notifies', () async {
-      final trips = named('!trips:x', 'Trips', Membership.invite);
+      final trips = await namedRoom(
+        client,
+        '!trips:x',
+        'Trips',
+        membership: Membership.invite,
+      );
       final c = await container();
       c.read(roomInviteNotificationProvider);
 
@@ -152,21 +155,11 @@ void main() {
   group('requests to join', () {
     late Room room;
 
-    void levels(int mine) => room.setState(
-      Event(
-        eventId: r'$levels',
-        type: EventTypes.RoomPowerLevels,
-        stateKey: '',
-        senderId: '@admin:example.org',
-        originServerTs: DateTime(2026),
-        content: {
-          'users': {_me: mine},
-          'invite': 0,
-          'kick': 50,
-        },
-        room: room,
-      ),
-    );
+    Future<void> levels(int mine) => setPowerLevels(room, {
+      'users': {_me: mine},
+      'invite': 0,
+      'kick': 50,
+    }, senderId: '@admin:example.org');
 
     Event knock({
       String eventId = r'$knock',
@@ -184,9 +177,14 @@ void main() {
       room: room,
     );
 
-    setUp(() {
-      room = named('!beginners:x', 'Beginners', Membership.join);
-      levels(50);
+    setUp(() async {
+      room = await namedRoom(
+        client,
+        '!beginners:x',
+        'Beginners',
+        membership: Membership.join,
+      );
+      await levels(50);
     });
 
     test('a new request is shown to someone who can answer it', () async {
@@ -383,15 +381,20 @@ void main() {
       expect(content.isDirectChat, isFalse);
     });
 
-    test('those who cannot answer are not told', () {
-      levels(0);
+    test('those who cannot answer are not told', () async {
+      await levels(0);
 
       expect(joinRequestNotificationFor(client, knock()), isNull);
     });
 
-    test('a request already answered is not announced', () {
-      room.setState(
-        User('@ines:example.org', membership: 'invite', room: room),
+    test('a request already answered is not announced', () async {
+      await syncRoom(
+        room,
+        state: [
+          roomState(room, EventTypes.RoomMember, {
+            'membership': 'invite',
+          }, stateKey: '@ines:example.org'),
+        ],
       );
 
       expect(joinRequestNotificationFor(client, knock()), isNull);
@@ -421,17 +424,12 @@ void main() {
       expect(body, endsWith('… asks to join'));
     });
 
-    test('a request to join a community is not announced', () {
-      room.setState(
-        Event(
-          eventId: r'$create',
-          type: EventTypes.RoomCreate,
-          stateKey: '',
-          senderId: _me,
-          originServerTs: DateTime(2026),
-          content: {'type': 'm.space'},
-          room: room,
-        ),
+    test('a request to join a community is not announced', () async {
+      await syncRoom(
+        room,
+        state: [
+          roomState(room, EventTypes.RoomCreate, {'type': 'm.space'}),
+        ],
       );
 
       expect(joinRequestNotificationFor(client, knock()), isNull);

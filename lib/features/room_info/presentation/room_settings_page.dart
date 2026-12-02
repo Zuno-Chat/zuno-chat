@@ -132,7 +132,9 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
           : l10n.roomInfoRoomNameNotSaved,
       write: () async {
         await room.setName(name);
-        applyOptimisticRoomState(room, EventTypes.RoomName, {'name': name});
+        await applyOptimisticRoomState(room, EventTypes.RoomName, {
+          'name': name,
+        });
       },
     );
   }
@@ -160,7 +162,9 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
           : l10n.roomInfoTopicNotSaved,
       write: () async {
         await room.setDescription(topic);
-        applyOptimisticRoomState(room, EventTypes.RoomTopic, {'topic': topic});
+        await applyOptimisticRoomState(room, EventTypes.RoomTopic, {
+          'topic': topic,
+        });
       },
     );
   }
@@ -192,7 +196,7 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
 
   Future<void> _setAlias(Room room, String alias) async {
     await room.setCanonicalAlias(alias);
-    applyOptimisticRoomState(room, EventTypes.RoomCanonicalAlias, {
+    await applyOptimisticRoomState(room, EventTypes.RoomCanonicalAlias, {
       'alias': alias,
     });
   }
@@ -212,7 +216,7 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
       '',
       {},
     );
-    applyOptimisticRoomState(room, EventTypes.RoomCanonicalAlias, {});
+    await applyOptimisticRoomState(room, EventTypes.RoomCanonicalAlias, {});
   }
 
   Future<void> _changeHistoryVisibility() async {
@@ -240,7 +244,7 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
       failure: l10n.roomInfoHistorySettingNotSaved,
       write: () async {
         await room.setHistoryVisibility(chosen);
-        applyOptimisticRoomState(room, EventTypes.HistoryVisibility, {
+        await applyOptimisticRoomState(room, EventTypes.HistoryVisibility, {
           'history_visibility': chosen.text,
         });
       },

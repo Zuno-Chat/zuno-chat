@@ -67,11 +67,15 @@ in `features/chat/presentation/`.
   scroll.
 - **"Reload messages"** in the room menu swaps this room's local timeline
   for the server's latest page, with sync paused so no new message lands
-  mid-swap. Nothing changes on the server. The room's history position
-  resets with it; left stale, scrolling up resumes wherever history last
-  stopped and the newest messages never return. Only joined rooms offer
-  it, since the rebuild is stored as a joined-room update that would put
-  a left room back in the chat list.
+  mid-swap. Nothing changes on the server. The rebuild is a limited
+  sync, so the SDK resets the room's history position and refreshes the
+  chat list preview from the server; left stale, scrolling up resumes
+  wherever history last stopped and the newest messages never return. A
+  room whose whole history fits one page keeps its old position, because
+  the SDK resets it only when the page carries one, which costs one empty
+  request on the next scroll up. Only joined rooms offer it, since the
+  rebuild is stored as a joined-room update that would put a left room
+  back in the chat list.
 - **Reactions** allow one per person per message, a Zuno convention
   rather than a Matrix rule: picking another emoji redacts the old one,
   or discards it on this device if it never sent. While the old one is

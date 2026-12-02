@@ -23,35 +23,28 @@ class _StoredMembers extends FakeDatabaseApi {
   }
 }
 
-void setCreate(Room room, {required String creator, String version = '10'}) =>
-    room.setState(
-      buildTestEvent(
-        room,
-        eventId: r'$create',
-        senderId: creator,
-        type: EventTypes.RoomCreate,
-        stateKey: '',
-        content: {'room_version': version},
-      ),
-    );
+Future<void> setCreate(
+  Room room, {
+  required String creator,
+  String version = '10',
+}) => syncRoom(
+  room,
+  state: [
+    buildTestEvent(
+      room,
+      eventId: r'$create',
+      senderId: creator,
+      type: EventTypes.RoomCreate,
+      stateKey: '',
+      content: {'room_version': version},
+    ),
+  ],
+);
 
 void main() {
-  void setPowerLevels(Room room, Map<String, Object?> content) {
-    room.setState(
-      buildTestEvent(
-        room,
-        eventId: r'$powerlevels',
-        senderId: '@creator:example.org',
-        type: EventTypes.RoomPowerLevels,
-        stateKey: '',
-        content: content,
-      ),
-    );
-  }
-
-  Room roomAs(String me, Map<String, int> users) {
+  Future<Room> roomAs(String me, Map<String, int> users) async {
     final room = buildTestRoom(buildTestClient(userId: me));
-    setPowerLevels(room, {'users': users});
+    await setPowerLevels(room, {'users': users});
     return room;
   }
 
@@ -69,8 +62,8 @@ void main() {
   });
 
   group('assignableRolesFor', () {
-    test('an admin can assign any role to a lower-level member', () {
-      final room = roomAs('@admin:example.org', {
+    test('an admin can assign any role to a lower-level member', () async {
+      final room = await roomAs('@admin:example.org', {
         '@admin:example.org': 100,
         '@bob:example.org': 0,
       });
@@ -82,8 +75,8 @@ void main() {
 
     test(
       'a moderator can only offer member or read-only, never moderator/admin',
-      () {
-        final room = roomAs('@mod:example.org', {
+      () async {
+        final room = await roomAs('@mod:example.org', {
           '@mod:example.org': 50,
           '@bob:example.org': 0,
         });
@@ -94,23 +87,31 @@ void main() {
       },
     );
 
-    test('a moderator cannot assign roles where only admins change them', () {
-      for (final levels in [defaultGroupPowerLevels(), communityPowerLevels]) {
-        final room = buildTestRoom(buildTestClient(userId: '@mod:example.org'));
-        setPowerLevels(room, {
-          ...levels,
-          'users': {'@mod:example.org': 50, '@bob:example.org': 0},
-        });
-        expect(
-          assignableRolesFor(room, targetUserId: '@bob:example.org'),
-          isEmpty,
-        );
-      }
-    });
+    test(
+      'a moderator cannot assign roles where only admins change them',
+      () async {
+        for (final levels in [
+          defaultGroupPowerLevels(),
+          communityPowerLevels,
+        ]) {
+          final room = buildTestRoom(
+            buildTestClient(userId: '@mod:example.org'),
+          );
+          await setPowerLevels(room, {
+            ...levels,
+            'users': {'@mod:example.org': 50, '@bob:example.org': 0},
+          });
+          expect(
+            assignableRolesFor(room, targetUserId: '@bob:example.org'),
+            isEmpty,
+          );
+        }
+      },
+    );
 
-    test('an admin keeps every role under the default power levels', () {
+    test('an admin keeps every role under the default power levels', () async {
       final room = buildTestRoom(buildTestClient(userId: '@admin:example.org'));
-      setPowerLevels(room, {
+      await setPowerLevels(room, {
         ...defaultGroupPowerLevels(),
         'users': {'@admin:example.org': 100, '@bob:example.org': 0},
       });
@@ -120,8 +121,8 @@ void main() {
       );
     });
 
-    test('a member or read-only user cannot assign any role', () {
-      final room = roomAs('@member:example.org', {
+    test('a member or read-only user cannot assign any role', () async {
+      final room = await roomAs('@member:example.org', {
         '@member:example.org': 0,
         '@ro:example.org': -1,
       });
@@ -131,8 +132,10 @@ void main() {
       );
     });
 
-    test('nobody can assign themselves a role through this', () {
-      final room = roomAs('@admin:example.org', {'@admin:example.org': 100});
+    test('nobody can assign themselves a role through this', () async {
+      final room = await roomAs('@admin:example.org', {
+        '@admin:example.org': 100,
+      });
       expect(
         assignableRolesFor(room, targetUserId: '@admin:example.org'),
         isEmpty,
@@ -143,51 +146,57 @@ void main() {
   group('isLastAdmin', () {
     late _StoredMembers stored;
 
-    Room adminRoom({
+    Future<Room> adminRoom({
       Map<String, int> users = const {},
       int joined = 5,
       String me = '@admin:example.org',
-    }) {
+    }) async {
       stored = _StoredMembers();
       final room = buildTestRoom(buildTestClient(userId: me, database: stored));
-      setPowerLevels(room, {
+      await setPowerLevels(room, {
         ...defaultGroupPowerLevels(),
         'users': {'@admin:example.org': 100, '@bob:example.org': 0, ...users},
       });
-      room.summary.mJoinedMemberCount = joined;
+      await syncRoom(
+        room,
+        summary: RoomSummary.fromJson({'m.joined_member_count': joined}),
+      );
       return room;
     }
 
-    void setMembership(Room room, String userId, String membership) =>
-        room.setState(User(userId, membership: membership, room: room));
+    Future<void> setMembership(Room room, String userId, String membership) =>
+        syncRoom(
+          room,
+          state: [User(userId, membership: membership, room: room)],
+        );
 
     test('the only admin among other members is the last one', () async {
-      expect(await isLastAdmin(adminRoom()), isTrue);
+      expect(await isLastAdmin(await adminRoom()), isTrue);
     });
 
     test('an admin who left, here or only on record, does not count', () async {
-      final room = adminRoom(
+      final room = await adminRoom(
         users: {'@gone:example.org': 100, '@banned:example.org': 100},
       );
-      setMembership(room, '@gone:example.org', 'leave');
+      await setMembership(room, '@gone:example.org', 'leave');
       stored.users['@banned:example.org'] = 'ban';
 
       expect(await isLastAdmin(room), isTrue);
     });
 
     test('another admin who is still here or invited does', () async {
-      final joined = adminRoom(users: {'@carol:example.org': 100});
-      setMembership(joined, '@carol:example.org', 'join');
+      final joined = await adminRoom(users: {'@carol:example.org': 100});
+      await setMembership(joined, '@carol:example.org', 'join');
       expect(await isLastAdmin(joined), isFalse);
 
-      final invited = adminRoom(users: {'@carol:example.org': 100});
+      final invited = await adminRoom(users: {'@carol:example.org': 100});
       stored.users['@carol:example.org'] = 'invite';
       expect(await isLastAdmin(invited), isFalse);
     });
 
     test('an admin whose membership is unknown is taken to be here', () async {
       expect(
-        await isLastAdmin(adminRoom(users: {'@carol:example.org': 100})),
+        await isLastAdmin(await adminRoom(users: {'@carol:example.org': 100})),
         isFalse,
       );
     });
@@ -195,23 +204,26 @@ void main() {
     test(
       'nobody else left, or not being an admin, is never the last admin',
       () async {
-        expect(await isLastAdmin(adminRoom(joined: 1)), isFalse);
-        expect(await isLastAdmin(adminRoom(me: '@bob:example.org')), isFalse);
+        expect(await isLastAdmin(await adminRoom(joined: 1)), isFalse);
+        expect(
+          await isLastAdmin(await adminRoom(me: '@bob:example.org')),
+          isFalse,
+        );
       },
     );
   });
 
   group('canManageMember', () {
-    test('a lower-level target is manageable', () {
-      final room = roomAs('@admin:example.org', {
+    test('a lower-level target is manageable', () async {
+      final room = await roomAs('@admin:example.org', {
         '@admin:example.org': 100,
         '@bob:example.org': 0,
       });
       expect(canManageMember(room, '@bob:example.org'), isTrue);
     });
 
-    test('a peer or superior target is not manageable', () {
-      final room = roomAs('@mod:example.org', {
+    test('a peer or superior target is not manageable', () async {
+      final room = await roomAs('@mod:example.org', {
         '@mod:example.org': 50,
         '@othermod:example.org': 50,
         '@admin:example.org': 100,
@@ -220,13 +232,15 @@ void main() {
       expect(canManageMember(room, '@admin:example.org'), isFalse);
     });
 
-    test('you can never manage yourself', () {
-      final room = roomAs('@admin:example.org', {'@admin:example.org': 100});
+    test('you can never manage yourself', () async {
+      final room = await roomAs('@admin:example.org', {
+        '@admin:example.org': 100,
+      });
       expect(canManageMember(room, '@admin:example.org'), isFalse);
     });
 
-    test('ranks anyone else the same way when named', () {
-      final room = roomAs('@me:example.org', {
+    test('ranks anyone else the same way when named', () async {
+      final room = await roomAs('@me:example.org', {
         '@mod:example.org': 50,
         '@bob:example.org': 0,
       });
@@ -248,9 +262,9 @@ void main() {
   group('canRemoveMember, for someone else', () {
     late Room room;
 
-    setUp(() {
+    setUp(() async {
       room = buildTestRoom(buildTestClient(userId: '@me:example.org'));
-      setPowerLevels(room, {
+      await setPowerLevels(room, {
         'kick': 50,
         'users': {
           '@admin:example.org': 100,
@@ -279,8 +293,8 @@ void main() {
       expect(can('@bob:example.org', '@ann:example.org'), isFalse);
     });
 
-    test('follows the room\'s own "Remove people" level', () {
-      setPowerLevels(room, {
+    test('follows the room\'s own "Remove people" level', () async {
+      await setPowerLevels(room, {
         'kick': 100,
         'users': {'@admin:example.org': 100, '@mod:example.org': 50},
       });
@@ -290,8 +304,8 @@ void main() {
     });
 
     test('a creator of a room that makes creators owners outranks every '
-        'admin', () {
-      setCreate(room, creator: '@ann:example.org', version: '12');
+        'admin', () async {
+      await setCreate(room, creator: '@ann:example.org', version: '12');
 
       expect(can('@ann:example.org', '@admin:example.org'), isTrue);
       expect(can('@admin:example.org', '@ann:example.org'), isFalse);
@@ -299,8 +313,8 @@ void main() {
   });
 
   group('canRemoveMember', () {
-    test('needs both the remove permission and a higher rank', () {
-      final room = roomAs('@mod:example.org', {
+    test('needs both the remove permission and a higher rank', () async {
+      final room = await roomAs('@mod:example.org', {
         '@mod:example.org': 50,
         '@othermod:example.org': 50,
       });
@@ -308,33 +322,36 @@ void main() {
       expect(canRemoveMember(room, '@othermod:example.org'), isFalse);
     });
 
-    test('nobody below the remove level removes anyone', () {
-      final room = roomAs('@member:example.org', {'@member:example.org': 10});
+    test('nobody below the remove level removes anyone', () async {
+      final room = await roomAs('@member:example.org', {
+        '@member:example.org': 10,
+      });
       expect(canRemoveMember(room, '@bob:example.org'), isFalse);
     });
   });
 
   group('bannedUserIds', () {
-    void setMember(Room room, String userId, String membership) {
-      room.setState(
-        buildTestEvent(
-          room,
-          eventId: '\$member-$userId',
-          senderId: '@admin:example.org',
-          type: EventTypes.RoomMember,
-          stateKey: userId,
-          content: {'membership': membership},
-        ),
-      );
-    }
+    Event member(Room room, String userId, String membership) => buildTestEvent(
+      room,
+      eventId: '\$member-$userId',
+      senderId: '@admin:example.org',
+      type: EventTypes.RoomMember,
+      stateKey: userId,
+      content: {'membership': membership},
+    );
 
-    test('lists only banned members, not joined/invited ones', () {
+    test('lists only banned members, not joined/invited ones', () async {
       final client = buildTestClient(userId: '@admin:example.org');
       final room = buildTestRoom(client);
-      setMember(room, '@alice:example.org', 'join');
-      setMember(room, '@bob:example.org', 'ban');
-      setMember(room, '@carol:example.org', 'invite');
-      setMember(room, '@dave:example.org', 'ban');
+      await syncRoom(
+        room,
+        state: [
+          User('@alice:example.org', membership: 'join', room: room),
+          member(room, '@bob:example.org', 'ban'),
+          member(room, '@carol:example.org', 'invite'),
+          member(room, '@dave:example.org', 'ban'),
+        ],
+      );
 
       expect(
         bannedUserIds(room),
@@ -349,8 +366,9 @@ void main() {
     });
   });
 
-  void setCreator(Room room, String userId) {
-    room.setState(
+  Future<void> setCreator(Room room, String userId) => syncRoom(
+    room,
+    state: [
       buildTestEvent(
         room,
         eventId: r'$create',
@@ -359,56 +377,61 @@ void main() {
         stateKey: '',
         content: {'creator': userId, 'room_version': '10'},
       ),
-    );
-  }
+    ],
+  );
 
-  Room roomSeenBy(String viewer, {required int level}) {
+  Future<Room> roomSeenBy(String viewer, {required int level}) async {
     final room = buildTestRoom(buildTestClient(userId: viewer));
-    setCreator(room, '@owner:example.org');
-    setPowerLevels(room, {
+    await setCreator(room, '@owner:example.org');
+    await setPowerLevels(room, {
       'users': {'@owner:example.org': 100, viewer: level},
     });
     return room;
   }
 
   group('owners', () {
-    test('isRoomOwner reads the create event sender', () {
-      final room = roomSeenBy('@me:example.org', level: 0);
+    test('isRoomOwner reads the create event sender', () async {
+      final room = await roomSeenBy('@me:example.org', level: 0);
 
       expect(isRoomOwner(room, '@owner:example.org'), isTrue);
       expect(isRoomOwner(room, '@me:example.org'), isFalse);
     });
 
-    test('membersOwnerFirst puts owners ahead and keeps the rest in order', () {
-      final room = roomSeenBy('@me:example.org', level: 0);
-      final users = [
-        User('@bob:example.org', membership: 'join', room: room),
-        User('@owner:example.org', membership: 'join', room: room),
-        User('@alice:example.org', membership: 'join', room: room),
-      ];
+    test(
+      'membersOwnerFirst puts owners ahead and keeps the rest in order',
+      () async {
+        final room = await roomSeenBy('@me:example.org', level: 0);
+        final users = [
+          User('@bob:example.org', membership: 'join', room: room),
+          User('@owner:example.org', membership: 'join', room: room),
+          User('@alice:example.org', membership: 'join', room: room),
+        ];
 
-      expect(membersOwnerFirst(room, users).map((u) => u.id), [
-        '@owner:example.org',
-        '@bob:example.org',
-        '@alice:example.org',
-      ]);
-    });
+        expect(membersOwnerFirst(room, users).map((u) => u.id), [
+          '@owner:example.org',
+          '@bob:example.org',
+          '@alice:example.org',
+        ]);
+      },
+    );
 
-    test('canSeeAdvancedRoomInfo: owners and admins, not moderators', () {
+    test('canSeeAdvancedRoomInfo: owners and admins, not moderators', () async {
       expect(
-        canSeeAdvancedRoomInfo(roomSeenBy('@owner:example.org', level: 100)),
+        canSeeAdvancedRoomInfo(
+          await roomSeenBy('@owner:example.org', level: 100),
+        ),
         isTrue,
       );
       expect(
-        canSeeAdvancedRoomInfo(roomSeenBy('@me:example.org', level: 100)),
+        canSeeAdvancedRoomInfo(await roomSeenBy('@me:example.org', level: 100)),
         isTrue,
       );
       expect(
-        canSeeAdvancedRoomInfo(roomSeenBy('@me:example.org', level: 50)),
+        canSeeAdvancedRoomInfo(await roomSeenBy('@me:example.org', level: 50)),
         isFalse,
       );
       expect(
-        canSeeAdvancedRoomInfo(roomSeenBy('@me:example.org', level: 0)),
+        canSeeAdvancedRoomInfo(await roomSeenBy('@me:example.org', level: 0)),
         isFalse,
       );
     });
@@ -421,9 +444,9 @@ void main() {
     String? badge(Room room, User user) =>
         memberBadge(room, user, englishLocalizations);
 
-    test('a moderator sees every role, with the owner as Owner', () {
-      final room = roomSeenBy('@me:example.org', level: 50);
-      setPowerLevels(room, {
+    test('a moderator sees every role, with the owner as Owner', () async {
+      final room = await roomSeenBy('@me:example.org', level: 50);
+      await setPowerLevels(room, {
         'users': {
           '@owner:example.org': 100,
           '@me:example.org': 50,
@@ -437,9 +460,9 @@ void main() {
       expect(badge(room, member(room, '@bob:example.org')), 'Member');
     });
 
-    test('a member sees only Owner and Invited', () {
-      final room = roomSeenBy('@me:example.org', level: 0);
-      setPowerLevels(room, {
+    test('a member sees only Owner and Invited', () async {
+      final room = await roomSeenBy('@me:example.org', level: 0);
+      await setPowerLevels(room, {
         'users': {'@owner:example.org': 100, '@admin:example.org': 100},
       });
 
@@ -452,9 +475,9 @@ void main() {
       );
     });
 
-    test('a banned person has no role to show', () {
-      final room = roomSeenBy('@me:example.org', level: 100);
-      setPowerLevels(room, {
+    test('a banned person has no role to show', () async {
+      final room = await roomSeenBy('@me:example.org', level: 100);
+      await setPowerLevels(room, {
         'users': {'@me:example.org': 100, '@gone:example.org': 50},
       });
 
@@ -470,7 +493,7 @@ void main() {
     late http.Response Function() server;
     late Room room;
 
-    setUp(() {
+    setUp(() async {
       requests = [];
       server = () => http.Response(jsonEncode({'event_id': r'$pl2'}), 200);
       final client = buildTestClient(
@@ -483,7 +506,7 @@ void main() {
       client.baseUri = Uri.parse('https://example.org');
       client.bearerToken = 'token';
       room = buildTestRoom(client);
-      setPowerLevels(room, {
+      await setPowerLevels(room, {
         'ban': 50,
         'users': {'@me:example.org': 100},
       });

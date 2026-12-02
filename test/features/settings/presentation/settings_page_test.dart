@@ -23,18 +23,20 @@ class _OwnMemberDb extends FakeDatabaseApi {
       ownMember?.id == userId ? ownMember : null;
 }
 
-Client _client() {
+Future<Client> _client() async {
   final client = buildTestClient(userId: '@alex:example.org');
-  final room = buildTestRoom(client)..partial = false;
-  room.setState(
-    User(
-      '@alex:example.org',
-      membership: 'join',
-      displayName: 'Alex Doe',
-      room: room,
-    ),
+  final room = buildTestRoom(client);
+  await syncRoom(
+    room,
+    state: [
+      User(
+        '@alex:example.org',
+        membership: 'join',
+        displayName: 'Alex Doe',
+        room: room,
+      ),
+    ],
   );
-  client.rooms.add(room);
   return client;
 }
 
@@ -43,11 +45,12 @@ Future<void> _pumpSettingsPage(
   bool showFeedback = false,
   PlatformCapabilities? capabilities,
   bool matrixExperience = false,
-}) {
-  return tester.pumpWidget(
+}) async {
+  final client = await _client();
+  await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        matrixClientProvider.overrideWithValue(_client()),
+        matrixClientProvider.overrideWithValue(client),
         sentryConfiguredProvider.overrideWithValue(showFeedback),
         if (capabilities != null)
           platformCapabilitiesProvider.overrideWithValue(capabilities),
@@ -122,12 +125,10 @@ void main() {
   testWidgets('a rename shows on the card without reopening Settings', (
     tester,
   ) async {
-    final client = _client();
+    final client = await _client();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          matrixClientProvider.overrideWithValue(client),
-        ],
+        overrides: [matrixClientProvider.overrideWithValue(client)],
         child: const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -138,18 +139,17 @@ void main() {
     expect(find.text('Alex Doe'), findsOneWidget);
 
     final room = client.rooms.first;
-    room.setState(
-      User(
-        '@alex:example.org',
-        membership: 'join',
-        displayName: 'Alexandra',
-        room: room,
-      ),
+    await syncRoom(
+      room,
+      state: [
+        User(
+          '@alex:example.org',
+          membership: 'join',
+          displayName: 'Alexandra',
+          room: room,
+        ),
+      ],
     );
-    client.onRoomState.add((
-      roomId: room.id,
-      state: room.getState(EventTypes.RoomMember, '@alex:example.org')!,
-    ));
     await tester.pump();
     await tester.pump();
 
@@ -161,7 +161,7 @@ void main() {
   ) async {
     final db = _OwnMemberDb();
     final client = buildTestClient(userId: '@alex:example.org', database: db);
-    final room = buildTestRoom(client);
+    final room = buildTestRoom(client, partial: true);
     client.rooms.add(room);
     db.ownMember = User(
       '@alex:example.org',
@@ -172,9 +172,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          matrixClientProvider.overrideWithValue(client),
-        ],
+        overrides: [matrixClientProvider.overrideWithValue(client)],
         child: const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,

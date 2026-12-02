@@ -19,14 +19,17 @@ void main() {
     content: {'msgtype': 'm.text', 'body': 'hi', ...content},
   );
 
-  test('lists the fragments of intentionally mentioned members', () {
-    room.setState(
-      User(
-        '@alice:example.org',
-        membership: 'join',
-        displayName: 'Alice Smith',
-        room: room,
-      ),
+  test('lists the fragments of intentionally mentioned members', () async {
+    await syncRoom(
+      room,
+      state: [
+        User(
+          '@alice:example.org',
+          membership: 'join',
+          displayName: 'Alice Smith',
+          room: room,
+        ),
+      ],
     );
     final event = message({
       'm.mentions': {

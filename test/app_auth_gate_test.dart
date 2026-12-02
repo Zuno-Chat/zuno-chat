@@ -158,7 +158,7 @@ void main() {
     (method) => method.endsWith('BackgroundSyncService'),
   );
 
-  setUp(() {
+  setUp(() async {
     notifications = installFakeLocalNotifications();
     installSilentNotificationSideChannels();
     installFakeCallStyleChannel();
@@ -183,19 +183,20 @@ void main() {
     connection = StreamController<ConnectionStatus>();
 
     client = _IdleSyncClient()
-      ..setUserId('@me:example.org')
+      ..userID = '@me:example.org'
       ..baseUri = Uri.parse('https://example.org')
       ..bearerToken = 'test-token';
-    room = buildTestRoom(client)..partial = false;
-    for (final (id, name) in [
-      ('@bob:example.org', 'Bob'),
-      ('@me:example.org', 'Me'),
-    ]) {
-      room.setState(
-        User(id, membership: 'join', displayName: name, room: room),
-      );
-    }
-    client.rooms.add(room);
+    room = buildTestRoom(client);
+    await syncRoom(
+      room,
+      state: [
+        for (final (id, name) in [
+          ('@bob:example.org', 'Bob'),
+          ('@me:example.org', 'Me'),
+        ])
+          User(id, membership: 'join', displayName: name, room: room),
+      ],
+    );
   });
 
   Future<ProviderContainer> pumpApp(
@@ -476,9 +477,7 @@ void main() {
       await pumpApp(tester, pendingRing: ring('!late:example.org'));
       await tester.pump(const Duration(milliseconds: 500));
 
-      client.rooms.add(
-        buildTestRoom(client, id: '!late:example.org')..partial = false,
-      );
+      client.rooms.add(buildTestRoom(client, id: '!late:example.org'));
       await tester.pump(const Duration(seconds: 1));
       await settle(tester);
 
@@ -562,17 +561,13 @@ void main() {
     testWidgets('a notification for a community opens the community', (
       tester,
     ) async {
-      final club = buildTestRoom(client, id: '!club:example.org')
-        ..partial = false;
-      club.setState(
-        StrippedStateEvent(
-          type: EventTypes.RoomCreate,
-          senderId: '@me:example.org',
-          stateKey: '',
-          content: {'type': 'm.space'},
-        ),
+      final club = buildTestRoom(client, id: '!club:example.org');
+      await syncRoom(
+        club,
+        state: [
+          roomState(club, EventTypes.RoomCreate, {'type': 'm.space'}),
+        ],
       );
-      client.rooms.add(club);
       await pumpApp(tester);
       await settle(tester);
 

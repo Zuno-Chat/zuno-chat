@@ -1,4 +1,5 @@
 import 'package:matrix/matrix.dart';
+import 'package:zuno/core/matrix/client/zuno_client.dart';
 
 import 'fake_matrix.dart';
 
@@ -23,7 +24,12 @@ PushruleEvaluator notifyOnMessagesEvaluator() => PushruleEvaluator.fromRuleset(
 );
 
 class NotifyingClient extends Client {
-  NotifyingClient() : super('test', database: StoredMembersFakeDatabaseApi());
+  NotifyingClient()
+    : super(
+        'test',
+        database: StoredMembersFakeDatabaseApi(),
+        importantStateEvents: {...zunoImportantStateEvents},
+      );
 
   @override
   String? prevBatch = 's1';

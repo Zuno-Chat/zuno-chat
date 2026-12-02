@@ -460,10 +460,10 @@ packages:
     dependency: "direct main"
     description:
       name: flutter_vodozemac
-      sha256: f9888e4984d6fd5724c49c0acf94d72fc31c71b394644e92825956d1e1503b75
+      sha256: "2849dcd1ceb057f172bfa97ad949925e92e2276c69c3d98b998766fc932e93fc"
       url: "https://pub.dev"
     source: hosted
-    version: "0.9.2"
+    version: "0.10.0"
   flutter_web_auth_2:
     dependency: "direct main"
     description:
@@ -865,10 +865,10 @@ packages:
     dependency: "direct main"
     description:
       name: matrix
-      sha256: "0cd8207236962255ed63e0a54cd263db6d11706364cbcf20c1dcba2690ffe436"
+      sha256: "3eb4627cb39a963de4198ae4ac8964972a77de2889073b26d03410765e967830"
       url: "https://pub.dev"
     source: hosted
-    version: "17.1.0"
+    version: "18.0.1"
   meta:
     dependency: transitive
     description:
@@ -1630,10 +1630,10 @@ packages:
     dependency: "direct main"
     description:
       name: vodozemac
-      sha256: d9e63062f635a91a4463c1bcb7eb5317a5737ebca8b91c5734c634d7bdd7cb67
+      sha256: dde988a450050093ad033d8db918f8f1491e8cf54d0ed397f3308ef86096a511
       url: "https://pub.dev"
     source: hosted
-    version: "0.9.2"
+    version: "0.10.0"
   wakelock_plus:
     dependency: "direct main"
     description:

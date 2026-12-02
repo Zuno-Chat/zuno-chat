@@ -14,11 +14,11 @@ void main() {
   late LiveLocationHarness harness;
   late int opened;
 
-  setUp(() {
-    harness = LiveLocationHarness();
+  setUp(() async {
+    harness = await LiveLocationHarness.create();
     opened = 0;
     setSelfSignedTestDevices(harness.client, '@alex:x', ['PHONE']);
-    harness.member('@alex:x', 'Alex');
+    await harness.member('@alex:x', 'Alex');
   });
 
   tearDown(() => harness.dispose());
@@ -59,7 +59,7 @@ void main() {
   }
 
   testWidgets('shows a live share and how fresh it is', (tester) async {
-    harness.shareFrom('@alex:x');
+    await harness.shareFrom('@alex:x');
     harness.positionFrom('@alex:x', deviceId: 'PHONE');
     await tester.pump();
 
@@ -75,7 +75,7 @@ void main() {
   });
 
   testWidgets('shows no map until a first position', (tester) async {
-    harness.shareFrom('@alex:x');
+    await harness.shareFrom('@alex:x');
 
     await pumpTile(tester, '@alex:x');
 

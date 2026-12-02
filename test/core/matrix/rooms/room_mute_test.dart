@@ -39,7 +39,7 @@ void main() {
           )
           ..homeserver = Uri.parse('https://example.org')
           ..accessToken = 'token';
-    room = buildTestRoom(client)..membership = Membership.join;
+    room = buildTestRoom(client);
   });
 
   void serverSaysMuted(bool muted) {

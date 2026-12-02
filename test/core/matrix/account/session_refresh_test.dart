@@ -155,7 +155,7 @@ class _SessionClient extends ZunoClient {
         httpClient: server,
         onSoftLogout: refreshSession,
       ) {
-    setUserId('@alice:example.org');
+    userID = '@alice:example.org';
     homeserver = Uri.parse('https://example.org');
   }
 
@@ -320,7 +320,7 @@ void main() {
       expect(client.onLoginStateChanged.value, LoginState.loggedOut);
 
       client
-        ..setUserId('@alice:example.org')
+        ..userID = '@alice:example.org'
         ..homeserver = Uri.parse('https://example.org')
         ..adoptAccessToken('a1', clock.now());
       database.row['refresh_token'] = 'r1';

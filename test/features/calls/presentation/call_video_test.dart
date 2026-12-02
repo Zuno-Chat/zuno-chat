@@ -14,7 +14,7 @@ void main() {
     bool remoteCamera = false,
   }) async {
     final session = FakeCallSession(
-      room: CallPageHarness.buildRoom(),
+      room: await CallPageHarness.buildRoom(),
       kind: kind,
     );
     await harness.open(session);

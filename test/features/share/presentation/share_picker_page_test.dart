@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 
 import 'package:zuno/core/l10n/l10n.dart';
-import 'package:zuno/core/matrix/rooms/optimistic_room_state.dart';
 import 'package:zuno/features/share/presentation/share_picker_page.dart';
 import 'package:zuno/features/share/presentation/share_target_list.dart';
 
@@ -22,17 +21,17 @@ void main() {
   ];
 
   group('shareTargets', () {
-    test('keeps joined rooms in the given order and drops the rest', () {
+    test('keeps joined rooms in the given order and drops the rest', () async {
       final rooms = [
-        namedRoom(client, '!b:example.org', 'Bob'),
-        namedRoom(
+        await namedRoom(client, '!b:example.org', 'Bob'),
+        await namedRoom(
           client,
           '!i:example.org',
           'Invite',
           membership: Membership.invite,
         ),
-        namedRoom(client, '!a:example.org', 'Alice'),
-        namedRoom(
+        await namedRoom(client, '!a:example.org', 'Alice'),
+        await namedRoom(
           client,
           '!l:example.org',
           'Left',
@@ -42,66 +41,92 @@ void main() {
       expect(targetIds(rooms), ['!b:example.org', '!a:example.org']);
     });
 
-    test('drops communities, which hold no messages', () {
-      final community = namedRoom(client, '!c:example.org', 'Climbing club');
-      applyOptimisticRoomState(community, EventTypes.RoomCreate, {
-        'type': 'm.space',
-      });
-      final rooms = [community, namedRoom(client, '!a:example.org', 'Alice')];
-
-      expect(targetIds(rooms), ['!a:example.org']);
-    });
-
-    test('drops rooms the user cannot post in', () {
-      final announcements = namedRoom(
-        client,
-        '!r:example.org',
-        'Announcements',
+    test('drops communities, which hold no messages', () async {
+      final community = buildTestRoom(client, id: '!c:example.org');
+      await syncRoom(
+        community,
+        state: [
+          roomState(community, EventTypes.RoomName, {'name': 'Climbing club'}),
+          roomState(community, EventTypes.RoomCreate, {'type': 'm.space'}),
+        ],
       );
-      applyOptimisticRoomState(announcements, EventTypes.RoomPowerLevels, {
-        'events_default': 50,
-        'users': {'@admin:example.org': 100},
-      });
       final rooms = [
-        announcements,
-        namedRoom(client, '!a:example.org', 'Alice'),
+        community,
+        await namedRoom(client, '!a:example.org', 'Alice'),
       ];
 
       expect(targetIds(rooms), ['!a:example.org']);
     });
 
-    test('drops a direct chat the other person left', () {
-      final left = namedRoom(client, '!d:example.org', 'Bob');
+    test('drops rooms the user cannot post in', () async {
+      final announcements = buildTestRoom(client, id: '!r:example.org');
+      await syncRoom(
+        announcements,
+        state: [
+          roomState(announcements, EventTypes.RoomName, {
+            'name': 'Announcements',
+          }),
+          roomState(announcements, EventTypes.RoomPowerLevels, {
+            'events_default': 50,
+            'users': {'@admin:example.org': 100},
+          }),
+        ],
+      );
+      final rooms = [
+        announcements,
+        await namedRoom(client, '!a:example.org', 'Alice'),
+      ];
+
+      expect(targetIds(rooms), ['!a:example.org']);
+    });
+
+    test('drops a direct chat the other person left', () async {
+      final left = buildTestRoom(client, id: '!d:example.org');
       client.accountData['m.direct'] = BasicEvent(
         type: 'm.direct',
         content: {
           '@bob:example.org': ['!d:example.org'],
         },
       );
-      applyOptimisticRoomState(left, EventTypes.RoomMember, {
-        'membership': 'leave',
-      }, stateKey: '@bob:example.org');
-      left.summary
-        ..mJoinedMemberCount = 1
-        ..mInvitedMemberCount = 0;
-      final rooms = [left, namedRoom(client, '!a:example.org', 'Alice')];
+      await syncRoom(
+        left,
+        state: [
+          roomState(left, EventTypes.RoomName, {'name': 'Bob'}),
+          User('@bob:example.org', membership: 'leave', room: left),
+        ],
+        summary: RoomSummary.fromJson({
+          'm.joined_member_count': 1,
+          'm.invited_member_count': 0,
+        }),
+      );
+      final rooms = [left, await namedRoom(client, '!a:example.org', 'Alice')];
 
       expect(targetIds(rooms), ['!a:example.org']);
     });
 
-    test('a chat in a community carries that community', () {
-      final crew = namedRoom(client, '!crew:example.org', 'Belay crew');
-      final club = namedRoom(client, '!club:example.org', 'Climbing club');
-      applyOptimisticRoomState(club, EventTypes.RoomCreate, {
-        'type': 'm.space',
-      });
-      applyOptimisticRoomState(club, EventTypes.SpaceChild, {
-        'via': ['example.org'],
-      }, stateKey: crew.id);
-      applyOptimisticRoomState(crew, EventTypes.SpaceParent, {
-        'via': ['example.org'],
-      }, stateKey: club.id);
-      final other = namedRoom(client, '!other:example.org', 'Book club');
+    test('a chat in a community carries that community', () async {
+      final crew = buildTestRoom(client, id: '!crew:example.org');
+      final club = buildTestRoom(client, id: '!club:example.org');
+      await syncRoom(
+        crew,
+        state: [
+          roomState(crew, EventTypes.RoomName, {'name': 'Belay crew'}),
+          roomState(crew, EventTypes.SpaceParent, {
+            'via': ['example.org'],
+          }, stateKey: club.id),
+        ],
+      );
+      await syncRoom(
+        club,
+        state: [
+          roomState(club, EventTypes.RoomName, {'name': 'Climbing club'}),
+          roomState(club, EventTypes.RoomCreate, {'type': 'm.space'}),
+          roomState(club, EventTypes.SpaceChild, {
+            'via': ['example.org'],
+          }, stateKey: crew.id),
+        ],
+      );
+      final other = await namedRoom(client, '!other:example.org', 'Book club');
 
       final targets = shareTargets([crew, other, club], englishLocalizations);
 
@@ -109,15 +134,19 @@ void main() {
     });
 
     test('a chat its community lists carries it, even when the chat does '
-        'not name it back', () {
-      final crew = namedRoom(client, '!crew:example.org', 'Belay crew');
-      final club = namedRoom(client, '!club:example.org', 'Climbing club');
-      applyOptimisticRoomState(club, EventTypes.RoomCreate, {
-        'type': 'm.space',
-      });
-      applyOptimisticRoomState(club, EventTypes.SpaceChild, {
-        'via': ['example.org'],
-      }, stateKey: crew.id);
+        'not name it back', () async {
+      final crew = await namedRoom(client, '!crew:example.org', 'Belay crew');
+      final club = buildTestRoom(client, id: '!club:example.org');
+      await syncRoom(
+        club,
+        state: [
+          roomState(club, EventTypes.RoomName, {'name': 'Climbing club'}),
+          roomState(club, EventTypes.RoomCreate, {'type': 'm.space'}),
+          roomState(club, EventTypes.SpaceChild, {
+            'via': ['example.org'],
+          }, stateKey: crew.id),
+        ],
+      );
 
       final targets = shareTargets([crew, club], englishLocalizations);
 
@@ -134,33 +163,35 @@ void main() {
         target.room.id,
     ];
 
-    test('matches the display name case-insensitively', () {
+    test('matches the display name case-insensitively', () async {
       final rooms = [
-        namedRoom(client, '!a:example.org', 'Alice'),
-        namedRoom(client, '!b:example.org', 'Bob'),
+        await namedRoom(client, '!a:example.org', 'Alice'),
+        await namedRoom(client, '!b:example.org', 'Bob'),
       ];
       expect(matching(rooms, ' aLi '), ['!a:example.org']);
       expect(matching(rooms, 'zzz'), isEmpty);
     });
 
-    test('an empty search keeps every target', () {
+    test('an empty search keeps every target', () async {
       final rooms = [
-        namedRoom(client, '!a:example.org', 'Alice'),
-        namedRoom(client, '!b:example.org', 'Bob'),
+        await namedRoom(client, '!a:example.org', 'Alice'),
+        await namedRoom(client, '!b:example.org', 'Bob'),
       ];
       expect(matching(rooms, '  '), ['!a:example.org', '!b:example.org']);
     });
 
-    test('matches the name shown, such as whom a new chat waits on', () {
-      final waiting = buildTestRoom(client, id: '!w:example.org')
-        ..membership = Membership.join;
-      applyOptimisticRoomState(waiting, EventTypes.RoomMember, {
-        'membership': 'join',
-      }, stateKey: '@me:example.org');
-      applyOptimisticRoomState(waiting, EventTypes.RoomMember, {
-        'membership': 'invite',
-        'displayname': 'Zed Smith',
-      }, stateKey: '@zed:example.org');
+    test('matches the name shown, such as whom a new chat waits on', () async {
+      final waiting = buildTestRoom(client, id: '!w:example.org');
+      await syncRoom(
+        waiting,
+        state: [
+          User('@me:example.org', membership: 'join', room: waiting),
+          roomState(waiting, EventTypes.RoomMember, {
+            'membership': 'invite',
+            'displayname': 'Zed Smith',
+          }, stateKey: '@zed:example.org'),
+        ],
+      );
       final target = shareTargets([waiting], englishLocalizations).single;
 
       expect(target.title, '@zed');
@@ -185,8 +216,8 @@ void main() {
 
   testWidgets('tapping a chat picks it', (tester) async {
     client.rooms = [
-      namedRoom(client, '!a:example.org', 'Alice'),
-      namedRoom(client, '!b:example.org', 'Bob'),
+      await namedRoom(client, '!a:example.org', 'Alice'),
+      await namedRoom(client, '!b:example.org', 'Bob'),
     ];
     Room? picked;
     await pumpPicker(tester, onPick: (room) => picked = room);
@@ -198,8 +229,8 @@ void main() {
 
   testWidgets('searching narrows the list', (tester) async {
     client.rooms = [
-      namedRoom(client, '!a:example.org', 'Alice'),
-      namedRoom(client, '!b:example.org', 'Bob'),
+      await namedRoom(client, '!a:example.org', 'Alice'),
+      await namedRoom(client, '!b:example.org', 'Bob'),
     ];
     await pumpPicker(tester);
 
@@ -211,7 +242,7 @@ void main() {
   });
 
   testWidgets('no matches shows a calm empty line', (tester) async {
-    client.rooms = [namedRoom(client, '!a:example.org', 'Alice')];
+    client.rooms = [await namedRoom(client, '!a:example.org', 'Alice')];
     await pumpPicker(tester);
 
     await tester.enterText(find.byType(TextField), 'nobody');

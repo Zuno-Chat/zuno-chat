@@ -23,12 +23,12 @@ const _me = '@me:example.org';
 const _alice = '@alice:example.org';
 const _bob = '@bob:example.org';
 
-void _shareRoom(Client client, List<String> members) {
+Future<void> _shareRoom(Client client, List<String> members) {
   final room = buildTestRoom(client);
-  for (final id in members) {
-    room.setState(User(id, membership: 'join', room: room));
-  }
-  client.rooms.add(room);
+  return syncRoom(
+    room,
+    state: [for (final id in members) User(id, membership: 'join', room: room)],
+  );
 }
 
 void main() {
@@ -45,7 +45,7 @@ void main() {
     prefs = await SharedPreferences.getInstance();
     known = KnownDevicesStore(prefs);
     client = buildTestClient(userId: _me, deviceId: 'THIS');
-    _shareRoom(client, [_me, _alice, _bob]);
+    await _shareRoom(client, [_me, _alice, _bob]);
   });
 
   Future<ProviderContainer> watching() async {
@@ -378,7 +378,7 @@ void main() {
 
     test('signed out, nothing is looked at', () async {
       client = buildTestClient(deviceId: 'THIS');
-      _shareRoom(client, [_alice]);
+      await _shareRoom(client, [_alice]);
       setTestDevices(client, _alice, {'A1': null});
 
       final container = await watching();

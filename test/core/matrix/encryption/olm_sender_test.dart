@@ -60,7 +60,8 @@ void main() {
   });
 
   test('a blocked device has no verified sender', () {
-    client.userDeviceKeys['@alex:x']!.deviceKeys['PHONE']!.blocked = true;
+    client.userDeviceKeys['@alex:x']!.deviceKeys['PHONE'] =
+        storedTestDeviceKeys(client, '@alex:x', 'PHONE', blocked: true);
 
     expect(olmSenderDevice(client, fromAlex(senderKey: 'curve-PHONE')), isNull);
   });

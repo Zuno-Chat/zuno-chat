@@ -53,19 +53,17 @@ void main() {
   Map<String, Object?> lastShowArgs() =>
       (callStyle.lastShow.arguments as Map).cast<String, Object?>();
 
-  void addCaller(String displayName, {String? avatarUrl}) => room.setState(
-    buildTestEvent(
-      room,
-      eventId: r'$bob-member',
-      senderId: '@bob:example.org',
-      type: EventTypes.RoomMember,
-      stateKey: '@bob:example.org',
-      content: {
-        'membership': 'join',
-        'displayname': displayName,
-        'avatar_url': ?avatarUrl,
-      },
-    ),
+  Future<void> addCaller(String displayName, {String? avatarUrl}) => syncRoom(
+    room,
+    state: [
+      User(
+        '@bob:example.org',
+        membership: 'join',
+        displayName: displayName,
+        avatarUrl: avatarUrl,
+        room: room,
+      ),
+    ],
   );
 
   void markDirect() => client.accountData['m.direct'] = BasicEvent(
@@ -75,28 +73,22 @@ void main() {
     },
   );
 
-  void setRoomState(String type, Map<String, Object?> content) => room.setState(
-    buildTestEvent(
-      room,
-      eventId: '\$$type',
-      senderId: '@bob:example.org',
-      type: type,
-      stateKey: '',
-      content: content,
-    ),
-  );
+  StrippedStateEvent stateFromBob(String type, Map<String, Object?> content) =>
+      roomState(room, type, content, senderId: '@bob:example.org');
 
-  void nameRoom(String name, {String? avatarUrl}) {
-    setRoomState(EventTypes.RoomName, {'name': name});
-    if (avatarUrl != null) {
-      setRoomState(EventTypes.RoomAvatar, {'url': avatarUrl});
-    }
-  }
+  Future<void> nameRoom(String name, {String? avatarUrl}) => syncRoom(
+    room,
+    state: [
+      stateFromBob(EventTypes.RoomName, {'name': name}),
+      if (avatarUrl != null)
+        stateFromBob(EventTypes.RoomAvatar, {'url': avatarUrl}),
+    ],
+  );
 
   test('rings a one-to-one call with the caller\'s display name when the room '
       'knows it', () async {
     markDirect();
-    addCaller('Bob Jones');
+    await addCaller('Bob Jones');
 
     await postRingNotification(call());
 
@@ -114,8 +106,8 @@ void main() {
 
   test('rings a group call under the group\'s name, never the '
       'caller\'s', () async {
-    addCaller('Bob Jones');
-    nameRoom('Weekend hike');
+    await addCaller('Bob Jones');
+    await nameRoom('Weekend hike');
 
     await postRingNotification(call());
 
@@ -125,7 +117,7 @@ void main() {
 
   test('rings a group call from a caller the room does not know with the '
       'call kind on its second line', () async {
-    nameRoom('Weekend hike');
+    await nameRoom('Weekend hike');
 
     await postRingNotification(call());
 
@@ -134,7 +126,7 @@ void main() {
   });
 
   test('rings on the group call channel for a non-direct room', () async {
-    addCaller('Bob');
+    await addCaller('Bob');
 
     await postRingNotification(call());
 
@@ -144,7 +136,7 @@ void main() {
   test('says under a one-to-one caller whether it is a voice or a video '
       'call', () async {
     markDirect();
-    addCaller('Bob');
+    await addCaller('Bob');
 
     await postRingNotification(call(kind: CallKind.video));
     expect(lastShowArgs()['text'], 'Incoming video call');
@@ -174,7 +166,7 @@ void main() {
   });
 
   test('carries the room and call an action will need', () async {
-    addCaller('Bob');
+    await addCaller('Bob');
 
     await postRingNotification(call());
 
@@ -186,7 +178,7 @@ void main() {
   test(
     'does not fetch an avatar on the push path (allowNetwork: false)',
     () async {
-      addCaller('Bob', avatarUrl: 'mxc://example.org/bob-avatar');
+      await addCaller('Bob', avatarUrl: 'mxc://example.org/bob-avatar');
 
       await postRingNotification(call());
 
@@ -221,7 +213,7 @@ void main() {
     client = servingAvatars(requested, bytes);
     room = buildTestRoom(client);
     markDirect();
-    addCaller('Bob', avatarUrl: 'mxc://example.org/bob-avatar');
+    await addCaller('Bob', avatarUrl: 'mxc://example.org/bob-avatar');
 
     await postRingNotification(call(), allowNetwork: true);
 
@@ -235,8 +227,8 @@ void main() {
     final requested = <String>[];
     client = servingAvatars(requested, bytes);
     room = buildTestRoom(client);
-    addCaller('Bob', avatarUrl: 'mxc://example.org/bob-avatar');
-    nameRoom('Weekend hike', avatarUrl: 'mxc://example.org/hike-avatar');
+    await addCaller('Bob', avatarUrl: 'mxc://example.org/bob-avatar');
+    await nameRoom('Weekend hike', avatarUrl: 'mxc://example.org/hike-avatar');
 
     await postRingNotification(call(), allowNetwork: true);
 

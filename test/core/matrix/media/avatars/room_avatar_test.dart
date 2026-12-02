@@ -43,6 +43,7 @@ void main() {
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
     room = buildTestRoom(client);
+    client.rooms.add(room);
   });
 
   test('uploads, sets the state and shows the new avatar at once', () async {
@@ -59,16 +60,20 @@ void main() {
   });
 
   test('removing clears the state and the avatar at once', () async {
-    room.setState(
-      buildTestEvent(
-        room,
-        eventId: r'$avatar',
-        senderId: '@me:example.org',
-        type: EventTypes.RoomAvatar,
-        stateKey: '',
-        content: {'url': 'mxc://example.org/old'},
-      ),
+    await syncRoom(
+      room,
+      state: [
+        buildTestEvent(
+          room,
+          eventId: r'$avatar',
+          senderId: '@me:example.org',
+          type: EventTypes.RoomAvatar,
+          stateKey: '',
+          content: {'url': 'mxc://example.org/old'},
+        ),
+      ],
     );
+    expect(room.avatar.toString(), 'mxc://example.org/old');
 
     await setRoomAvatar(room, null);
 

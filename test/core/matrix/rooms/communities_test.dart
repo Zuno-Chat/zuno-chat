@@ -12,81 +12,88 @@ import '../../../helpers/fake_matrix.dart';
 
 const _me = '@me:example.org';
 
-void nameParent(Room room, String parentId) => room.setState(
-  buildTestEvent(
-    room,
-    eventId: '\$parent-${room.id}-$parentId',
-    senderId: _me,
-    type: EventTypes.SpaceParent,
-    stateKey: parentId,
-    content: {
-      'via': ['example.org'],
-    },
-  ),
+Future<void> nameParent(Room room, String parentId) =>
+    syncRoom(room, state: [_parentEvent(room, parentId)]);
+
+Event _parentEvent(Room room, String parentId) => buildTestEvent(
+  room,
+  eventId: '\$parent-${room.id}-$parentId',
+  senderId: _me,
+  type: EventTypes.SpaceParent,
+  stateKey: parentId,
+  content: {
+    'via': ['example.org'],
+  },
 );
 
-Room addSpace(
+Future<Room> addSpace(
   Client client,
   String id, {
   List<String> children = const [],
   Membership membership = Membership.join,
   bool named = true,
-}) {
-  final room = buildTestRoom(client, id: id)..membership = membership;
-  room.setState(
-    buildTestEvent(
-      room,
-      eventId: '\$create-$id',
-      senderId: _me,
-      type: EventTypes.RoomCreate,
-      stateKey: '',
-      content: {'type': 'm.space'},
-      originServerTs: DateTime(2026, 1, 1),
-    ),
-  );
-  for (final child in children) {
-    room.setState(
+}) async {
+  final room = buildTestRoom(client, id: id, membership: membership);
+  await syncRoom(
+    room,
+    state: [
       buildTestEvent(
         room,
-        eventId: '\$child-$id-$child',
+        eventId: '\$create-$id',
         senderId: _me,
-        type: EventTypes.SpaceChild,
-        stateKey: child,
-        content: {
-          'via': ['example.org'],
-        },
+        type: EventTypes.RoomCreate,
+        stateKey: '',
+        content: {'type': 'm.space'},
+        originServerTs: DateTime(2026, 1, 1),
       ),
-    );
+      for (final child in children)
+        buildTestEvent(
+          room,
+          eventId: '\$child-$id-$child',
+          senderId: _me,
+          type: EventTypes.SpaceChild,
+          stateKey: child,
+          content: {
+            'via': ['example.org'],
+          },
+        ),
+    ],
+  );
+  for (final child in children) {
     final listed = client.getRoomById(child);
-    if (named && listed != null) nameParent(listed, id);
+    if (named && listed != null) await nameParent(listed, id);
   }
-  client.rooms.add(room);
   return room;
 }
 
-Room addRoom(
+Future<Room> addRoom(
   Client client,
   String id, {
   DateTime? at,
   int unread = 0,
   Membership membership = Membership.join,
   List<String> parents = const [],
-}) {
-  final room = buildTestRoom(client, id: id, notificationCount: unread)
-    ..membership = membership;
-  for (final parent in parents) {
-    nameParent(room, parent);
-  }
-  if (at != null) {
-    room.lastEvent = buildTestEvent(
-      room,
-      eventId: '\$msg-$id',
-      senderId: '@bob:example.org',
-      content: {'msgtype': 'm.text', 'body': 'hi'},
-      originServerTs: at,
-    );
-  }
-  client.rooms.add(room);
+}) async {
+  final room = buildTestRoom(
+    client,
+    id: id,
+    notificationCount: unread,
+    membership: membership,
+  );
+  await syncRoom(
+    room,
+    state: [for (final parent in parents) _parentEvent(room, parent)],
+    timeline: [
+      if (at != null)
+        buildTestEvent(
+          room,
+          eventId: '\$msg-$id',
+          senderId: '@bob:example.org',
+          content: {'msgtype': 'm.text', 'body': 'hi'},
+          originServerTs: at,
+        ),
+    ],
+  );
   return room;
 }
 
@@ -126,10 +133,10 @@ void main() {
   setUp(() => client = buildTestClient(userId: _me));
 
   group('communityRooms', () {
-    test('lists the joined rooms of a community, newest first', () {
-      final old = addRoom(client, '!old:example.org', at: at(9));
-      final recent = addRoom(client, '!recent:example.org', at: at(12));
-      final community = addSpace(
+    test('lists the joined rooms of a community, newest first', () async {
+      final old = await addRoom(client, '!old:example.org', at: at(9));
+      final recent = await addRoom(client, '!recent:example.org', at: at(12));
+      final community = await addSpace(
         client,
         '!club:example.org',
         children: [old.id, recent.id],
@@ -139,16 +146,16 @@ void main() {
     });
 
     test('leaves out rooms not joined, direct chats and other '
-        'communities', () {
-      final invited = addRoom(
+        'communities', () async {
+      final invited = await addRoom(
         client,
         '!invited:example.org',
         membership: Membership.invite,
       );
-      final direct = addRoom(client, '!dm:example.org', at: at(10));
+      final direct = await addRoom(client, '!dm:example.org', at: at(10));
       makeDirect(client, direct);
-      final nested = addSpace(client, '!nested:example.org');
-      final community = addSpace(
+      final nested = await addSpace(client, '!nested:example.org');
+      final community = await addSpace(
         client,
         '!club:example.org',
         children: [invited.id, direct.id, nested.id, '!unknown:example.org'],
@@ -157,23 +164,30 @@ void main() {
       expect(communityRooms(community), isEmpty);
     });
 
-    test('a room the community removed no longer counts as in it', () {
-      final gear = addRoom(
+    test('a room the community removed no longer counts as in it', () async {
+      final gear = await addRoom(
         client,
         '!gear:example.org',
         at: at(10),
         parents: ['!club:example.org'],
       );
-      final club = addSpace(client, '!club:example.org', children: [gear.id]);
-      club.setState(
-        buildTestEvent(
-          club,
-          eventId: r'$removed',
-          senderId: _me,
-          type: EventTypes.SpaceChild,
-          stateKey: gear.id,
-          content: {},
-        ),
+      final club = await addSpace(
+        client,
+        '!club:example.org',
+        children: [gear.id],
+      );
+      await syncRoom(
+        club,
+        state: [
+          buildTestEvent(
+            club,
+            eventId: r'$removed',
+            senderId: _me,
+            type: EventTypes.SpaceChild,
+            stateKey: gear.id,
+            content: {},
+          ),
+        ],
       );
 
       expect(communityRooms(club), isEmpty);
@@ -182,9 +196,9 @@ void main() {
       expect(communitiesOf(gear), isEmpty);
     });
 
-    test('includes a room it lists that does not name it back', () {
-      final lounge = addRoom(client, '!lounge:example.org', at: at(10));
-      final hq = addSpace(
+    test('includes a room it lists that does not name it back', () async {
+      final lounge = await addRoom(client, '!lounge:example.org', at: at(10));
+      final hq = await addSpace(
         client,
         '!hq:example.org',
         children: [lounge.id],
@@ -197,11 +211,15 @@ void main() {
 
   group('arrangeHome', () {
     test('chats keep their order and leave out communities and their '
-        'rooms', () {
-      final sam = addRoom(client, '!sam:example.org', at: at(12));
-      final gear = addRoom(client, '!gear:example.org', at: at(11));
-      final mom = addRoom(client, '!mom:example.org', at: at(10));
-      final club = addSpace(client, '!club:example.org', children: [gear.id]);
+        'rooms', () async {
+      final sam = await addRoom(client, '!sam:example.org', at: at(12));
+      final gear = await addRoom(client, '!gear:example.org', at: at(11));
+      final mom = await addRoom(client, '!mom:example.org', at: at(10));
+      final club = await addSpace(
+        client,
+        '!club:example.org',
+        children: [gear.id],
+      );
 
       final layout = arrangeHome([sam, gear, mom, club]);
 
@@ -211,12 +229,20 @@ void main() {
     });
 
     test('communities are ordered by their newest room, or their own '
-        'creation without one', () {
-      final old = addRoom(client, '!old:example.org', at: at(8));
-      final recent = addRoom(client, '!recent:example.org', at: at(12));
-      final quiet = addSpace(client, '!quiet:example.org');
-      final slow = addSpace(client, '!slow:example.org', children: [old.id]);
-      final busy = addSpace(client, '!busy:example.org', children: [recent.id]);
+        'creation without one', () async {
+      final old = await addRoom(client, '!old:example.org', at: at(8));
+      final recent = await addRoom(client, '!recent:example.org', at: at(12));
+      final quiet = await addSpace(client, '!quiet:example.org');
+      final slow = await addSpace(
+        client,
+        '!slow:example.org',
+        children: [old.id],
+      );
+      final busy = await addSpace(
+        client,
+        '!busy:example.org',
+        children: [recent.id],
+      );
 
       expect(arrangeHome([old, recent, quiet, slow, busy]).communities, [
         busy,
@@ -225,13 +251,13 @@ void main() {
       ]);
     });
 
-    test('invitations are split between the two tabs', () {
-      final invitedRoom = addRoom(
+    test('invitations are split between the two tabs', () async {
+      final invitedRoom = await addRoom(
         client,
         '!invited:example.org',
         membership: Membership.invite,
       );
-      final invitedSpace = addSpace(
+      final invitedSpace = await addSpace(
         client,
         '!other:example.org',
         membership: Membership.invite,
@@ -246,13 +272,13 @@ void main() {
     });
 
     test('an invitation to a room this person asked to join stays out of '
-        'sight while Zuno joins it', () {
-      final asked = addRoom(
+        'sight while Zuno joins it', () async {
+      final asked = await addRoom(
         client,
         '!asked:example.org',
         membership: Membership.invite,
       );
-      final other = addRoom(
+      final other = await addRoom(
         client,
         '!other:example.org',
         membership: Membership.invite,
@@ -264,10 +290,14 @@ void main() {
       expect(layout.hasUnreadChats(const {}), isTrue);
     });
 
-    test('a direct chat listed in a community stays in chats', () {
-      final direct = addRoom(client, '!dm:example.org', at: at(9));
+    test('a direct chat listed in a community stays in chats', () async {
+      final direct = await addRoom(client, '!dm:example.org', at: at(9));
       makeDirect(client, direct);
-      final club = addSpace(client, '!club:example.org', children: [direct.id]);
+      final club = await addSpace(
+        client,
+        '!club:example.org',
+        children: [direct.id],
+      );
 
       final layout = arrangeHome([direct, club]);
 
@@ -276,9 +306,9 @@ void main() {
     });
 
     test('a room a community lists shows under it even when the room does '
-        'not name it back', () {
-      final lounge = addRoom(client, '!lounge:example.org', at: at(9));
-      final hq = addSpace(
+        'not name it back', () async {
+      final lounge = await addRoom(client, '!lounge:example.org', at: at(9));
+      final hq = await addSpace(
         client,
         '!hq:example.org',
         children: [lounge.id],
@@ -291,14 +321,14 @@ void main() {
       expect(layout.communityRooms[hq.id], [lounge]);
     });
 
-    test('a room whose community has not listed it stays in chats', () {
-      final gear = addRoom(
+    test('a room whose community has not listed it stays in chats', () async {
+      final gear = await addRoom(
         client,
         '!gear:example.org',
         at: at(9),
         parents: ['!club:example.org'],
       );
-      final club = addSpace(client, '!club:example.org');
+      final club = await addSpace(client, '!club:example.org');
 
       final layout = arrangeHome([gear, club]);
 
@@ -306,10 +336,10 @@ void main() {
       expect(layout.communityRooms[club.id], isEmpty);
     });
 
-    test('a room in two communities shows under both', () {
-      final shared = addRoom(client, '!shared:example.org', at: at(9));
-      final a = addSpace(client, '!a:example.org', children: [shared.id]);
-      final b = addSpace(client, '!b:example.org', children: [shared.id]);
+    test('a room in two communities shows under both', () async {
+      final shared = await addRoom(client, '!shared:example.org', at: at(9));
+      final a = await addSpace(client, '!a:example.org', children: [shared.id]);
+      final b = await addSpace(client, '!b:example.org', children: [shared.id]);
 
       final layout = arrangeHome([shared, a, b]);
 
@@ -319,10 +349,14 @@ void main() {
     });
 
     group('unread', () {
-      test('nothing unread marks neither tab', () {
-        final sam = addRoom(client, '!sam:example.org', at: at(9));
-        final gear = addRoom(client, '!gear:example.org', at: at(9));
-        final club = addSpace(client, '!club:example.org', children: [gear.id]);
+      test('nothing unread marks neither tab', () async {
+        final sam = await addRoom(client, '!sam:example.org', at: at(9));
+        final gear = await addRoom(client, '!gear:example.org', at: at(9));
+        final club = await addSpace(
+          client,
+          '!club:example.org',
+          children: [gear.id],
+        );
 
         final layout = arrangeHome([sam, gear, club]);
 
@@ -330,8 +364,13 @@ void main() {
         expect(layout.hasUnreadCommunities(const {}), isFalse);
       });
 
-      test('an unread chat marks chats only', () {
-        final sam = addRoom(client, '!sam:example.org', at: at(9), unread: 2);
+      test('an unread chat marks chats only', () async {
+        final sam = await addRoom(
+          client,
+          '!sam:example.org',
+          at: at(9),
+          unread: 2,
+        );
 
         final layout = arrangeHome([sam]);
 
@@ -339,9 +378,18 @@ void main() {
         expect(layout.hasUnreadCommunities(const {}), isFalse);
       });
 
-      test('an unread room in a community marks communities only', () {
-        final gear = addRoom(client, '!gear:example.org', at: at(9), unread: 1);
-        final club = addSpace(client, '!club:example.org', children: [gear.id]);
+      test('an unread room in a community marks communities only', () async {
+        final gear = await addRoom(
+          client,
+          '!gear:example.org',
+          at: at(9),
+          unread: 1,
+        );
+        final club = await addSpace(
+          client,
+          '!club:example.org',
+          children: [gear.id],
+        );
 
         final layout = arrangeHome([gear, club]);
 
@@ -349,26 +397,36 @@ void main() {
         expect(layout.hasUnreadCommunities(const {}), isTrue);
       });
 
-      test('a call correction that clears the count clears the mark', () {
-        final sam = addRoom(client, '!sam:example.org', at: at(9), unread: 1);
+      test('a call correction that clears the count clears the mark', () async {
+        final sam = await addRoom(
+          client,
+          '!sam:example.org',
+          at: at(9),
+          unread: 1,
+        );
 
         expect(arrangeHome([sam]).hasUnreadChats({sam.id: 1}), isFalse);
       });
 
-      test('a muted room marks nothing', () {
-        final sam = addRoom(client, '!sam:example.org', at: at(9), unread: 3);
+      test('a muted room marks nothing', () async {
+        final sam = await addRoom(
+          client,
+          '!sam:example.org',
+          at: at(9),
+          unread: 3,
+        );
         mute(client, sam);
 
         expect(arrangeHome([sam]).hasUnreadChats(const {}), isFalse);
       });
 
-      test('an invitation marks its tab', () {
-        final room = addRoom(
+      test('an invitation marks its tab', () async {
+        final room = await addRoom(
           client,
           '!invited:example.org',
           membership: Membership.invite,
         );
-        final space = addSpace(
+        final space = await addSpace(
           client,
           '!other:example.org',
           membership: Membership.invite,
@@ -381,8 +439,8 @@ void main() {
   });
 
   group('communitiesOf', () {
-    test('names the joined communities that list the room', () {
-      final room = addRoom(
+    test('names the joined communities that list the room', () async {
+      final room = await addRoom(
         client,
         '!gear:example.org',
         parents: [
@@ -391,15 +449,19 @@ void main() {
           '!invited:example.org',
         ],
       );
-      final club = addSpace(client, '!club:example.org', children: [room.id]);
-      final hq = addSpace(
+      final club = await addSpace(
+        client,
+        '!club:example.org',
+        children: [room.id],
+      );
+      final hq = await addSpace(
         client,
         '!hq:example.org',
         children: [room.id],
         named: false,
       );
-      addSpace(client, '!other:example.org');
-      addSpace(
+      await addSpace(client, '!other:example.org');
+      await addSpace(
         client,
         '!invited:example.org',
         children: [room.id],
@@ -411,14 +473,18 @@ void main() {
   });
 
   group('mutualCommunitiesOf', () {
-    test('names only the communities the room names back', () {
-      final room = addRoom(
+    test('names only the communities the room names back', () async {
+      final room = await addRoom(
         client,
         '!gear:example.org',
         parents: ['!club:example.org'],
       );
-      final club = addSpace(client, '!club:example.org', children: [room.id]);
-      addSpace(
+      final club = await addSpace(
+        client,
+        '!club:example.org',
+        children: [room.id],
+      );
+      await addSpace(
         client,
         '!mallory:example.org',
         children: [room.id],
@@ -428,64 +494,74 @@ void main() {
       expect(mutualCommunitiesOf(room), [club]);
     });
 
-    test('a community listing a room that does not name it grants nothing', () {
-      final room = addRoom(client, '!gear:example.org');
-      addSpace(
-        client,
-        '!mallory:example.org',
-        children: [room.id],
-        named: false,
-      );
+    test(
+      'a community listing a room that does not name it grants nothing',
+      () async {
+        final room = await addRoom(client, '!gear:example.org');
+        await addSpace(
+          client,
+          '!mallory:example.org',
+          children: [room.id],
+          named: false,
+        );
 
-      expect(mutualCommunitiesOf(room), isEmpty);
-    });
+        expect(mutualCommunitiesOf(room), isEmpty);
+      },
+    );
   });
 
   group('roomsLeavingWith', () {
-    test('takes the rooms no other joined community holds', () {
-      final only = addRoom(
+    test('takes the rooms no other joined community holds', () async {
+      final only = await addRoom(
         client,
         '!only:example.org',
         at: at(10),
         parents: ['!club:example.org'],
       );
-      final shared = addRoom(
+      final shared = await addRoom(
         client,
         '!shared:example.org',
         at: at(9),
         parents: ['!club:example.org', '!other:example.org'],
       );
-      final club = addSpace(
+      final club = await addSpace(
         client,
         '!club:example.org',
         children: [only.id, shared.id],
       );
-      addSpace(client, '!other:example.org', children: [shared.id]);
+      await addSpace(client, '!other:example.org', children: [shared.id]);
 
       expect(roomsLeavingWith(club), [only]);
     });
 
-    test('takes a room the community lists that does not name it back', () {
-      final lounge = addRoom(client, '!lounge:example.org', at: at(10));
-      final hq = addSpace(
-        client,
-        '!hq:example.org',
-        children: [lounge.id],
-        named: false,
-      );
+    test(
+      'takes a room the community lists that does not name it back',
+      () async {
+        final lounge = await addRoom(client, '!lounge:example.org', at: at(10));
+        final hq = await addSpace(
+          client,
+          '!hq:example.org',
+          children: [lounge.id],
+          named: false,
+        );
 
-      expect(roomsLeavingWith(hq), [lounge]);
-    });
+        expect(roomsLeavingWith(hq), [lounge]);
+      },
+    );
 
-    test('another community listing the room keeps it', () {
-      final gear = addRoom(
+    test('another community listing the room keeps it', () async {
+      final gear = await addRoom(
         client,
         '!gear:example.org',
         at: at(10),
         parents: ['!club:example.org'],
       );
-      final club = addSpace(client, '!club:example.org', children: [gear.id]);
-      final hq = addSpace(
+      final club = await addSpace(
+        client,
+        '!club:example.org',
+        children: [gear.id],
+      );
+      final hq = await addSpace(
         client,
         '!hq:example.org',
         children: [gear.id],
@@ -550,15 +626,7 @@ void main() {
 
     Future<void> arrive(String id) async {
       await Future<void>.delayed(Duration.zero);
-      client.rooms.add(
-        buildTestRoom(client, id: id)..membership = Membership.join,
-      );
-      client.onSync.add(
-        SyncUpdate(
-          nextBatch: 'next',
-          rooms: RoomsUpdate(join: {id: JoinedRoomUpdate()}),
-        ),
-      );
+      await syncRoom(buildTestRoom(client, id: id));
       await Future<void>.delayed(Duration.zero);
       client.onSyncStatus.add(SyncStatusUpdate(SyncStatus.finished));
     }
@@ -586,7 +654,7 @@ void main() {
     test('a new community room is only handed back once the sync brings '
         'it', () async {
       client.rooms.removeWhere((room) => room.id == '!new:example.org');
-      final club = addSpace(client, '!club:example.org');
+      final club = await addSpace(client, '!club:example.org');
       var done = false;
       final created = createCommunityRoom(
         club,
@@ -633,7 +701,7 @@ void main() {
 
     test('a room made inside a community is encrypted, open to its members '
         'and added to it', () async {
-      final club = addSpace(client, '!club:example.org');
+      final club = await addSpace(client, '!club:example.org');
 
       final id = await createCommunityRoom(club, name: 'Gear swap');
 
@@ -695,7 +763,7 @@ void main() {
     ]) {
       test('a ${access.label} room in a community uses ${rule['join_rule']} '
           'and is still added to it', () async {
-        final club = addSpace(client, '!club:example.org');
+        final club = await addSpace(client, '!club:example.org');
 
         final id = await createCommunityRoom(
           club,
@@ -721,7 +789,7 @@ void main() {
 
     test('a room that could not be added to its community says so and '
         'keeps its ID', () async {
-      final club = addSpace(client, '!club:example.org');
+      final club = await addSpace(client, '!club:example.org');
       respond = (request) => request.url.path.contains('/state/')
           ? http.Response(
               jsonEncode({'errcode': 'M_FORBIDDEN', 'error': 'no'}),
@@ -744,24 +812,24 @@ void main() {
 
     test('leaving a community leaves the rooms only it holds, then the '
         'community', () async {
-      final only = addRoom(
+      final only = await addRoom(
         client,
         '!only:example.org',
         at: at(10),
         parents: ['!club:example.org'],
       );
-      final shared = addRoom(
+      final shared = await addRoom(
         client,
         '!shared:example.org',
         at: at(9),
         parents: ['!club:example.org', '!other:example.org'],
       );
-      final club = addSpace(
+      final club = await addSpace(
         client,
         '!club:example.org',
         children: [only.id, shared.id],
       );
-      addSpace(client, '!other:example.org', children: [shared.id]);
+      await addSpace(client, '!other:example.org', children: [shared.id]);
 
       await leaveCommunity(club);
 
@@ -776,13 +844,17 @@ void main() {
     });
 
     test('a room that cannot be left keeps the community joined', () async {
-      final only = addRoom(
+      final only = await addRoom(
         client,
         '!only:example.org',
         at: at(10),
         parents: ['!club:example.org'],
       );
-      final club = addSpace(client, '!club:example.org', children: [only.id]);
+      final club = await addSpace(
+        client,
+        '!club:example.org',
+        children: [only.id],
+      );
       respond = (request) =>
           Uri.decodeComponent(request.url.path).contains(only.id)
           ? http.Response(

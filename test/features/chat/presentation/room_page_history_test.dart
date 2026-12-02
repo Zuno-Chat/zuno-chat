@@ -14,15 +14,15 @@ void main() {
   late StreamController<ConnectionStatus> status;
   late RoomPageHarness harness;
 
-  setUp(() {
+  setUp(() async {
     status = StreamController<ConnectionStatus>.broadcast();
     addTearDown(status.close);
-    harness = RoomPageHarness(
+    harness = await RoomPageHarness.create(
       overrides: [
         connectionStatusProvider.overrideWith((ref) => status.stream),
       ],
+      prevBatch: 'older',
     );
-    harness.room.prev_batch = 'older';
     harness.respond = (request) {
       if (request.url.path.endsWith('/messages')) {
         throw http.ClientException('Failed host lookup');

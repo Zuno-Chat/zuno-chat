@@ -20,7 +20,7 @@ void main() {
     bool remoteCamera = false,
   }) async {
     final session = FakeCallSession(
-      room: CallPageHarness.buildRoom(),
+      room: await CallPageHarness.buildRoom(),
       kind: kind,
     );
     await harness.open(session);
@@ -218,11 +218,11 @@ void main() {
         tester,
         capabilities: androidCapabilities,
       );
-      await harness.showChat();
       final session = FakeCallSession(
-        room: CallPageHarness.buildRoom(),
+        room: await CallPageHarness.buildRoom(),
         kind: CallKind.video,
       );
+      await harness.showChat();
       harness.pushCall(session);
       session.engine.participants = [
         localParticipant(camera: true),

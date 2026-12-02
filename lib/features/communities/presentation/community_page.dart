@@ -122,7 +122,7 @@ class _CommunityPageState extends ConsumerState<CommunityPage>
   bool _holdsRoom(String roomId) => communityLists(_community, roomId);
 
   void _closeIfLeft() {
-    if (_community.membership != Membership.join) _close();
+    if (!stillJoined(_community)) _close();
   }
 
   void _close() {

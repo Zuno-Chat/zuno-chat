@@ -27,22 +27,6 @@ const _otherRoomId = '!other:example.org';
 const _callId = 'call-1';
 const _call = {'roomId': _roomId, 'callId': _callId};
 
-Room _roomNamed(String id, String name) {
-  final room = buildTestRoom(
-    buildTestClient(userId: '@me:example.org'),
-    id: id,
-  );
-  room.setState(
-    StrippedStateEvent(
-      type: EventTypes.RoomName,
-      senderId: '@me:example.org',
-      stateKey: '',
-      content: {'name': name},
-    ),
-  );
-  return room;
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -80,17 +64,21 @@ void main() {
     return container;
   }
 
-  FakeCallSession newSession({
+  Future<FakeCallSession> newSession({
     CallKind kind = CallKind.voice,
     CallSessionRole role = CallSessionRole.callee,
     Room? room,
-  }) => FakeCallSession(room: room ?? buildCallRoom(), kind: kind, role: role);
+  }) async => FakeCallSession(
+    room: room ?? await buildCallRoom(),
+    kind: kind,
+    role: role,
+  );
 
   Future<FakeCallSession> start(
     ProviderContainer container, [
     FakeCallSession? session,
   ]) async {
-    final started = session ?? newSession();
+    final started = session ?? await newSession();
     container.read(activeCallProvider.notifier).set(started);
     await pumpEventQueue();
     return started;
@@ -122,7 +110,7 @@ void main() {
           'unmuted', () async {
         final container = syncing(iosCapabilities);
 
-        final session = await start(container, newSession(kind: kind));
+        final session = await start(container, await newSession(kind: kind));
 
         expect(native.methods, ['startSystemCall']);
         expect(native.calls.single.arguments, {
@@ -136,7 +124,8 @@ void main() {
 
     test('a call already under way when syncing begins is started and '
         'reported connected', () async {
-      final session = newSession()..everHadRemote = true;
+      final session = await newSession()
+        ..everHadRemote = true;
       session.moveTo(CallSessionPhase.active);
 
       syncing(iosCapabilities, onCall: session);
@@ -330,7 +319,10 @@ void main() {
 
     test('a video call is never upgraded', () async {
       final container = syncing(iosCapabilities);
-      final session = await start(container, newSession(kind: CallKind.video));
+      final session = await start(
+        container,
+        await newSession(kind: CallKind.video),
+      );
 
       await goLive(session, [
         localParticipant(camera: true),
@@ -497,7 +489,13 @@ void main() {
       final first = await start(container);
       final second = await start(
         container,
-        newSession(room: _roomNamed(_otherRoomId, 'Book club')),
+        await newSession(
+          room: await namedRoom(
+            buildTestClient(userId: '@me:example.org'),
+            _otherRoomId,
+            'Book club',
+          ),
+        ),
       );
 
       expect(native.methods, [
@@ -545,7 +543,13 @@ void main() {
       first.endReason = CallEndReason.hungUp;
       await start(
         container,
-        newSession(room: _roomNamed(_otherRoomId, 'Book club')),
+        await newSession(
+          room: await namedRoom(
+            buildTestClient(userId: '@me:example.org'),
+            _otherRoomId,
+            'Book club',
+          ),
+        ),
       );
 
       expect(native.argsOf('endSystemCall'), [
@@ -558,7 +562,13 @@ void main() {
           'call active, its system call open', () async {
         final container = syncing(iosCapabilities);
         final first = await start(container);
-        final second = newSession(room: _roomNamed(_otherRoomId, 'Book club'));
+        final second = await newSession(
+          room: await namedRoom(
+            buildTestClient(userId: '@me:example.org'),
+            _otherRoomId,
+            'Book club',
+          ),
+        );
 
         first.end();
         if (pumpsBetween) await pumpEventQueue();

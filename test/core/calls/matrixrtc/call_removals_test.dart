@@ -14,9 +14,9 @@ const _carol = '@carol:example.org';
 void main() {
   late Room room;
 
-  setUp(() {
+  setUp(() async {
     room = buildTestRoom(buildTestClient(userId: _me));
-    setPowerLevels(room, {
+    await setPowerLevels(room, {
       'users': {_mod: 50},
     });
   });
@@ -31,16 +31,19 @@ void main() {
   });
 
   group('callRemovals', () {
-    test('a state key that is the bare user ID is not a removal', () {
-      room.setState(
-        buildTestEvent(
-          room,
-          eventId: r'$removed-bare',
-          senderId: _mod,
-          type: callRemovedEventType,
-          stateKey: _bob,
-          content: {'call_id': 'call1'},
-        ),
+    test('a state key that is the bare user ID is not a removal', () async {
+      await syncRoom(
+        room,
+        state: [
+          buildTestEvent(
+            room,
+            eventId: r'$removed-bare',
+            senderId: _mod,
+            type: callRemovedEventType,
+            stateKey: _bob,
+            content: {'call_id': 'call1'},
+          ),
+        ],
       );
 
       expect(callRemovals(room, 'call1'), isEmpty);
@@ -51,35 +54,38 @@ void main() {
     });
 
     test('a removal by someone who outranks the target names its '
-        'moderator', () {
-      setCallRemoval(room, _bob, by: _mod);
+        'moderator', () async {
+      await setCallRemoval(room, _bob, by: _mod);
 
       expect(callRemovals(room, 'call1'), {_bob: _mod});
     });
 
-    test('a removal by someone without the rank is ignored', () {
-      setCallRemoval(room, _bob, by: _carol);
+    test('a removal by someone without the rank is ignored', () async {
+      await setCallRemoval(room, _bob, by: _carol);
 
       expect(callRemovals(room, 'call1'), isEmpty);
     });
 
-    test('a removal from another call is stale and ignored', () {
-      setCallRemoval(room, _bob, by: _mod, callId: 'call0');
+    test('a removal from another call is stale and ignored', () async {
+      await setCallRemoval(room, _bob, by: _mod, callId: 'call0');
 
       expect(callRemovals(room, 'call1'), isEmpty);
       expect(callRemovals(room, 'call0'), {_bob: _mod});
     });
 
-    test('a removal naming no call is ignored', () {
-      room.setState(
-        buildTestEvent(
-          room,
-          eventId: r'$removed-bad',
-          senderId: _mod,
-          type: callRemovedEventType,
-          stateKey: callRemovedStateKey(_bob),
-          content: const {},
-        ),
+    test('a removal naming no call is ignored', () async {
+      await syncRoom(
+        room,
+        state: [
+          buildTestEvent(
+            room,
+            eventId: r'$removed-bad',
+            senderId: _mod,
+            type: callRemovedEventType,
+            stateKey: callRemovedStateKey(_bob),
+            content: const {},
+          ),
+        ],
       );
 
       expect(callRemovals(room, 'call1'), isEmpty);
@@ -97,27 +103,30 @@ void main() {
     });
 
     test('a removal seen in room state still counts after someone erases '
-        'it', () {
+        'it', () async {
       final removals = CallRemovals('call1');
-      setCallRemoval(room, _bob, by: _mod);
+      await setCallRemoval(room, _bob, by: _mod);
       expect(removals.current(room), {_bob: _mod});
 
-      room.setState(
-        buildTestEvent(
-          room,
-          eventId: r'$erased',
-          senderId: _bob,
-          type: callRemovedEventType,
-          stateKey: callRemovedStateKey(_bob),
-          content: const {},
-        ),
+      await syncRoom(
+        room,
+        state: [
+          buildTestEvent(
+            room,
+            eventId: r'$erased',
+            senderId: _bob,
+            type: callRemovedEventType,
+            stateKey: callRemovedStateKey(_bob),
+            content: const {},
+          ),
+        ],
       );
 
       expect(removals.current(room), {_bob: _mod});
     });
 
-    test('removals from room state and from the timeline both count', () {
-      setCallRemoval(room, _bob, by: _mod);
+    test('removals from room state and from the timeline both count', () async {
+      await setCallRemoval(room, _bob, by: _mod);
       final removals = CallRemovals('call1')..saw(_carol, by: _mod);
 
       expect(removals.current(room), {_bob: _mod, _carol: _mod});
@@ -125,32 +134,35 @@ void main() {
   });
 
   group('currentCallJoins', () {
-    void member(String userId, String membership) => room.setState(
-      StrippedStateEvent(
-        type: EventTypes.RoomMember,
-        senderId: userId,
-        stateKey: userId,
-        content: {'membership': membership},
-      ),
+    test(
+      'leaves out removed users and users who are out of the room',
+      () async {
+        await syncRoom(
+          room,
+          state: [
+            for (final (userId, deviceId) in [
+              (_bob, 'BOB'),
+              (_carol, 'CAROL'),
+              (_mod, 'MOD'),
+              (_me, 'ME'),
+            ])
+              callMemberEvent(
+                room,
+                userId: userId,
+                deviceId: deviceId,
+                callId: 'call1',
+              ),
+            User(_carol, membership: 'leave', room: room),
+            User(_mod, membership: 'join', room: room),
+          ],
+        );
+
+        final joins = currentCallJoins(room, 'call1', {_bob: _mod});
+
+        expect([
+          for (final join in joins) join.userId,
+        ], unorderedEquals([_mod, _me]));
+      },
     );
-
-    test('leaves out removed users and users who are out of the room', () {
-      for (final (userId, deviceId) in [
-        (_bob, 'BOB'),
-        (_carol, 'CAROL'),
-        (_mod, 'MOD'),
-        (_me, 'ME'),
-      ]) {
-        joinCall(room, userId: userId, deviceId: deviceId, callId: 'call1');
-      }
-      member(_carol, 'leave');
-      member(_mod, 'join');
-
-      final joins = currentCallJoins(room, 'call1', {_bob: _mod});
-
-      expect([
-        for (final join in joins) join.userId,
-      ], unorderedEquals([_mod, _me]));
-    });
   });
 }

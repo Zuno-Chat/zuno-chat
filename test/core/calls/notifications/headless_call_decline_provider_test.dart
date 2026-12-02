@@ -30,7 +30,7 @@ void main() {
     sent = [];
     client = buildTestClient(
       userId: '@me:x',
-      database: SendCapableFakeDatabaseApi(),
+      database: FakeDatabaseApi(),
       httpClient: FakeHttpClient((request) async {
         if (request.method == 'PUT' && request.url.path.contains('/send/')) {
           sent.add(jsonDecode(request.body) as Map<String, Object?>);

@@ -69,10 +69,7 @@ void main() {
   testWidgets('says the chat is left for good when there is one', (
     tester,
   ) async {
-    client.rooms.add(
-      buildTestRoom(client, id: '!chat:example.org')
-        ..membership = Membership.join,
-    );
+    client.rooms.add(buildTestRoom(client, id: '!chat:example.org'));
     client.accountData['m.direct'] = BasicEvent(
       type: 'm.direct',
       content: {

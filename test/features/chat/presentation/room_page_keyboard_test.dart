@@ -11,7 +11,7 @@ void main() {
   late RoomPageHarness harness;
 
   Future<void> openRoomTyping(WidgetTester tester, int messages) async {
-    harness = RoomPageHarness();
+    harness = await RoomPageHarness.create();
     harness.db.events = [
       for (var i = 0; i < messages; i++)
         harness.message(

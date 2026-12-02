@@ -295,17 +295,14 @@ void main() {
   });
 
   group('an event a reader tries to open once', () {
-    test('opens when its key is already here, mends the room\'s last '
-        'message and holds no slot', () async {
+    test('opens when its key is already here and holds no slot', () async {
       final late = LateDecryptions.of(client);
       final decrypted = collect(late.decrypted);
-      room.lastEvent = locked();
       decryption.decrypted.add(opened());
 
-      await late.tryOpen(room.lastEvent!);
+      await late.tryOpen(locked());
 
       expect(decrypted.single.body, 'hi');
-      expect(room.lastEvent?.body, 'hi');
       expect(late.watches(r'$1'), isFalse);
     });
 
@@ -342,73 +339,18 @@ void main() {
     test('a deleted message stays deleted', () async {
       final late = LateDecryptions.of(client);
       final decrypted = collect(late.decrypted);
-      room.lastEvent = locked()
-        ..setRedactionEvent(
-          buildTestEvent(
-            room,
-            eventId: r'$redaction',
-            senderId: '@a:x',
-            type: EventTypes.Redaction,
-            content: {'redacts': r'$1'},
-          ),
-        );
+      final deleted = redactedTestEvent(locked());
       decryption.decrypted.add(opened());
 
-      await late.tryOpen(room.lastEvent!);
+      await late.tryOpen(deleted);
 
       expect(decrypted, isEmpty);
-      expect(room.lastEvent?.body, isNot('hi'));
     });
 
     test('ignores a message it can already read', () async {
       await LateDecryptions.of(client).tryOpen(opened());
 
       expect(decryption.attempts, 0);
-    });
-  });
-
-  group("the room's last message", () {
-    test('becomes the opened message while it is still that locked '
-        'one', () async {
-      final late = LateDecryptions.of(client);
-      room.lastEvent = locked();
-      late.watch(room.lastEvent!);
-      await pumpEventQueue();
-
-      decryption.keyArrives(room, opens: opened());
-      await pumpEventQueue();
-
-      expect(room.lastEvent?.body, 'hi');
-    });
-
-    test('is mended for a locked message seen on the timeline', () async {
-      LateDecryptions.of(client);
-      room.lastEvent = locked();
-      client.onTimelineEvent.add(room.lastEvent!);
-      await pumpEventQueue();
-
-      decryption.keyArrives(room, opens: opened());
-      await pumpEventQueue();
-
-      expect(room.lastEvent?.body, 'hi');
-    });
-
-    test('is left alone once a newer message replaced it', () async {
-      final late = LateDecryptions.of(client);
-      late.watch(locked());
-      await pumpEventQueue();
-      final newer = buildTestEvent(
-        room,
-        eventId: r'$2',
-        senderId: '@a:x',
-        content: {'msgtype': MessageTypes.Text, 'body': 'newer'},
-      );
-      room.lastEvent = newer;
-
-      decryption.keyArrives(room, opens: opened());
-      await pumpEventQueue();
-
-      expect(room.lastEvent, same(newer));
     });
   });
 

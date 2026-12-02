@@ -117,7 +117,7 @@ void main() {
       final db = StoredMembersFakeDatabaseApi()
         ..displayNames['@test2:example.org'] = 'George';
       client = buildTestClient(userId: '@me:example.org', database: db);
-      room = buildTestRoom(client)..membership = Membership.join;
+      room = buildTestRoom(client, partial: true);
       client.rooms.add(room);
       client.accountData['m.direct'] = BasicEvent(
         type: 'm.direct',

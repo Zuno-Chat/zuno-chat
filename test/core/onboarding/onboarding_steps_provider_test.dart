@@ -93,11 +93,11 @@ void main() {
       'onboarding.shown.$_userId': ['privacy'],
     },
     AccountSecurityFacts facts = _settled,
-    void Function(Client client)? addRooms,
+    Future<void> Function(Client client)? addRooms,
     bool sentryConfigured = false,
   }) async {
     final client = buildTestClient(userId: _userId);
-    addRooms?.call(client);
+    await addRooms?.call(client);
     final container = await containerFor(
       client,
       capabilities,
@@ -203,9 +203,7 @@ void main() {
       addTearDown(syncs.close);
       computed = [];
       final client = buildTestClient(userId: _userId);
-      client.rooms.add(
-        buildTestRoom(client, id: '!chat:x')..membership = Membership.join,
-      );
+      client.rooms.add(buildTestRoom(client, id: '!chat:x'));
       final container = await containerFor(
         client,
         androidCapabilities,
@@ -293,20 +291,15 @@ void main() {
       unapprovedOtherDevices: 0,
     );
 
-    Room joined(Client client, String id, {bool community = false}) {
-      final room = buildTestRoom(client, id: id)..membership = Membership.join;
-      if (community) {
-        room.setState(
-          StrippedStateEvent(
-            type: EventTypes.RoomCreate,
-            senderId: _userId,
-            stateKey: '',
-            content: {'type': 'm.space'},
-          ),
-        );
-      }
-      client.rooms.add(room);
-      return room;
+    Future<void> joined(Client client, String id, {bool community = false}) {
+      final room = buildTestRoom(client, id: id);
+      return syncRoom(
+        room,
+        state: [
+          if (community)
+            roomState(room, EventTypes.RoomCreate, {'type': 'm.space'}),
+        ],
+      );
     }
 
     test('a community alone is not one', () async {

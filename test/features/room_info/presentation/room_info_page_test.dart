@@ -14,7 +14,6 @@ import 'package:zuno/core/l10n/l10n.dart';
 import 'package:zuno/core/matrix/client/matrix_client_provider.dart';
 import 'package:zuno/core/matrix/media/room_media_feed.dart';
 import 'package:zuno/core/matrix/rooms/membership/room_exit.dart';
-import 'package:zuno/core/matrix/rooms/optimistic_room_state.dart';
 import 'package:zuno/core/navigation/chat_route.dart';
 import 'package:zuno/core/security/security_providers.dart';
 import 'package:zuno/core/security/user_trust.dart';
@@ -65,7 +64,7 @@ void main() {
     200,
   );
 
-  setUp(() {
+  setUp(() async {
     requests = [];
     failMembers = false;
     failPushRules = false;
@@ -99,49 +98,30 @@ void main() {
         return notAMemberAnswer(request) ?? http.Response('{}', 200);
       }),
     );
-    client.setUserId('@me:example.org');
+    client.userID = '@me:example.org';
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
-    room = buildTestRoom(client)..partial = false;
-    client.rooms.add(room);
-    room.setState(
-      buildTestEvent(
-        room,
-        eventId: r'$create',
-        senderId: '@owner:example.org',
-        type: EventTypes.RoomCreate,
-        stateKey: '',
-        content: {'creator': '@owner:example.org', 'room_version': '10'},
-      ),
+    room = buildTestRoom(client);
+    await syncRoom(
+      room,
+      state: [
+        buildTestEvent(
+          room,
+          eventId: r'$create',
+          senderId: '@owner:example.org',
+          type: EventTypes.RoomCreate,
+          stateKey: '',
+          content: {'creator': '@owner:example.org', 'room_version': '10'},
+        ),
+      ],
     );
   });
 
-  void addMember(String id, String name, {String membership = 'join'}) =>
-      room.setState(
-        User(id, membership: membership, displayName: name, room: room),
-      );
+  User member(String id, String name, {String membership = 'join'}) =>
+      User(id, membership: membership, displayName: name, room: room);
 
-  void setLevels(Map<String, int> users) => room.setState(
-    buildTestEvent(
-      room,
-      eventId: r'$powerlevels',
-      senderId: '@owner:example.org',
-      type: EventTypes.RoomPowerLevels,
-      stateKey: '',
-      content: {'users': users},
-    ),
-  );
-
-  void setJoinRule(String rule) => room.setState(
-    buildTestEvent(
-      room,
-      eventId: r'$join',
-      senderId: '@owner:example.org',
-      type: EventTypes.RoomJoinRules,
-      stateKey: '',
-      content: {'join_rule': rule},
-    ),
-  );
+  Future<void> setLevels(Map<String, int> users) =>
+      setPowerLevels(room, {'users': users}, senderId: '@owner:example.org');
 
   void setDirectChatWith(String userId) =>
       client.accountData['m.direct'] = BasicEvent(
@@ -151,14 +131,19 @@ void main() {
         },
       );
 
-  void seedCrowd() {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@ann:example.org', 'Ann');
-    addMember('@ben:example.org', 'Ben');
-    addMember('@cat:example.org', 'Cat');
-    addMember('@dan:example.org', 'Dan');
-    addMember('@eve:example.org', 'Eve');
-    addMember('@zed:example.org', 'Zed');
+  Future<void> seedCrowd() async {
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@ann:example.org', 'Ann'),
+        member('@ben:example.org', 'Ben'),
+        member('@cat:example.org', 'Cat'),
+        member('@dan:example.org', 'Dan'),
+        member('@eve:example.org', 'Eve'),
+        member('@zed:example.org', 'Zed'),
+      ],
+    );
   }
 
   RoomMediaFeed mediaFeedOf(
@@ -264,9 +249,14 @@ void main() {
       scope.evaluate().map((e) => (e.widget as MemberTile).user.id);
 
   testWidgets('shows the access under the name', (tester) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@me:example.org', 'Me');
-    setJoinRule('public');
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@me:example.org', 'Me'),
+      ],
+    );
+    await setJoinRule(room, JoinRules.public);
     await pumpPage(tester);
 
     expect(find.text('Public'), findsOneWidget);
@@ -276,12 +266,17 @@ void main() {
   testWidgets(
     'lists the owner first, marked Owner, and hides roles from members',
     (tester) async {
-      addMember('@ben:example.org', 'Ben');
-      addMember('@owner:example.org', 'Olga');
-      addMember('@ann:example.org', 'Ann');
-      addMember('@me:example.org', 'Me');
-      addMember('@new:example.org', 'New', membership: 'invite');
-      setLevels({'@owner:example.org': 100, '@ben:example.org': 50});
+      await syncRoom(
+        room,
+        state: [
+          member('@ben:example.org', 'Ben'),
+          member('@owner:example.org', 'Olga'),
+          member('@ann:example.org', 'Ann'),
+          member('@me:example.org', 'Me'),
+          member('@new:example.org', 'New', membership: 'invite'),
+        ],
+      );
+      await setLevels({'@owner:example.org': 100, '@ben:example.org': 50});
       await pumpPage(tester);
 
       expect(memberIdsIn(find.byType(MemberTile)).first, '@owner:example.org');
@@ -293,7 +288,7 @@ void main() {
   );
 
   testWidgets('shows five members and a button for the rest', (tester) async {
-    seedCrowd();
+    await seedCrowd();
     await pumpPage(tester);
 
     expect(find.text('Members (7)'), findsOneWidget);
@@ -303,8 +298,13 @@ void main() {
   });
 
   testWidgets('a small room has no view-all button', (tester) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@ann:example.org', 'Ann');
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@ann:example.org', 'Ann'),
+      ],
+    );
     await pumpPage(tester);
 
     expect(find.byType(MemberTile), findsNWidgets(2));
@@ -314,7 +314,7 @@ void main() {
   testWidgets('view all opens a searchable sheet with everyone', (
     tester,
   ) async {
-    seedCrowd();
+    await seedCrowd();
     await pumpPage(tester);
 
     await tester.tap(find.text('View all members'));
@@ -336,13 +336,23 @@ void main() {
   });
 
   testWidgets('reflects room state changes without reopening', (tester) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@me:example.org', 'Me');
-    applyOptimisticRoomState(room, EventTypes.RoomName, {'name': 'Old'});
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@me:example.org', 'Me'),
+        roomState(room, EventTypes.RoomName, {'name': 'Old'}),
+      ],
+    );
     await pumpPage(tester);
     expect(find.text('Old'), findsOneWidget);
 
-    applyOptimisticRoomState(room, EventTypes.RoomName, {'name': 'New'});
+    await syncRoom(
+      room,
+      state: [
+        roomState(room, EventTypes.RoomName, {'name': 'New'}),
+      ],
+    );
     await tester.pump();
     await tester.pump();
 
@@ -353,12 +363,15 @@ void main() {
   testWidgets('shows the topic between the name and the quick actions', (
     tester,
   ) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@me:example.org', 'Me');
-    applyOptimisticRoomState(room, EventTypes.RoomName, {'name': 'Hikers'});
-    applyOptimisticRoomState(room, EventTypes.RoomTopic, {
-      'topic': 'Weekend hikes',
-    });
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@me:example.org', 'Me'),
+        roomState(room, EventTypes.RoomName, {'name': 'Hikers'}),
+        roomState(room, EventTypes.RoomTopic, {'topic': 'Weekend hikes'}),
+      ],
+    );
     await pumpPage(tester);
 
     final topicTop = tester.getTopLeft(find.text('Weekend hikes')).dy;
@@ -367,39 +380,62 @@ void main() {
   });
 
   testWidgets('a chat shows its topic too', (tester) async {
-    addMember('@ann:example.org', 'Ann');
-    addMember('@me:example.org', 'Me');
+    await syncRoom(
+      room,
+      state: [
+        member('@ann:example.org', 'Ann'),
+        member('@me:example.org', 'Me'),
+        roomState(room, EventTypes.RoomTopic, {'topic': 'Weekend hikes'}),
+      ],
+    );
     setDirectChatWith('@ann:example.org');
-    applyOptimisticRoomState(room, EventTypes.RoomTopic, {
-      'topic': 'Weekend hikes',
-    });
     await pumpPage(tester, trustStubbedIds: ['@ann:example.org']);
 
     expect(find.text('Weekend hikes'), findsOneWidget);
   });
 
   testWidgets('a blank topic shows nothing', (tester) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@me:example.org', 'Me');
-    applyOptimisticRoomState(room, EventTypes.RoomTopic, {'topic': '  \n '});
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@me:example.org', 'Me'),
+        roomState(room, EventTypes.RoomTopic, {'topic': '  \n '}),
+      ],
+    );
     await pumpPage(tester);
 
     expect(find.byType(RoomTopic), findsNothing);
   });
 
   testWidgets('shows a changed topic and hides a removed one', (tester) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@me:example.org', 'Me');
-    applyOptimisticRoomState(room, EventTypes.RoomTopic, {'topic': 'Old'});
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@me:example.org', 'Me'),
+        roomState(room, EventTypes.RoomTopic, {'topic': 'Old'}),
+      ],
+    );
     await pumpPage(tester);
 
-    applyOptimisticRoomState(room, EventTypes.RoomTopic, {'topic': 'New'});
+    await syncRoom(
+      room,
+      state: [
+        roomState(room, EventTypes.RoomTopic, {'topic': 'New'}),
+      ],
+    );
     await tester.pump();
     await tester.pump();
     expect(find.text('New'), findsOneWidget);
     expect(find.text('Old'), findsNothing);
 
-    applyOptimisticRoomState(room, EventTypes.RoomTopic, {'topic': ''});
+    await syncRoom(
+      room,
+      state: [
+        roomState(room, EventTypes.RoomTopic, {'topic': ''}),
+      ],
+    );
     await tester.pump();
     await tester.pump();
     expect(find.byType(RoomTopic), findsNothing);
@@ -408,9 +444,14 @@ void main() {
   testWidgets('separates Encrypted and the access with a bullet', (
     tester,
   ) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@me:example.org', 'Me');
-    encryptRoom(room);
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@me:example.org', 'Me'),
+      ],
+    );
+    await encryptRoom(room);
     await pumpPage(
       tester,
       trustStubbedIds: ['@owner:example.org', '@me:example.org'],
@@ -422,8 +463,13 @@ void main() {
   });
 
   testWidgets('only a direct chat has a Security section', (tester) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@me:example.org', 'Me');
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@me:example.org', 'Me'),
+      ],
+    );
     await pumpPage(tester);
     expect(find.text('Security'), findsNothing);
     expect(find.text('Not encrypted'), findsNothing);
@@ -436,9 +482,14 @@ void main() {
   testWidgets('direct chats show no Members, and the room ID to admins', (
     tester,
   ) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@me:example.org', 'Me');
-    setLevels({'@owner:example.org': 100, '@me:example.org': 100});
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@me:example.org', 'Me'),
+      ],
+    );
+    await setLevels({'@owner:example.org': 100, '@me:example.org': 100});
     setDirectChatWith('@owner:example.org');
     await pumpPage(tester);
 
@@ -448,9 +499,14 @@ void main() {
   });
 
   testWidgets('direct chats hide the room ID from a non-admin', (tester) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@me:example.org', 'Me');
-    setLevels({'@owner:example.org': 100, '@me:example.org': 0});
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@me:example.org', 'Me'),
+      ],
+    );
+    await setLevels({'@owner:example.org': 100, '@me:example.org': 0});
     setDirectChatWith('@owner:example.org');
     await pumpPage(tester);
 
@@ -461,7 +517,7 @@ void main() {
   testWidgets('media section previews the newest six with counts', (
     tester,
   ) async {
-    seedCrowd();
+    await seedCrowd();
     final feed = mediaFeedOf([
       for (var i = 0; i < 8; i++) mediaEvent('\$img$i', 'm.image'),
       mediaEvent(r'$doc', 'm.file', body: 'notes.txt'),
@@ -486,7 +542,7 @@ void main() {
   testWidgets('media section marks counts as partial while history remains', (
     tester,
   ) async {
-    seedCrowd();
+    await seedCrowd();
     final feed = mediaFeedOf(
       [for (var i = 0; i < 3; i++) mediaEvent('\$img$i', 'm.image')],
       nextBatch: 'older',
@@ -498,7 +554,7 @@ void main() {
   });
 
   testWidgets('media section says when nothing was shared', (tester) async {
-    seedCrowd();
+    await seedCrowd();
     await pumpPage(tester);
 
     expect(find.text('No media shared yet.'), findsOneWidget);
@@ -508,7 +564,7 @@ void main() {
 
   testWidgets('media previews sit right above the more row on a phone with a '
       'navigation bar', (tester) async {
-    seedCrowd();
+    await seedCrowd();
     final feed = mediaFeedOf([
       for (var i = 0; i < 3; i++) mediaEvent('\$img$i', 'm.image'),
     ]);
@@ -537,10 +593,15 @@ void main() {
   testWidgets('any member can report another from the member sheet', (
     tester,
   ) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@ann:example.org', 'Ann');
-    addMember('@me:example.org', 'Me');
-    setLevels({'@owner:example.org': 100});
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@ann:example.org', 'Ann'),
+        member('@me:example.org', 'Me'),
+      ],
+    );
+    await setLevels({'@owner:example.org': 100});
     await pumpPage(tester);
 
     await tester.tap(find.text('Ann'));
@@ -563,10 +624,15 @@ void main() {
   testWidgets('any member can block another from the member sheet', (
     tester,
   ) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@ann:example.org', 'Ann');
-    addMember('@me:example.org', 'Me');
-    setLevels({'@owner:example.org': 100});
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@ann:example.org', 'Ann'),
+        member('@me:example.org', 'Me'),
+      ],
+    );
+    await setLevels({'@owner:example.org': 100});
     final blocked = <String>[];
     await pumpPage(tester, blockPerson: (id) async => blocked.add(id));
 
@@ -584,9 +650,14 @@ void main() {
 
   testWidgets('a chat offers to block the other person, and closes once '
       'they are blocked', (tester) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@me:example.org', 'Me');
-    setLevels({'@owner:example.org': 100, '@me:example.org': 100});
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@me:example.org', 'Me'),
+      ],
+    );
+    await setLevels({'@owner:example.org': 100, '@me:example.org': 100});
     setDirectChatWith('@owner:example.org');
     final blocked = <String>[];
     await pumpPage(
@@ -607,8 +678,13 @@ void main() {
   testWidgets('the official Zuno account cannot be blocked from a chat', (
     tester,
   ) async {
-    addMember('@notices:zuno.chat', 'Zuno');
-    addMember('@me:example.org', 'Me');
+    await syncRoom(
+      room,
+      state: [
+        member('@notices:zuno.chat', 'Zuno'),
+        member('@me:example.org', 'Me'),
+      ],
+    );
     setDirectChatWith('@notices:zuno.chat');
     await pumpPage(tester);
 
@@ -618,10 +694,15 @@ void main() {
 
   testWidgets('the official Zuno account cannot be blocked from a member '
       'sheet', (tester) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@notices:zuno.chat', 'Zuno');
-    addMember('@me:example.org', 'Me');
-    setLevels({'@owner:example.org': 100});
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@notices:zuno.chat', 'Zuno'),
+        member('@me:example.org', 'Me'),
+      ],
+    );
+    await setLevels({'@owner:example.org': 100});
     await pumpPage(tester);
 
     await tester.tap(find.text('Zuno'));
@@ -632,9 +713,14 @@ void main() {
   });
 
   testWidgets('a chat offers to report the other person', (tester) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@me:example.org', 'Me');
-    setLevels({'@owner:example.org': 100, '@me:example.org': 100});
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@me:example.org', 'Me'),
+      ],
+    );
+    await setLevels({'@owner:example.org': 100, '@me:example.org': 100});
     setDirectChatWith('@owner:example.org');
     await pumpPage(tester);
 
@@ -652,8 +738,13 @@ void main() {
 
   testWidgets('a room offers no page-level block or report, only the member '
       'sheet', (tester) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@me:example.org', 'Me');
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@me:example.org', 'Me'),
+      ],
+    );
     await pumpPage(tester);
 
     expect(find.textContaining('Block'), findsNothing);
@@ -661,9 +752,14 @@ void main() {
   });
 
   testWidgets('closing the report sheet sends nothing', (tester) async {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@ann:example.org', 'Ann');
-    addMember('@me:example.org', 'Me');
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@ann:example.org', 'Ann'),
+        member('@me:example.org', 'Me'),
+      ],
+    );
     await pumpPage(tester);
 
     await tester.tap(find.text('Ann'));
@@ -679,10 +775,15 @@ void main() {
 
   testWidgets('people asking to join show to moderators under Asking to '
       'join, never among the members', (tester) async {
-    addMember('@me:example.org', 'Me');
-    addMember('@ann:example.org', 'Ann');
-    addMember('@maya:example.org', 'Maya', membership: 'knock');
-    setLevels({'@me:example.org': 50});
+    await syncRoom(
+      room,
+      state: [
+        member('@me:example.org', 'Me'),
+        member('@ann:example.org', 'Ann'),
+        member('@maya:example.org', 'Maya', membership: 'knock'),
+      ],
+    );
+    await setLevels({'@me:example.org': 50});
 
     await pumpPage(tester);
 
@@ -696,8 +797,13 @@ void main() {
     testWidgets('the call buttons start a voice or a video call', (
       tester,
     ) async {
-      addMember('@me:example.org', 'Me');
-      addMember('@ann:example.org', 'Ann');
+      await syncRoom(
+        room,
+        state: [
+          member('@me:example.org', 'Me'),
+          member('@ann:example.org', 'Ann'),
+        ],
+      );
       final started = <CallKind>[];
       await pumpPage(tester, onStartCall: started.add);
 
@@ -709,8 +815,13 @@ void main() {
     testWidgets('all four actions fit a small phone at double text size', (
       tester,
     ) async {
-      addMember('@me:example.org', 'Me');
-      addMember('@ann:example.org', 'Ann');
+      await syncRoom(
+        room,
+        state: [
+          member('@me:example.org', 'Me'),
+          member('@ann:example.org', 'Ann'),
+        ],
+      );
       await tester.runAsync(loadRealRoboto);
       await pumpPage(tester, onStartCall: (_) {});
       tester.view.physicalSize = const Size(960, 6000);
@@ -725,8 +836,13 @@ void main() {
 
     testWidgets('room info hides the call buttons when the server offers no '
         'calls', (tester) async {
-      addMember('@me:example.org', 'Me');
-      addMember('@ann:example.org', 'Ann');
+      await syncRoom(
+        room,
+        state: [
+          member('@me:example.org', 'Me'),
+          member('@ann:example.org', 'Ann'),
+        ],
+      );
       await pumpPage(tester, onStartCall: (_) {}, callsOffer: CallsOffer.none);
 
       expect(find.byTooltip('Voice call'), findsNothing);
@@ -736,12 +852,20 @@ void main() {
     testWidgets('no call buttons without a way to start one, or alone', (
       tester,
     ) async {
-      addMember('@me:example.org', 'Me');
-      addMember('@ann:example.org', 'Ann');
+      await syncRoom(
+        room,
+        state: [
+          member('@me:example.org', 'Me'),
+          member('@ann:example.org', 'Ann'),
+        ],
+      );
       await pumpPage(tester);
       expect(find.byTooltip('Voice call'), findsNothing);
 
-      room.setState(User('@ann:example.org', membership: 'leave', room: room));
+      await syncRoom(
+        room,
+        state: [User('@ann:example.org', membership: 'leave', room: room)],
+      );
       await pumpPage(tester, onStartCall: (_) {});
       expect(find.byTooltip('Voice call'), findsNothing);
     });
@@ -784,7 +908,7 @@ void main() {
     testWidgets('Mute asks the server once and flips to Unmute', (
       tester,
     ) async {
-      addMember('@me:example.org', 'Me');
+      await syncRoom(room, state: [member('@me:example.org', 'Me')]);
       await pumpPage(tester);
       expect(find.text('Mute'), findsOneWidget);
 
@@ -805,7 +929,7 @@ void main() {
     testWidgets('Unmute works once the mute has arrived from the server', (
       tester,
     ) async {
-      addMember('@me:example.org', 'Me');
+      await syncRoom(room, state: [member('@me:example.org', 'Me')]);
       await pumpPage(tester);
 
       await tester.tap(find.text('Mute'));
@@ -826,7 +950,7 @@ void main() {
 
     testWidgets('a refused mute flips back and says so', (tester) async {
       failPushRules = true;
-      addMember('@me:example.org', 'Me');
+      await syncRoom(room, state: [member('@me:example.org', 'Me')]);
       await pumpPage(tester);
 
       await tester.tap(find.text('Mute'));
@@ -840,7 +964,7 @@ void main() {
   testWidgets('leaving is offered at the bottom, in the danger color', (
     tester,
   ) async {
-    addMember('@me:example.org', 'Me');
+    await syncRoom(room, state: [member('@me:example.org', 'Me')]);
     await pumpPage(tester);
 
     final leave = find.text(roomExitLabel(room, englishLocalizations));
@@ -854,8 +978,13 @@ void main() {
     tester,
   ) async {
     failMembers = true;
-    addMember('@me:example.org', 'Me');
-    addMember('@ann:example.org', 'Ann');
+    await syncRoom(
+      room,
+      state: [
+        member('@me:example.org', 'Me'),
+        member('@ann:example.org', 'Ann'),
+      ],
+    );
     await pumpPage(tester, joinedCount: 5);
 
     expect(
@@ -876,22 +1005,35 @@ void main() {
         w.user.membership != Membership.ban,
   );
 
-  void seedAdminRoom({int ownLevel = 100, Map<String, int> others = const {}}) {
-    addMember('@owner:example.org', 'Olga');
-    addMember('@me:example.org', 'Me');
-    addMember('@ann:example.org', 'Ann');
-    setLevels({
+  Future<void> seedAdminRoom({
+    int ownLevel = 100,
+    Map<String, int> others = const {},
+  }) async {
+    await syncRoom(
+      room,
+      state: [
+        member('@owner:example.org', 'Olga'),
+        member('@me:example.org', 'Me'),
+        member('@ann:example.org', 'Ann'),
+      ],
+    );
+    await setLevels({
       '@owner:example.org': 100,
       '@me:example.org': ownLevel,
       ...others,
     });
   }
 
-  void seedChessRoom({int ownLevel = 100}) {
-    seedAdminRoom(ownLevel: ownLevel);
-    applyOptimisticRoomState(room, EventTypes.RoomCanonicalAlias, {
-      'alias': '#chess:example.org',
-    });
+  Future<void> seedChessRoom({int ownLevel = 100}) async {
+    await seedAdminRoom(ownLevel: ownLevel);
+    await syncRoom(
+      room,
+      state: [
+        roomState(room, EventTypes.RoomCanonicalAlias, {
+          'alias': '#chess:example.org',
+        }),
+      ],
+    );
   }
 
   Future<void> openMember(WidgetTester tester, String name) async {
@@ -901,7 +1043,7 @@ void main() {
 
   group('managing a member', () {
     testWidgets('an admin gets every action for a member', (tester) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       await pumpPage(tester);
 
       await openMember(tester, 'Ann');
@@ -920,8 +1062,11 @@ void main() {
 
     testWidgets('everyone but you opens their sheet, and the owner and '
         'invitees cannot be managed', (tester) async {
-      seedAdminRoom();
-      addMember('@new:example.org', 'New', membership: 'invite');
+      await seedAdminRoom();
+      await syncRoom(
+        room,
+        state: [member('@new:example.org', 'New', membership: 'invite')],
+      );
       await pumpPage(tester);
 
       for (final id in [
@@ -955,7 +1100,7 @@ void main() {
     });
 
     testWidgets('an admin changes a role and it shows at once', (tester) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       await pumpPage(tester);
 
       await openMember(tester, 'Ann');
@@ -984,7 +1129,7 @@ void main() {
     });
 
     testWidgets('keeping the same role sends nothing', (tester) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       await pumpPage(tester);
 
       await openMember(tester, 'Ann');
@@ -997,7 +1142,7 @@ void main() {
     });
 
     testWidgets('a refused role change says so', (tester) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       refuseRequestsTo = 'm.room.power_levels';
       await pumpPage(tester);
 
@@ -1013,7 +1158,7 @@ void main() {
     testWidgets('removing asks first, then takes them off the list', (
       tester,
     ) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       await pumpPage(tester);
       expect(find.text('Members (3)'), findsOneWidget);
 
@@ -1038,7 +1183,7 @@ void main() {
     });
 
     testWidgets('backing out of removal removes nobody', (tester) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       await pumpPage(tester);
 
       await openMember(tester, 'Ann');
@@ -1052,7 +1197,7 @@ void main() {
     });
 
     testWidgets('a refused removal keeps them and says so', (tester) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       refuseRequestsTo = 'kick';
       await pumpPage(tester);
 
@@ -1069,7 +1214,7 @@ void main() {
     testWidgets('banning moves them to Banned, and Unban clears it', (
       tester,
     ) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       await pumpPage(tester);
       expect(find.text('Banned'), findsNothing);
 
@@ -1110,7 +1255,7 @@ void main() {
     });
 
     testWidgets('a refused ban says so', (tester) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       refuseRequestsTo = 'ban';
       await pumpPage(tester);
 
@@ -1127,8 +1272,11 @@ void main() {
     testWidgets('a refused unban keeps them banned and says so', (
       tester,
     ) async {
-      seedAdminRoom();
-      addMember('@bad:example.org', 'Bad', membership: 'ban');
+      await seedAdminRoom();
+      await syncRoom(
+        room,
+        state: [member('@bad:example.org', 'Bad', membership: 'ban')],
+      );
       refuseRequestsTo = 'unban';
       await pumpPage(tester);
 
@@ -1140,8 +1288,11 @@ void main() {
     });
 
     testWidgets('only someone of lower rank can be unbanned', (tester) async {
-      seedAdminRoom(ownLevel: 50, others: {'@bad:example.org': 50});
-      addMember('@bad:example.org', 'Bad', membership: 'ban');
+      await seedAdminRoom(ownLevel: 50, others: {'@bad:example.org': 50});
+      await syncRoom(
+        room,
+        state: [member('@bad:example.org', 'Bad', membership: 'ban')],
+      );
       await pumpPage(tester);
 
       expect(find.text('Banned'), findsOneWidget);
@@ -1150,8 +1301,11 @@ void main() {
     });
 
     testWidgets('members cannot see who is banned', (tester) async {
-      seedAdminRoom(ownLevel: 0);
-      addMember('@bad:example.org', 'Bad', membership: 'ban');
+      await seedAdminRoom(ownLevel: 0);
+      await syncRoom(
+        room,
+        state: [member('@bad:example.org', 'Bad', membership: 'ban')],
+      );
       await pumpPage(tester);
 
       expect(find.text('Banned'), findsNothing);
@@ -1160,9 +1314,9 @@ void main() {
     testWidgets('someone picked from the full list gets the same actions', (
       tester,
     ) async {
-      seedCrowd();
-      addMember('@me:example.org', 'Me');
-      setLevels({'@owner:example.org': 100, '@me:example.org': 100});
+      await seedCrowd();
+      await syncRoom(room, state: [member('@me:example.org', 'Me')]);
+      await setLevels({'@owner:example.org': 100, '@me:example.org': 100});
       await pumpPage(tester);
 
       await tester.tap(find.text('View all members'));
@@ -1174,7 +1328,7 @@ void main() {
     });
 
     testWidgets('closing the full list manages nobody', (tester) async {
-      seedCrowd();
+      await seedCrowd();
       await pumpPage(tester);
 
       await tester.tap(find.text('View all members'));
@@ -1189,9 +1343,8 @@ void main() {
       tester,
     ) async {
       installRoomOpeningChannels();
-      seedAdminRoom();
-      final chat = buildTestRoom(client, id: '!ann:example.org')
-        ..partial = false;
+      await seedAdminRoom();
+      final chat = buildTestRoom(client, id: '!ann:example.org');
       client.rooms.add(chat);
       client.accountData['m.direct'] = BasicEvent(
         type: 'm.direct',
@@ -1215,9 +1368,8 @@ void main() {
     testWidgets('Message to the person whose chat is open underneath '
         'goes back to that chat', (tester) async {
       installRoomOpeningChannels();
-      seedAdminRoom();
-      final chat = buildTestRoom(client, id: '!ann:example.org')
-        ..partial = false;
+      await seedAdminRoom();
+      final chat = buildTestRoom(client, id: '!ann:example.org');
       client.rooms.add(chat);
       client.accountData['m.direct'] = BasicEvent(
         type: 'm.direct',
@@ -1239,7 +1391,7 @@ void main() {
     });
 
     testWidgets('a chat that cannot be started says so', (tester) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       refuseRequestsTo = 'createRoom';
       await pumpPage(tester);
 
@@ -1264,7 +1416,7 @@ void main() {
     testWidgets('sends the invitation and lists them as invited', (
       tester,
     ) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       await pumpPage(tester);
 
       await invite(tester, 'bob');
@@ -1286,7 +1438,7 @@ void main() {
     testWidgets('someone already in is told apart and sent nothing', (
       tester,
     ) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       await pumpPage(tester);
 
       await invite(tester, 'ann');
@@ -1297,7 +1449,7 @@ void main() {
     });
 
     testWidgets('a refused invitation says so', (tester) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       refuseRequestsTo = 'invite';
       await pumpPage(tester);
 
@@ -1309,7 +1461,7 @@ void main() {
     });
 
     testWidgets('cancelling sends nothing', (tester) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       await pumpPage(tester);
 
       await tester.tap(find.text('Invite'));
@@ -1322,7 +1474,7 @@ void main() {
 
     testWidgets('an invitation that lands after the page closed still counts '
         'as sent', (tester) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       await pumpPage(tester, pushed: true);
 
       gate = Completer<void>();
@@ -1342,10 +1494,15 @@ void main() {
   });
 
   group('encryption in a chat', () {
-    void seedPlainChat({int ownLevel = 100}) {
-      addMember('@owner:example.org', 'Olga');
-      addMember('@me:example.org', 'Me');
-      setLevels({'@owner:example.org': 100, '@me:example.org': ownLevel});
+    Future<void> seedPlainChat({int ownLevel = 100}) async {
+      await syncRoom(
+        room,
+        state: [
+          member('@owner:example.org', 'Olga'),
+          member('@me:example.org', 'Me'),
+        ],
+      );
+      await setLevels({'@owner:example.org': 100, '@me:example.org': ownLevel});
       setDirectChatWith('@owner:example.org');
     }
 
@@ -1360,7 +1517,7 @@ void main() {
     testWidgets('can be turned on after a warning, and shows at once', (
       tester,
     ) async {
-      seedPlainChat();
+      await seedPlainChat();
       await pumpPage(tester, trustStubbedIds: ['@owner:example.org']);
       expect(find.text('Not encrypted'), findsOneWidget);
 
@@ -1375,7 +1532,7 @@ void main() {
     });
 
     testWidgets('cancelling leaves it off', (tester) async {
-      seedPlainChat();
+      await seedPlainChat();
       await pumpPage(tester);
 
       await tester.tap(find.text('Enable encryption'));
@@ -1388,7 +1545,7 @@ void main() {
     });
 
     testWidgets('a refusal says so', (tester) async {
-      seedPlainChat();
+      await seedPlainChat();
       refuseRequestsTo = 'm.room.encryption';
       await pumpPage(tester);
 
@@ -1399,7 +1556,7 @@ void main() {
     });
 
     testWidgets('someone who may not change it is only told', (tester) async {
-      seedPlainChat(ownLevel: 0);
+      await seedPlainChat(ownLevel: 0);
       await pumpPage(tester);
 
       expect(find.text('Not encrypted'), findsOneWidget);
@@ -1409,8 +1566,8 @@ void main() {
     testWidgets('an encrypted chat offers to confirm the other person', (
       tester,
     ) async {
-      seedPlainChat();
-      encryptRoom(room);
+      await seedPlainChat();
+      await encryptRoom(room);
       await pumpPage(tester, trustStubbedIds: ['@owner:example.org']);
 
       expect(find.text('Not encrypted'), findsNothing);
@@ -1420,7 +1577,7 @@ void main() {
 
   group('room pages', () {
     testWidgets('an admin opens the room settings', (tester) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       await pumpPage(tester);
 
       await tester.tap(find.text('Room settings'));
@@ -1432,7 +1589,7 @@ void main() {
     testWidgets('an admin opens roles and permissions to edit them', (
       tester,
     ) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       await pumpPage(tester);
       expect(find.text('Who can do what'), findsOneWidget);
 
@@ -1445,14 +1602,14 @@ void main() {
     testWidgets('a moderator may only view roles and permissions', (
       tester,
     ) async {
-      seedAdminRoom(ownLevel: 50);
+      await seedAdminRoom(ownLevel: 50);
       await pumpPage(tester);
 
       expect(find.text('View only'), findsOneWidget);
     });
 
     testWidgets('a member sees neither', (tester) async {
-      seedAdminRoom(ownLevel: 0);
+      await seedAdminRoom(ownLevel: 0);
       await pumpPage(tester);
 
       expect(find.text('Room settings'), findsNothing);
@@ -1462,7 +1619,7 @@ void main() {
 
   group('leaving', () {
     testWidgets('closes the page and says the room was left', (tester) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       await pumpPage(tester, pushed: true);
 
       await tester.tap(find.text('Leave room'));
@@ -1476,7 +1633,7 @@ void main() {
     });
 
     testWidgets('backing out keeps the page open', (tester) async {
-      seedAdminRoom();
+      await seedAdminRoom();
       await pumpPage(tester, pushed: true);
 
       await tester.tap(find.text('Leave room'));
@@ -1506,7 +1663,7 @@ void main() {
         null,
       ),
     );
-    seedChessRoom();
+    await seedChessRoom();
     await pumpPage(tester);
 
     await tester.tap(find.text('Room ID'));
@@ -1526,7 +1683,7 @@ void main() {
   testWidgets('the room ID, address and usernames leave out the server', (
     tester,
   ) async {
-    seedChessRoom();
+    await seedChessRoom();
     await pumpPage(tester);
 
     expect(find.text('!room'), findsOneWidget);
@@ -1537,7 +1694,7 @@ void main() {
 
   testWidgets('with the Matrix experience on, the room ID, address and '
       'usernames keep their server', (tester) async {
-    seedChessRoom();
+    await seedChessRoom();
     await pumpPage(tester, matrixExperience: true);
 
     expect(find.text('!room:example.org'), findsOneWidget);
@@ -1547,7 +1704,7 @@ void main() {
 
   testWidgets('with the Matrix experience on, a member who is not an admin '
       'sees the room address under its name', (tester) async {
-    seedChessRoom(ownLevel: 0);
+    await seedChessRoom(ownLevel: 0);
     await pumpPage(tester, matrixExperience: true);
 
     expect(find.text('#chess:example.org'), findsOneWidget);
@@ -1556,7 +1713,7 @@ void main() {
 
   testWidgets('with the Matrix experience off, a member who is not an admin '
       'sees no room address', (tester) async {
-    seedChessRoom(ownLevel: 0);
+    await seedChessRoom(ownLevel: 0);
     await pumpPage(tester);
 
     expect(find.textContaining('#chess'), findsNothing);
@@ -1565,7 +1722,7 @@ void main() {
   testWidgets('a room without an address offers only its ID to copy', (
     tester,
   ) async {
-    seedAdminRoom();
+    await seedAdminRoom();
     await pumpPage(tester);
 
     expect(find.text('Room ID'), findsOneWidget);
@@ -1573,8 +1730,13 @@ void main() {
   });
 
   testWidgets('pulling down fetches the members again', (tester) async {
-    addMember('@me:example.org', 'Me');
-    addMember('@ann:example.org', 'Ann');
+    await syncRoom(
+      room,
+      state: [
+        member('@me:example.org', 'Me'),
+        member('@ann:example.org', 'Ann'),
+      ],
+    );
     await pumpPage(tester, joinedCount: 5);
     expect(requestsTo('members'), hasLength(1));
 

@@ -1,4 +1,3 @@
-import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:zuno/core/l10n/l10n.dart';
@@ -15,22 +14,7 @@ void main() {
   setUp(() {
     client = buildTestClient(userId: '@me:example.org');
     room = buildTestRoom(client);
-    room.membership = Membership.join;
   });
-
-  void setMember(String userId, String membership, {String? displayName}) {
-    room.setState(
-      Event(
-        eventId: '\$member-$userId-$membership',
-        type: EventTypes.RoomMember,
-        stateKey: userId,
-        senderId: userId,
-        originServerTs: clock.now(),
-        content: {'membership': membership, 'displayname': ?displayName},
-        room: room,
-      ),
-    );
-  }
 
   void markDirectWith(String userId) {
     client.accountData['m.direct'] = BasicEvent(
@@ -41,43 +25,61 @@ void main() {
     );
   }
 
-  void nameRoom(String name) {
-    room.setState(
-      Event(
-        eventId: r'$name',
-        type: EventTypes.RoomName,
-        stateKey: '',
-        senderId: '@me:example.org',
-        originServerTs: clock.now(),
-        content: {'name': name},
-        room: room,
-      ),
-    );
-  }
+  Future<void> nameRoom(String name) => syncRoom(
+    room,
+    state: [
+      roomState(room, EventTypes.RoomName, {'name': name}),
+    ],
+  );
 
-  void setCounts({required int joined, int invited = 0}) {
-    room.summary.mJoinedMemberCount = joined;
-    room.summary.mInvitedMemberCount = invited;
-  }
+  Future<void> setSummary({
+    List<String>? heroes,
+    int? joined,
+    int invited = 0,
+  }) => syncRoom(
+    room,
+    summary: RoomSummary.fromJson({
+      'm.heroes': ?heroes,
+      if (joined != null) ...{
+        'm.joined_member_count': joined,
+        'm.invited_member_count': invited,
+      },
+    }),
+  );
 
-  void abandonedBy(String userId, {String? displayName}) {
+  Future<void> abandonedBy(String userId, {String? displayName}) async {
     markDirectWith(userId);
-    setMember(userId, 'leave', displayName: displayName);
-    setCounts(joined: 1);
+    await syncRoom(
+      room,
+      state: [
+        User(userId, membership: 'leave', displayName: displayName, room: room),
+      ],
+    );
+    await setSummary(joined: 1);
   }
 
   group('roomTitle', () {
-    test('an abandoned direct chat keeps the name of who left', () {
-      abandonedBy('@bob:example.org', displayName: 'Bob');
+    test('an abandoned direct chat keeps the name of who left', () async {
+      await abandonedBy('@bob:example.org', displayName: 'Bob');
 
       expect(room.isAbandonedDMRoom, isTrue);
       expect(roomTitle(room, englishLocalizations), 'Bob');
     });
 
-    test('a live direct chat is unchanged', () {
+    test('a live direct chat is unchanged', () async {
       markDirectWith('@bob:example.org');
-      setMember('@bob:example.org', 'join', displayName: 'Bob');
-      setCounts(joined: 2);
+      await syncRoom(
+        room,
+        state: [
+          User(
+            '@bob:example.org',
+            membership: 'join',
+            displayName: 'Bob',
+            room: room,
+          ),
+        ],
+      );
+      await setSummary(joined: 2);
 
       expect(room.isAbandonedDMRoom, isFalse);
       expect(
@@ -86,48 +88,82 @@ void main() {
       );
     });
 
-    test('a named room is unchanged', () {
-      nameRoom('Team');
-      setCounts(joined: 1);
+    test('a named room is unchanged', () async {
+      await nameRoom('Team');
+      await setSummary(joined: 1);
 
       expect(roomTitle(room, englishLocalizations), 'Team');
     });
 
     test('an emptied unnamed group reads as an empty chat, not a dangling '
-        'group', () {
-      room.summary.mHeroes = ['@me:example.org'];
-      setCounts(joined: 1);
+        'group', () async {
+      await setSummary(heroes: ['@me:example.org'], joined: 1);
 
       expect(roomTitle(room, englishLocalizations), 'Empty chat');
     });
 
     test('an unnamed chat still waiting on its invitee is titled by their '
-        'Matrix ID, never their profile', () {
-      setMember('@me:example.org', 'join');
-      setMember('@bob:example.org', 'invite', displayName: 'Bob Bobson');
+        'Matrix ID, never their profile', () async {
+      await syncRoom(
+        room,
+        state: [
+          User('@me:example.org', membership: 'join', room: room),
+          User(
+            '@bob:example.org',
+            membership: 'invite',
+            displayName: 'Bob Bobson',
+            room: room,
+          ),
+        ],
+      );
 
       expect(roomTitle(room, englishLocalizations), '@bob');
     });
 
-    test('an unnamed chat waiting on several invitees counts them', () {
-      setMember('@me:example.org', 'join');
-      setMember('@bob:example.org', 'invite');
-      setMember('@carol:example.org', 'invite');
+    test('an unnamed chat waiting on several invitees counts them', () async {
+      await syncRoom(
+        room,
+        state: [
+          User('@me:example.org', membership: 'join', room: room),
+          User('@bob:example.org', membership: 'invite', room: room),
+          User('@carol:example.org', membership: 'invite', room: room),
+        ],
+      );
 
       expect(roomTitle(room, englishLocalizations), '2 people invited');
     });
 
-    test('a named chat waiting on its invitee keeps its name', () {
-      setMember('@me:example.org', 'join');
-      setMember('@bob:example.org', 'invite', displayName: 'Bob Bobson');
-      nameRoom('Weekend plans');
+    test('a named chat waiting on its invitee keeps its name', () async {
+      await syncRoom(
+        room,
+        state: [
+          User('@me:example.org', membership: 'join', room: room),
+          User(
+            '@bob:example.org',
+            membership: 'invite',
+            displayName: 'Bob Bobson',
+            room: room,
+          ),
+        ],
+      );
+      await nameRoom('Weekend plans');
 
       expect(roomTitle(room, englishLocalizations), 'Weekend plans');
     });
 
-    test('the chat list title and the room title are the same', () {
-      setMember('@me:example.org', 'join');
-      setMember('@bob:example.org', 'invite', displayName: 'Bob Bobson');
+    test('the chat list title and the room title are the same', () async {
+      await syncRoom(
+        room,
+        state: [
+          User('@me:example.org', membership: 'join', room: room),
+          User(
+            '@bob:example.org',
+            membership: 'invite',
+            displayName: 'Bob Bobson',
+            room: room,
+          ),
+        ],
+      );
 
       expect(
         roomInviteDisplay(room, englishLocalizations).title,
@@ -142,8 +178,7 @@ void main() {
     setUp(() {
       db = StoredMembersFakeDatabaseApi();
       client = buildTestClient(userId: '@me:example.org', database: db);
-      room = buildTestRoom(client)..membership = Membership.join;
-      client.rooms.add(room);
+      room = buildTestRoom(client, partial: true);
     });
 
     test('names a direct chat after its partner as stored, not their '
@@ -157,7 +192,7 @@ void main() {
     });
 
     test('names an unnamed group after its stored members', () async {
-      room.summary.mHeroes = ['@ann:example.org', '@ben:example.org'];
+      await setSummary(heroes: ['@ann:example.org', '@ben:example.org']);
       db.displayNames.addAll({
         '@ann:example.org': 'Ann Lee',
         '@ben:example.org': 'Ben Ode',
@@ -174,8 +209,8 @@ void main() {
     test('a chat with a name still loads its partner, but not its other '
         'members', () async {
       markDirectWith('@test2:example.org');
-      nameRoom('Bridged');
-      room.summary.mHeroes = ['@ann:example.org'];
+      await nameRoom('Bridged');
+      await setSummary(heroes: ['@ann:example.org']);
       db.displayNames['@test2:example.org'] = 'George';
 
       await loadRoomNameMembers(room);
@@ -190,8 +225,8 @@ void main() {
     });
 
     test('looks nobody up for a room with a name', () async {
-      nameRoom('Team');
-      room.summary.mHeroes = ['@ann:example.org'];
+      await nameRoom('Team');
+      await setSummary(heroes: ['@ann:example.org']);
 
       await loadRoomNameMembers(room);
 
@@ -199,8 +234,14 @@ void main() {
     });
 
     test('looks up neither me nor a member already loaded', () async {
-      room.summary.mHeroes = ['@me:example.org', '@ann:example.org'];
-      setMember('@ann:example.org', 'join', displayName: 'Ann Lee');
+      await setSummary(heroes: ['@me:example.org', '@ann:example.org']);
+      db.displayNames['@ann:example.org'] = 'Ann Lee';
+      await room.requestUser(
+        '@ann:example.org',
+        requestState: false,
+        requestProfile: false,
+      );
+      db.lookups.clear();
 
       await loadRoomNameMembers(room);
 
@@ -218,8 +259,8 @@ void main() {
   });
 
   group('partnerLeft', () {
-    test('is set once the other person has left a direct chat', () {
-      abandonedBy('@bob:example.org', displayName: 'Bob');
+    test('is set once the other person has left a direct chat', () async {
+      await abandonedBy('@bob:example.org', displayName: 'Bob');
 
       final display = roomInviteDisplay(room, englishLocalizations);
 
@@ -229,17 +270,27 @@ void main() {
   });
 
   group('canPostInRoom', () {
-    test('is false once the other person has left', () {
-      abandonedBy('@bob:example.org', displayName: 'Bob');
+    test('is false once the other person has left', () async {
+      await abandonedBy('@bob:example.org', displayName: 'Bob');
 
       expect(room.canSendDefaultMessages, isTrue);
       expect(canPostInRoom(room), isFalse);
     });
 
-    test('is true in a live direct chat', () {
+    test('is true in a live direct chat', () async {
       markDirectWith('@bob:example.org');
-      setMember('@bob:example.org', 'join', displayName: 'Bob');
-      setCounts(joined: 2);
+      await syncRoom(
+        room,
+        state: [
+          User(
+            '@bob:example.org',
+            membership: 'join',
+            displayName: 'Bob',
+            room: room,
+          ),
+        ],
+      );
+      await setSummary(joined: 2);
 
       expect(canPostInRoom(room), isTrue);
     });

@@ -12,8 +12,8 @@ void main() {
   late bool enabled;
   late TypingAnnouncer announcer;
 
-  setUp(() {
-    harness = RoomPageHarness();
+  setUp(() async {
+    harness = await RoomPageHarness.create();
     input = TextEditingController();
     enabled = true;
     announcer = TypingAnnouncer(

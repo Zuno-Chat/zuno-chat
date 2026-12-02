@@ -48,7 +48,7 @@ void main() {
     stalledMarker = null;
     client = buildTestClient(
       userId: '@me:example.org',
-      database: SendCapableFakeDatabaseApi(),
+      database: FakeDatabaseApi(),
       httpClient: FakeHttpClient((request) async {
         final path = request.url.path;
         final step = switch (path) {

@@ -48,14 +48,17 @@ void main() {
   final opened = <Event>[];
   final noon = DateTime(2026, 9, 20, 12);
 
-  setUp(() {
+  setUp(() async {
     db = StoredEventsFakeDatabaseApi();
     client = buildTestClient(userId: me, database: db);
-    room = buildTestRoom(client)..partial = false;
-    room.setState(
-      User(bob, membership: 'join', displayName: 'Bob', room: room),
+    room = buildTestRoom(client);
+    await syncRoom(
+      room,
+      state: [
+        User(bob, membership: 'join', displayName: 'Bob', room: room),
+        User(me, membership: 'join', displayName: 'Me', room: room),
+      ],
     );
-    room.setState(User(me, membership: 'join', displayName: 'Me', room: room));
     lookups = 0;
     resent.clear();
     opened.clear();
@@ -198,21 +201,15 @@ void main() {
         'message', (tester) async {
       await pumpTile(
         tester,
-        buildTestEvent(
-          room,
-          eventId: r'$s',
-          senderId: bob,
-          type: EventTypes.RoomName,
-          stateKey: '',
-          originServerTs: noon,
-          content: {'name': 'x'},
-        )..setRedactionEvent(
+        redactedTestEvent(
           buildTestEvent(
             room,
-            eventId: r'$r',
+            eventId: r'$s',
             senderId: bob,
-            type: EventTypes.Redaction,
+            type: EventTypes.RoomName,
+            stateKey: '',
             originServerTs: noon,
+            content: {'name': 'x'},
           ),
         ),
       );
@@ -402,16 +399,7 @@ void main() {
       await pumpTile(tester, text(r'$a'), canRespond: false);
       expect(find.byType(SwipeToReply), findsNothing);
 
-      final deleted = text(r'$b')
-        ..setRedactionEvent(
-          buildTestEvent(
-            room,
-            eventId: r'$r',
-            senderId: bob,
-            type: EventTypes.Redaction,
-            originServerTs: noon,
-          ),
-        );
+      final deleted = redactedTestEvent(text(r'$b'));
       await pumpTile(tester, deleted);
       expect(find.byType(SwipeToReply), findsNothing);
       expect(find.text('Message deleted'), findsOneWidget);
@@ -631,16 +619,7 @@ void main() {
     await pumpTile(tester, text(r'$a'));
     expect(ink().onLongPress, isNotNull);
 
-    final deleted = text(r'$b')
-      ..setRedactionEvent(
-        buildTestEvent(
-          room,
-          eventId: r'$r',
-          senderId: bob,
-          type: EventTypes.Redaction,
-          originServerTs: noon,
-        ),
-      );
+    final deleted = redactedTestEvent(text(r'$b'));
     await pumpTile(tester, deleted);
     expect(ink().onLongPress, isNull);
 
@@ -746,27 +725,29 @@ void main() {
       ),
     );
 
-    setUp(() {
+    setUp(() async {
       now = clock.now();
-      client.rooms.add(room);
-      encryptRoom(room);
+      await encryptRoom(room);
     });
 
     testWidgets('a live share opens its map on the sender', (tester) async {
-      room.setState(
-        buildTestEvent(
-          room,
-          eventId: '\$live',
-          senderId: bob,
-          type: liveLocationStateType,
-          stateKey: bob,
-          originServerTs: now,
-          content: LiveShareState(
-            shareId: 'share1',
-            deviceId: 'PHONE',
-            endsAt: now.add(const Duration(hours: 1)),
-          ).toContent(),
-        ),
+      await syncRoom(
+        room,
+        state: [
+          buildTestEvent(
+            room,
+            eventId: '\$live',
+            senderId: bob,
+            type: liveLocationStateType,
+            stateKey: bob,
+            originServerTs: now,
+            content: LiveShareState(
+              shareId: 'share1',
+              deviceId: 'PHONE',
+              endsAt: now.add(const Duration(hours: 1)),
+            ).toContent(),
+          ),
+        ],
       );
       await pumpTile(tester, start(), overrides: liveOverrides());
 
@@ -783,20 +764,23 @@ void main() {
     });
 
     testWidgets('a live share keeps the map frame', (tester) async {
-      room.setState(
-        buildTestEvent(
-          room,
-          eventId: '\$live',
-          senderId: bob,
-          type: liveLocationStateType,
-          stateKey: bob,
-          originServerTs: now,
-          content: LiveShareState(
-            shareId: 'share1',
-            deviceId: 'PHONE',
-            endsAt: now.add(const Duration(hours: 1)),
-          ).toContent(),
-        ),
+      await syncRoom(
+        room,
+        state: [
+          buildTestEvent(
+            room,
+            eventId: '\$live',
+            senderId: bob,
+            type: liveLocationStateType,
+            stateKey: bob,
+            originServerTs: now,
+            content: LiveShareState(
+              shareId: 'share1',
+              deviceId: 'PHONE',
+              endsAt: now.add(const Duration(hours: 1)),
+            ).toContent(),
+          ),
+        ],
       );
       await pumpTile(tester, start(), overrides: liveOverrides());
 

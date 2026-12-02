@@ -163,14 +163,14 @@ void main() {
     bool reopenable = false,
     SendingFakeDatabaseApi? db,
     Map<String, Object> preferences = const {},
-    void Function(Room room)? prepare,
+    FutureOr<void> Function(Room room)? prepare,
   }) async {
     ambientCapabilities = capabilitiesLike(
       iosCapabilities,
       nativeVideoTools: true,
       nativeImageResize: false,
     );
-    harness = RoomPageHarness(
+    harness = await RoomPageHarness.create(
       db: db ?? (reopenable ? _StoringDatabase() : SendingFakeDatabaseApi()),
       capabilities: capabilitiesLike(iosCapabilities, nativeImageResize: false),
       overrides: overrides,
@@ -179,7 +179,7 @@ void main() {
       preferences: preferences,
     );
     harness.db.events = [harness.message(r'$m1')];
-    prepare?.call(harness.room);
+    await prepare?.call(harness.room);
     harness.respond = (request) {
       final path = request.url.path;
       if (path.endsWith('/media/config') && uploadLimit != null) {
@@ -1814,8 +1814,9 @@ void main() {
     ) async {
       await openRoom(
         tester,
-        prepare: (room) => room.setState(
-          User('@bob:example.org', membership: 'leave', room: room),
+        prepare: (room) => syncRoom(
+          room,
+          state: [User('@bob:example.org', membership: 'leave', room: room)],
         ),
       );
 
@@ -1840,21 +1841,17 @@ void main() {
             return sharing;
           }),
         ],
-        prepare: (room) {
-          encryptRoom(room);
-          room.setState(
-            buildTestEvent(
-              room,
-              eventId: r'$power',
-              senderId: '@me:example.org',
-              type: EventTypes.RoomPowerLevels,
-              stateKey: '',
-              content: {
-                'users': {'@me:example.org': 100},
-              },
-            ),
-          );
-        },
+        prepare: (room) => syncRoom(
+          room,
+          state: [
+            roomState(room, EventTypes.Encryption, {
+              'algorithm': AlgorithmTypes.megolmV1AesSha2,
+            }),
+            roomState(room, EventTypes.RoomPowerLevels, {
+              'users': {'@me:example.org': 100},
+            }),
+          ],
+        ),
       );
 
       Future<void> startLive(
@@ -1932,7 +1929,7 @@ void main() {
     final status = StreamController<ConnectionStatus>.broadcast();
     addTearDown(status.close);
     ambientCapabilities = iosCapabilities;
-    harness = RoomPageHarness(
+    harness = await RoomPageHarness.create(
       db: SendingFakeDatabaseApi(),
       capabilities: iosCapabilities,
       overrides: [

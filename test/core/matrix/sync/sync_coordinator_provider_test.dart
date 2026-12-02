@@ -41,7 +41,7 @@ void main() {
   late StreamController<bool> network;
 
   Future<ProviderContainer> wire({NotificationDeliveryMode? delivery}) async {
-    live = LiveLocationHarness();
+    live = await LiveLocationHarness.create();
     network = StreamController<bool>.broadcast();
     addTearDown(network.close);
     sync = SyncCoordinator(_IdleClient(), SyncRequestCanceller(http.Client()));

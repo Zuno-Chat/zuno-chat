@@ -252,15 +252,8 @@ void main() {
     expect(joinRequests().single.url.pathSegments.last, '!garden:example.org');
     expect(find.byType(RoomPage), findsNothing);
 
-    final garden = buildTestRoom(client, id: '!garden:example.org')
-      ..partial = false;
-    client.rooms.add(garden);
-    client.onSync.add(
-      SyncUpdate(
-        nextBatch: 'next',
-        rooms: RoomsUpdate(join: {garden.id: JoinedRoomUpdate()}),
-      ),
-    );
+    final garden = buildTestRoom(client, id: '!garden:example.org');
+    await syncRoom(garden);
     await tester.pump();
     client.onSyncStatus.add(SyncStatusUpdate(SyncStatus.finished));
     await tester.pump();
@@ -272,9 +265,7 @@ void main() {
   testWidgets('a room you already belong to opens without joining', (
     tester,
   ) async {
-    client.rooms.add(
-      buildTestRoom(client, id: '!chess:example.org')..partial = false,
-    );
+    client.rooms.add(buildTestRoom(client, id: '!chess:example.org'));
     await pumpRoomList(tester);
     await openPublicRooms(tester);
 

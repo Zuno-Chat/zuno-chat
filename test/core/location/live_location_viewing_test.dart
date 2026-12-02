@@ -9,6 +9,8 @@ import 'package:zuno/core/location/live_location_viewing.dart';
 
 import '../../helpers/fake_device_keys.dart';
 import '../../helpers/fake_live_location.dart';
+import '../../helpers/fake_matrix.dart';
+import '../../helpers/hybrid_fake_async.dart';
 import '../../helpers/test_clock.dart';
 
 class _ViewingClient extends LiveLocationTestClient {
@@ -43,24 +45,17 @@ void main() {
   LiveLocationViewing build() =>
       LiveLocationViewing(client: client, isOffline: () => offline);
 
-  setUp(() {
+  setUp(() async {
     client = _ViewingClient();
-    room = _EncryptedRoom(id: '!family:x', client: client);
-    client.rooms.add(room);
+    room = _EncryptedRoom(id: '!family:x', client: client)..partial = false;
     now = DateTime.utc(2026, 10, 7, 12);
-    for (final userId in ['@me:x', '@alex:x', '@bea:x', '@carl:x']) {
-      room.setState(
-        Event(
-          type: EventTypes.RoomMember,
-          stateKey: userId,
-          senderId: userId,
-          eventId: '\$joined-$userId',
-          originServerTs: now,
-          content: const {'membership': 'join'},
-          room: room,
-        ),
-      );
-    }
+    await syncRoom(
+      room,
+      state: [
+        for (final userId in ['@me:x', '@alex:x', '@bea:x', '@carl:x'])
+          User(userId, membership: 'join', room: room),
+      ],
+    );
     offline = false;
     setSelfSignedTestDevices(client, '@alex:x', ['PHONE']);
     setSelfSignedTestDevices(client, '@bea:x', ['TABLET']);
@@ -70,37 +65,33 @@ void main() {
 
   tearDown(() => viewing.dispose());
 
-  void share(
+  Future<void> share(
     String userId, {
     String shareId = 'share1',
     String deviceId = 'PHONE',
     Duration lasting = const Duration(hours: 1),
-  }) => room.setState(
-    Event(
-      type: liveLocationStateType,
-      stateKey: userId,
-      senderId: userId,
-      eventId: '\$state-$userId-$shareId',
-      originServerTs: now,
-      content: LiveShareState(
-        shareId: shareId,
-        deviceId: deviceId,
-        endsAt: now.add(lasting),
-      ).toContent(),
-      room: room,
-    ),
+  }) => syncRoom(
+    room,
+    state: [
+      Event(
+        type: liveLocationStateType,
+        stateKey: userId,
+        senderId: userId,
+        eventId: '\$state-$userId-$shareId',
+        originServerTs: now,
+        content: LiveShareState(
+          shareId: shareId,
+          deviceId: deviceId,
+          endsAt: now.add(lasting),
+        ).toContent(),
+        room: room,
+      ),
+    ],
   );
 
-  void member(String userId, String membership) => room.setState(
-    Event(
-      type: EventTypes.RoomMember,
-      stateKey: userId,
-      senderId: userId,
-      eventId: '\$member-$userId',
-      originServerTs: now,
-      content: {'membership': membership},
-      room: room,
-    ),
+  Future<void> member(String userId, String membership) => syncRoom(
+    room,
+    state: [User(userId, membership: membership, room: room)],
   );
 
   ToDeviceEvent position({
@@ -133,7 +124,7 @@ void main() {
 
   group('positions', () {
     clockedTest('a trusted position for a live share shows', () async {
-      share('@alex:x');
+      await share('@alex:x');
       final changed = viewing.changedRooms.first;
 
       await deliver(position());
@@ -147,7 +138,7 @@ void main() {
     });
 
     clockedTest('ignores positions it cannot trust or place', () async {
-      share('@alex:x');
+      await share('@alex:x');
       setSelfSignedTestDevices(client, '@alex:x', ['PHONE', 'WATCH']);
 
       for (final ignored in [
@@ -167,7 +158,7 @@ void main() {
     clockedTest(
       'a newer position replaces an older one, never the reverse',
       () async {
-        share('@alex:x');
+        await share('@alex:x');
         final later = now.add(const Duration(seconds: 30));
         const moved = GeoUri(latitude: 52.51, longitude: 13.4);
 
@@ -184,8 +175,7 @@ void main() {
         await deliver(position());
         expect(viewing.sharesIn(room), isEmpty);
 
-        share('@alex:x');
-        sync();
+        await share('@alex:x');
         await pumpEventQueue();
 
         expect(viewing.sharesIn(room).single.position?.geo, here);
@@ -198,8 +188,7 @@ void main() {
       now = now.add(const Duration(seconds: 61));
       sync();
       await pumpEventQueue();
-      share('@alex:x');
-      sync();
+      await share('@alex:x');
       await pumpEventQueue();
 
       expect(viewing.sharesIn(room).single.position, isNull);
@@ -263,7 +252,7 @@ void main() {
     clockedTest(
       'waits, goes live, then reads as not updating after 15 minutes',
       () async {
-        share('@alex:x');
+        await share('@alex:x');
         expect(
           viewing.sharesIn(room).single.statusAt(now),
           LiveShareStatus.waiting,
@@ -284,7 +273,7 @@ void main() {
     );
 
     clockedTest('a share is over at its end time', () async {
-      share('@alex:x', lasting: const Duration(minutes: 15));
+      await share('@alex:x', lasting: const Duration(minutes: 15));
 
       now = now.add(const Duration(minutes: 15));
 
@@ -294,44 +283,46 @@ void main() {
     clockedTest(
       'a share is over once its sender left, and its position goes',
       () async {
-        share('@alex:x');
+        await share('@alex:x');
         await deliver(position());
 
-        member('@alex:x', 'leave');
-        sync();
+        await member('@alex:x', 'leave');
         await pumpEventQueue();
 
         expect(viewing.sharesIn(room), isEmpty);
-        member('@alex:x', 'join');
+        await member('@alex:x', 'join');
         expect(viewing.sharesIn(room).single.position, isNull);
       },
     );
 
     clockedTest('a share is over once its device is gone', () async {
-      share('@alex:x');
+      await share('@alex:x');
       setSelfSignedTestDevices(client, '@alex:x', ['NEWPHONE']);
 
       expect(viewing.sharesIn(room), isEmpty);
     });
 
-    clockedTest('an unencrypted room shows no live shares', () {
-      share('@alex:x');
+    clockedTest('an unencrypted room shows no live shares', () async {
+      await share('@alex:x');
       room.isEncrypted = false;
 
       expect(viewing.sharesIn(room), isEmpty);
     });
 
-    clockedTest('a sharer whose membership is not loaded yet is not shown', () {
-      setSelfSignedTestDevices(client, '@dan:x', ['PHONE']);
-      share('@dan:x');
+    clockedTest(
+      'a sharer whose membership is not loaded yet is not shown',
+      () async {
+        setSelfSignedTestDevices(client, '@dan:x', ['PHONE']);
+        await share('@dan:x');
 
-      expect(viewing.sharesIn(room), isEmpty);
-    });
+        expect(viewing.sharesIn(room), isEmpty);
+      },
+    );
 
     clockedTest(
       'someone this account blocked is neither shown nor watched',
       () async {
-        share('@alex:x');
+        await share('@alex:x');
         client.ignored.add('@alex:x');
         await deliver(position());
 
@@ -343,29 +334,35 @@ void main() {
       },
     );
 
-    clockedTest('malformed or out-of-range state never breaks the room', () {
-      room.setState(
-        Event(
-          type: liveLocationStateType,
-          stateKey: '@carl:x',
-          senderId: '@carl:x',
-          eventId: r'$huge',
-          originServerTs: now,
-          content: const {'ends_ts': 9000000000000000},
-          room: room,
-        ),
-      );
-      share('@alex:x');
+    clockedTest(
+      'malformed or out-of-range state never breaks the room',
+      () async {
+        await syncRoom(
+          room,
+          state: [
+            Event(
+              type: liveLocationStateType,
+              stateKey: '@carl:x',
+              senderId: '@carl:x',
+              eventId: r'$huge',
+              originServerTs: now,
+              content: const {'ends_ts': 9000000000000000},
+              room: room,
+            ),
+          ],
+        );
+        await share('@alex:x');
 
-      expect(viewing.sharesIn(room).map((view) => view.userId), ['@alex:x']);
-      expect(() => viewing.watch('!family:x').close(), returnsNormally);
-    });
+        expect(viewing.sharesIn(room).map((view) => view.userId), ['@alex:x']);
+        expect(() => viewing.watch('!family:x').close(), returnsNormally);
+      },
+    );
 
     clockedTest('a waiting share leaves at its end time without any sync', () {
       fakeAsync((async) {
         viewing.dispose();
         viewing = build();
-        share('@alex:x', lasting: const Duration(minutes: 15));
+        async.waitFor(share('@alex:x', lasting: const Duration(minutes: 15)));
         expect(viewing.sharesIn(room), hasLength(1));
         final changed = <String>[];
         viewing.changedRooms.listen(changed.add);
@@ -380,7 +377,7 @@ void main() {
     clockedTest(
       'a device found gone after the key refresh ends its share',
       () async {
-        share('@alex:x');
+        await share('@alex:x');
         await deliver(position());
         final changed = <String>[];
         final subscription = viewing.changedRooms.listen(changed.add);
@@ -402,30 +399,32 @@ void main() {
     );
 
     clockedTest('a cleared share is over and its position goes', () async {
-      share('@alex:x');
+      await share('@alex:x');
       await deliver(position());
 
-      room.setState(
-        Event(
-          type: liveLocationStateType,
-          stateKey: '@alex:x',
-          senderId: '@alex:x',
-          eventId: r'$cleared',
-          originServerTs: now,
-          content: const {},
-          room: room,
-        ),
+      await syncRoom(
+        room,
+        state: [
+          Event(
+            type: liveLocationStateType,
+            stateKey: '@alex:x',
+            senderId: '@alex:x',
+            eventId: r'$cleared',
+            originServerTs: now,
+            content: const {},
+            room: room,
+          ),
+        ],
       );
-      sync();
       await pumpEventQueue();
-      share('@alex:x');
+      await share('@alex:x');
 
       expect(viewing.sharesIn(room).single.position, isNull);
     });
 
-    clockedTest('this device\'s own share is marked as such', () {
-      share('@me:x', deviceId: 'MINE');
-      share('@alex:x');
+    clockedTest('this device\'s own share is marked as such', () async {
+      await share('@me:x', deviceId: 'MINE');
+      await share('@alex:x');
 
       final views = viewing.sharesIn(room);
 
@@ -440,7 +439,7 @@ void main() {
     LiveShareView alex() => viewing.sharesIn(room).single;
 
     clockedTest('a stale share reads as updating', () async {
-      share('@alex:x');
+      await share('@alex:x');
       await deliver(position(at: now.subtract(const Duration(minutes: 4))));
       expect(alex().refreshingAt(now), isFalse);
 
@@ -452,7 +451,7 @@ void main() {
     });
 
     clockedTest('a fresh share does not', () async {
-      share('@alex:x');
+      await share('@alex:x');
       await deliver(position(at: now.subtract(const Duration(seconds: 20))));
 
       final handle = viewing.watch('!family:x');
@@ -465,7 +464,7 @@ void main() {
     clockedTest(
       'a stale fix arriving after watching began reads as updating too',
       () async {
-        share('@alex:x');
+        await share('@alex:x');
         final handle = viewing.watch('!family:x');
         await pumpEventQueue();
 
@@ -479,7 +478,7 @@ void main() {
     clockedTest(
       'the first fresh fix ends it, a resend of the stale one does not',
       () async {
-        share('@alex:x');
+        await share('@alex:x');
         final stale = now.subtract(const Duration(minutes: 4));
         await deliver(position(at: stale));
         final handle = viewing.watch('!family:x');
@@ -495,7 +494,7 @@ void main() {
     );
 
     clockedTest('gives up after two minutes without a fresh fix', () async {
-      share('@alex:x');
+      await share('@alex:x');
       await deliver(position(at: now.subtract(const Duration(minutes: 4))));
       final handle = viewing.watch('!family:x');
       await pumpEventQueue();
@@ -511,7 +510,7 @@ void main() {
     clockedTest(
       'once updated, a watched share ageing again does not',
       () async {
-        share('@alex:x');
+        await share('@alex:x');
         final handle = viewing.watch('!family:x');
         await pumpEventQueue();
         await deliver(position());
@@ -524,7 +523,7 @@ void main() {
     );
 
     clockedTest('ends with the watch', () async {
-      share('@alex:x');
+      await share('@alex:x');
       await deliver(position(at: now.subtract(const Duration(minutes: 4))));
       final handle = viewing.watch('!family:x');
       await pumpEventQueue();
@@ -535,7 +534,7 @@ void main() {
     });
 
     clockedTest('a watch that fails to send leaves nothing updating', () async {
-      share('@carl:x', deviceId: 'DESK');
+      await share('@carl:x', deviceId: 'DESK');
 
       final handle = viewing.watch('!family:x');
       await pumpEventQueue();
@@ -547,7 +546,7 @@ void main() {
     clockedTest(
       'nothing reads as updating while the watch cannot go out',
       () async {
-        share('@alex:x');
+        await share('@alex:x');
         await deliver(position(at: now.subtract(const Duration(minutes: 4))));
         offline = true;
 
@@ -562,7 +561,7 @@ void main() {
     clockedTest(
       'nothing reads as updating when the watch reached no one',
       () async {
-        share('@alex:x');
+        await share('@alex:x');
         await deliver(position(at: now.subtract(const Duration(minutes: 4))));
         client.noOlmSession.add('PHONE');
 
@@ -579,7 +578,7 @@ void main() {
       fakeAsync((async) {
         viewing.dispose();
         viewing = build();
-        share('@alex:x');
+        async.waitFor(share('@alex:x'));
         client.noOlmSession.add('PHONE');
         final handle = viewing.watch('!family:x');
         async.flushMicrotasks();
@@ -602,8 +601,8 @@ void main() {
         fakeAsync((async) {
           viewing.dispose();
           viewing = build();
-          share('@alex:x');
-          share('@me:x', deviceId: 'MINE');
+          async.waitFor(share('@alex:x'));
+          async.waitFor(share('@me:x', deviceId: 'MINE'));
 
           final handle = viewing.watch('!family:x');
           async.flushMicrotasks();
@@ -628,7 +627,7 @@ void main() {
     );
 
     clockedTest('two handles on a room share one watch', () async {
-      share('@alex:x');
+      await share('@alex:x');
 
       final first = viewing.watch('!family:x');
       final second = viewing.watch('!family:x');
@@ -647,8 +646,7 @@ void main() {
       await pumpEventQueue();
       expect(watches(), isEmpty);
 
-      share('@bea:x', deviceId: 'TABLET');
-      sync();
+      await share('@bea:x', deviceId: 'TABLET');
       await pumpEventQueue();
 
       expect(watches().single.devices, ['@bea:x/TABLET']);
@@ -656,7 +654,7 @@ void main() {
     });
 
     clockedTest('sends nothing offline and signals once back', () async {
-      share('@alex:x');
+      await share('@alex:x');
       offline = true;
 
       final handle = viewing.watch('!family:x');
@@ -673,7 +671,7 @@ void main() {
     clockedTest(
       'fetches the sharing device\'s keys when they are not known yet',
       () async {
-        share('@carl:x', deviceId: 'DESK');
+        await share('@carl:x', deviceId: 'DESK');
 
         final handle = viewing.watch('!family:x');
         await pumpEventQueue();

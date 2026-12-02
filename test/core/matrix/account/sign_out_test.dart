@@ -19,7 +19,7 @@ import '../../../helpers/fake_matrix.dart';
 
 class _SdkLogoutClient extends Client {
   _SdkLogoutClient() : super('test', database: FakeDatabaseApi()) {
-    setUserId('@me:x');
+    userID = '@me:x';
   }
 
   final journal = <String>[];
@@ -80,12 +80,13 @@ void main() {
   test('ends the call first, as the user\'s own choice, then clears shares '
       'and stops delivery before signing out', () async {
     await startSharing();
+    final callRoom = await buildCallRoom();
 
     await signOutThisDevice(
       client,
       windDown: () => windDownBeforeSignOut(
         activeCall: FakeCallSession(
-          room: buildCallRoom(),
+          room: callRoom,
           kind: CallKind.voice,
           journal: client.journal,
         ),
@@ -115,7 +116,7 @@ void main() {
         .read(activeCallProvider.notifier)
         .set(
           FakeCallSession(
-            room: buildCallRoom(),
+            room: await buildCallRoom(),
             kind: CallKind.voice,
             journal: client.journal,
           ),

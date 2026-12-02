@@ -128,8 +128,11 @@ void main() {
       id: '!calls:zuno.im',
       notificationCount: 1,
     );
-    final invited = buildTestRoom(client, id: '!invite:zuno.im')
-      ..membership = Membership.invite;
+    final invited = buildTestRoom(
+      client,
+      id: '!invite:zuno.im',
+      membership: Membership.invite,
+    );
     client.rooms
       ..clear()
       ..addAll([quiet, unread, corrected, invited]);

@@ -13,21 +13,10 @@ import 'room_page_harness.dart';
 void main() {
   late RoomPageHarness harness;
 
-  setUp(() => harness = RoomPageHarness());
-
-  void setJoinRule(String rule) => harness.room.setState(
-    buildTestEvent(
-      harness.room,
-      eventId: r'$join',
-      senderId: '@creator:example.org',
-      type: EventTypes.RoomJoinRules,
-      stateKey: '',
-      content: {'join_rule': rule},
-    ),
-  );
+  setUp(() async => harness = await RoomPageHarness.create());
 
   testWidgets('says Public under the name of a public room', (tester) async {
-    setJoinRule('public');
+    await setJoinRule(harness.room, JoinRules.public);
     await harness.pumpRoomPage(tester);
 
     expect(find.text('Public'), findsOneWidget);
@@ -37,7 +26,7 @@ void main() {
   testWidgets('tapping the header of a private room opens room info', (
     tester,
   ) async {
-    setJoinRule('invite');
+    await setJoinRule(harness.room, JoinRules.invite);
     await harness.pumpRoomPage(tester);
 
     await tester.tap(find.text('Private'));
@@ -52,9 +41,10 @@ void main() {
       matching: find.byIcon(confirmedPersonIcon),
     );
 
-    void trust(UserTrustState state) => harness = RoomPageHarness(
-      overrides: [userTrustProvider.overrideWith((ref, _) => state)],
-    );
+    Future<void> trust(UserTrustState state) async =>
+        harness = await RoomPageHarness.create(
+          overrides: [userTrustProvider.overrideWith((ref, _) => state)],
+        );
 
     void makeDirectChat() =>
         harness.client.accountData['m.direct'] = BasicEvent(
@@ -65,7 +55,7 @@ void main() {
         );
 
     testWidgets('shows on a chat with a confirmed person', (tester) async {
-      trust(UserTrustState.confirmed);
+      await trust(UserTrustState.confirmed);
       makeDirectChat();
       await harness.pumpRoomPage(tester);
 
@@ -73,7 +63,7 @@ void main() {
     });
 
     testWidgets('is absent for someone not confirmed', (tester) async {
-      trust(UserTrustState.unconfirmed);
+      await trust(UserTrustState.unconfirmed);
       makeDirectChat();
       await harness.pumpRoomPage(tester);
 
@@ -81,7 +71,7 @@ void main() {
     });
 
     testWidgets('never shows on a group, whoever is in it', (tester) async {
-      trust(UserTrustState.confirmed);
+      await trust(UserTrustState.confirmed);
       await harness.pumpRoomPage(tester);
 
       expect(mark(), findsNothing);
@@ -103,8 +93,8 @@ void main() {
     testWidgets('is absent when messages here are sent encrypted', (
       tester,
     ) async {
-      harness = RoomPageHarness(encrypting: true);
-      encryptRoom(harness.room);
+      harness = await RoomPageHarness.create(encrypting: true);
+      await encryptRoom(harness.room);
       await harness.pumpRoomPage(tester);
 
       expect(mark(), findsNothing);
@@ -113,7 +103,7 @@ void main() {
     testWidgets('shows on an encrypted room this device cannot encrypt for', (
       tester,
     ) async {
-      encryptRoom(harness.room);
+      await encryptRoom(harness.room);
       await harness.pumpRoomPage(tester);
 
       expect(mark(), findsOneWidget);

@@ -370,25 +370,27 @@ void main() {
 
     setUp(() => room = buildTestRoom(client));
 
-    void invitedBy(String inviter, {bool direct = false}) {
-      room.membership = Membership.invite;
-      room.setState(
-        StrippedStateEvent(
-          type: EventTypes.RoomMember,
-          senderId: inviter,
+    Future<void> invitedBy(String inviter, {bool direct = false}) => syncRoom(
+      room,
+      membership: Membership.invite,
+      state: [
+        roomState(
+          room,
+          EventTypes.RoomMember,
+          {'membership': 'invite', 'is_direct': direct},
           stateKey: client.userID!,
-          content: {'membership': 'invite', 'is_direct': direct},
+          senderId: inviter,
         ),
-      );
-    }
+      ],
+    );
 
-    void named(String name) => room.setState(
-      StrippedStateEvent(
-        type: EventTypes.RoomName,
-        senderId: '@bob:example.org',
-        stateKey: '',
-        content: {'name': name},
-      ),
+    Future<void> named(String name) => syncRoom(
+      room,
+      state: [
+        roomState(room, EventTypes.RoomName, {
+          'name': name,
+        }, senderId: '@bob:example.org'),
+      ],
     );
 
     test('a direct chat takes the colour of the person in it', () {
@@ -402,21 +404,25 @@ void main() {
       expect(roomToneSeed(room), '@bob:example.org');
     });
 
-    test('a group takes its own', () {
-      named('Weekend hike');
+    test('a group takes its own', () async {
+      await named('Weekend hike');
 
       expect(roomToneSeed(room), room.id);
     });
 
-    test('an invite to a direct chat takes the colour of who sent it', () {
-      invitedBy('@bob:example.org', direct: true);
+    test(
+      'an invite to a direct chat takes the colour of who sent it',
+      () async {
+        await invitedBy('@bob:example.org', direct: true);
 
-      expect(roomToneSeed(room), '@bob:example.org');
-    });
+        expect(roomToneSeed(room), '@bob:example.org');
+      },
+    );
 
-    test('an invite to a named group takes the group colour', () {
-      named('Weekend hike');
-      invitedBy('@bob:example.org');
+    test('an invite to a named group takes the group colour', () async {
+      await invitedBy('@bob:example.org');
+      await named('Weekend hike');
+      expect(room.membership, Membership.invite);
 
       expect(roomToneSeed(room), room.id);
     });

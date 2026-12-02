@@ -1,4 +1,3 @@
-import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
@@ -8,7 +7,7 @@ import 'package:zuno/core/matrix/rooms/membership/room_invite.dart';
 import '../../../../helpers/fake_http.dart';
 import '../../../../helpers/fake_matrix.dart';
 
-class _MemberDatabase extends ForgettingFakeDatabaseApi {
+class _MemberDatabase extends TimelineCapableFakeDatabaseApi {
   final Map<String, User Function(Room)> members;
 
   _MemberDatabase(this.members);
@@ -25,55 +24,44 @@ void main() {
   setUp(() {
     client = buildTestClient(userId: '@me:example.org');
     room = buildTestRoom(client);
-    room.membership = Membership.join;
   });
 
-  void setMember(
+  StrippedStateEvent invite(
     String userId, {
-    required String membership,
     String? displayName,
     String? avatarUrl,
     String senderId = '@me:example.org',
-  }) {
-    room.setState(
-      Event(
-        eventId: '\$member-$userId-$membership',
-        type: EventTypes.RoomMember,
-        stateKey: userId,
-        senderId: senderId,
-        originServerTs: clock.now(),
-        content: {
-          'membership': membership,
-          'displayname': ?displayName,
-          'avatar_url': ?avatarUrl,
-        },
-        room: room,
-      ),
-    );
-  }
+  }) => roomState(
+    room,
+    EventTypes.RoomMember,
+    {
+      'membership': 'invite',
+      'displayname': ?displayName,
+      'avatar_url': ?avatarUrl,
+    },
+    stateKey: userId,
+    senderId: senderId,
+  );
 
-  void setRoomName(String name) {
-    room.setState(
-      Event(
-        eventId: r'$name',
-        type: EventTypes.RoomName,
-        stateKey: '',
-        senderId: '@me:example.org',
-        originServerTs: clock.now(),
-        content: {'name': name},
-        room: room,
-      ),
-    );
-  }
+  Future<void> setRoomName(String name) => syncRoom(
+    room,
+    state: [
+      roomState(room, EventTypes.RoomName, {'name': name}),
+    ],
+  );
 
   group('a chat this user started, still unanswered', () {
-    setUp(() {
-      setMember('@me:example.org', membership: 'join');
-      setMember(
-        '@bob:example.org',
-        membership: 'invite',
-        displayName: 'Bob Bobson',
-        avatarUrl: 'mxc://example.org/bob',
+    setUp(() async {
+      await syncRoom(
+        room,
+        state: [
+          User('@me:example.org', membership: 'join', room: room),
+          invite(
+            '@bob:example.org',
+            displayName: 'Bob Bobson',
+            avatarUrl: 'mxc://example.org/bob',
+          ),
+        ],
       );
     });
 
@@ -98,8 +86,8 @@ void main() {
       );
     });
 
-    test('counts several people being waited on', () {
-      setMember('@carol:example.org', membership: 'invite');
+    test('counts several people being waited on', () async {
+      await syncRoom(room, state: [invite('@carol:example.org')]);
 
       expect(
         pendingInviteSubtitle(room, englishLocalizations),
@@ -107,8 +95,8 @@ void main() {
       );
     });
 
-    test('keeps a named group\'s own name and avatar', () {
-      setRoomName('Weekend plans');
+    test('keeps a named group\'s own name and avatar', () async {
+      await setRoomName('Weekend plans');
 
       final display = roomInviteDisplay(room, englishLocalizations);
 
@@ -117,9 +105,19 @@ void main() {
     });
   });
 
-  test('stops being pending once the invitee joins', () {
-    setMember('@me:example.org', membership: 'join');
-    setMember('@bob:example.org', membership: 'join', displayName: 'Bob');
+  test('stops being pending once the invitee joins', () async {
+    await syncRoom(
+      room,
+      state: [
+        User('@me:example.org', membership: 'join', room: room),
+        User(
+          '@bob:example.org',
+          membership: 'join',
+          displayName: 'Bob',
+          room: room,
+        ),
+      ],
+    );
 
     expect(isAwaitingInviteAcceptance(room), isFalse);
     final display = roomInviteDisplay(room, englishLocalizations);
@@ -128,16 +126,29 @@ void main() {
     expect(display.avatarUrl, room.avatar);
   });
 
-  test('a group where one of two invitees joined is not pending', () {
-    setMember('@me:example.org', membership: 'join');
-    setMember('@bob:example.org', membership: 'join', displayName: 'Bob');
-    setMember('@carol:example.org', membership: 'invite');
+  test('a group where one of two invitees joined is not pending', () async {
+    await syncRoom(
+      room,
+      state: [
+        User('@me:example.org', membership: 'join', room: room),
+        User(
+          '@bob:example.org',
+          membership: 'join',
+          displayName: 'Bob',
+          room: room,
+        ),
+        invite('@carol:example.org'),
+      ],
+    );
 
     expect(isAwaitingInviteAcceptance(room), isFalse);
   });
 
-  test('an ordinary chat with nobody invited is not pending', () {
-    setMember('@me:example.org', membership: 'join');
+  test('an ordinary chat with nobody invited is not pending', () async {
+    await syncRoom(
+      room,
+      state: [User('@me:example.org', membership: 'join', room: room)],
+    );
 
     expect(isAwaitingInviteAcceptance(room), isFalse);
     expect(pendingInvitees(room), isEmpty);
@@ -148,18 +159,19 @@ void main() {
   });
 
   group('an invitation waiting on this user', () {
-    setUp(() {
-      room.membership = Membership.invite;
-      setMember(
-        '@me:example.org',
-        membership: 'invite',
-        senderId: '@alice:example.org',
-      );
-      setMember(
-        '@alice:example.org',
-        membership: 'join',
-        displayName: 'Alice',
-        senderId: '@alice:example.org',
+    setUp(() async {
+      room = buildTestRoom(client, membership: Membership.invite);
+      await syncRoom(
+        room,
+        state: [
+          invite('@me:example.org', senderId: '@alice:example.org'),
+          User(
+            '@alice:example.org',
+            membership: 'join',
+            displayName: 'Alice',
+            room: room,
+          ),
+        ],
       );
     });
 
@@ -191,8 +203,8 @@ void main() {
       expect(view.community, isFalse);
     });
 
-    test('a named group is shown by its own name', () {
-      setRoomName('Book club');
+    test('a named group is shown by its own name', () async {
+      await setRoomName('Book club');
 
       final view = incomingInviteView(room, englishLocalizations);
 
@@ -203,7 +215,7 @@ void main() {
   });
 
   test('an invitation from nobody known reads as from someone', () {
-    room.membership = Membership.invite;
+    room = buildTestRoom(client, membership: Membership.invite);
 
     final view = incomingInviteView(room, englishLocalizations);
 
@@ -214,20 +226,27 @@ void main() {
 
   group('restored from disk, with no member state loaded', () {
     setUp(() {
-      room.membership = Membership.invite;
-      room.summary = RoomSummary.fromJson({
-        'm.heroes': ['@alice:example.org'],
-        'm.joined_member_count': 1,
-        'm.invited_member_count': 1,
-      });
+      room = Room(
+        id: '!room:example.org',
+        client: client,
+        membership: Membership.invite,
+        summary: RoomSummary.fromJson({
+          'm.heroes': ['@alice:example.org'],
+          'm.joined_member_count': 1,
+          'm.invited_member_count': 1,
+        }),
+      );
     });
 
     test('still knows who invited us, from the summary heroes', () {
       expect(inviterId(room), '@alice:example.org');
     });
 
-    test('reads a profile-substituted member event as not loaded', () {
-      room.setState(User('@me:example.org', membership: 'invite', room: room));
+    test('reads a profile-substituted member event as not loaded', () async {
+      await syncRoom(
+        room,
+        state: [User('@me:example.org', membership: 'invite', room: room)],
+      );
 
       expect(ownInviteMember(room), isNull);
       expect(isDirectInvite(room), isFalse);
@@ -274,12 +293,15 @@ void main() {
 
   group("the sender's pending indicator, restored from disk", () {
     setUp(() {
-      room.membership = Membership.join;
-      room.summary = RoomSummary.fromJson({
-        'm.heroes': ['@bob:example.org'],
-        'm.joined_member_count': 1,
-        'm.invited_member_count': 1,
-      });
+      room = Room(
+        id: '!room:example.org',
+        client: client,
+        summary: RoomSummary.fromJson({
+          'm.heroes': ['@bob:example.org'],
+          'm.joined_member_count': 1,
+          'm.invited_member_count': 1,
+        }),
+      );
     });
 
     test('is still pending with no member state at all', () {
@@ -293,12 +315,15 @@ void main() {
       );
     });
 
-    test('stops being pending once the summary shows two joined', () {
-      room.summary = RoomSummary.fromJson({
-        'm.heroes': ['@bob:example.org'],
-        'm.joined_member_count': 2,
-        'm.invited_member_count': 0,
-      });
+    test('stops being pending once the summary shows two joined', () async {
+      await syncRoom(
+        room,
+        summary: RoomSummary.fromJson({
+          'm.heroes': ['@bob:example.org'],
+          'm.joined_member_count': 2,
+          'm.invited_member_count': 0,
+        }),
+      );
 
       expect(isAwaitingInviteAcceptance(room), isFalse);
     });
@@ -320,7 +345,7 @@ void main() {
         database: _MemberDatabase(members),
         httpClient: httpClient,
       )
-      ..setUserId('@me:example.org')
+      ..userID = '@me:example.org'
       ..homeserver = Uri.parse('https://example.org')
       ..accessToken = 'test-token';
   }
@@ -335,7 +360,8 @@ void main() {
             ? inviteAnswer
             : notAMemberAnswer(request),
       );
-      room = buildTestRoom(client)..membership = Membership.join;
+      room = buildTestRoom(client);
+      client.rooms.add(room);
     });
 
     String? membershipOf(String userId) =>
@@ -354,13 +380,19 @@ void main() {
     });
 
     test('invites someone who left again', () async {
-      setMember('@bob:example.org', membership: 'leave');
+      await syncRoom(
+        room,
+        state: [User('@bob:example.org', membership: 'leave', room: room)],
+      );
 
       expect(await inviteToRoom(room, '@bob:example.org'), InviteOutcome.sent);
     });
 
     test('sends nothing to someone already in the room', () async {
-      setMember('@bob:example.org', membership: 'join');
+      await syncRoom(
+        room,
+        state: [User('@bob:example.org', membership: 'join', room: room)],
+      );
 
       expect(
         await inviteToRoom(room, '@bob:example.org'),
@@ -370,7 +402,7 @@ void main() {
     });
 
     test('sends nothing to someone already invited', () async {
-      setMember('@bob:example.org', membership: 'invite');
+      await syncRoom(room, state: [invite('@bob:example.org')]);
 
       expect(
         await inviteToRoom(room, '@bob:example.org'),
@@ -407,7 +439,7 @@ void main() {
 
   group('accepting an invitation', () {
     Room invitedRoom(Client client) =>
-        buildTestRoom(client)..membership = Membership.invite;
+        buildTestRoom(client, membership: Membership.invite, partial: true);
 
     test('restores the inviter, then joins', () async {
       final client = recordingClient(
@@ -447,18 +479,19 @@ void main() {
   });
 
   group('declining an invitation', () {
-    Room invitedRoom(Client client, {required bool isDirect}) {
-      final room = buildTestRoom(client)..membership = Membership.invite;
-      room.setState(
-        Event(
-          eventId: r'$invite',
-          type: EventTypes.RoomMember,
-          stateKey: '@me:example.org',
-          senderId: '@bob:example.org',
-          originServerTs: clock.now(),
-          content: {'membership': 'invite', if (isDirect) 'is_direct': true},
-          room: room,
-        ),
+    Future<Room> invitedRoom(Client client, {required bool isDirect}) async {
+      final room = buildTestRoom(client, membership: Membership.invite);
+      await syncRoom(
+        room,
+        state: [
+          roomState(
+            room,
+            EventTypes.RoomMember,
+            {'membership': 'invite', if (isDirect) 'is_direct': true},
+            stateKey: '@me:example.org',
+            senderId: '@bob:example.org',
+          ),
+        ],
       );
       return room;
     }
@@ -466,7 +499,7 @@ void main() {
     test('a declined direct chat is left and then forgotten', () async {
       final client = recordingClient();
 
-      await declineInvite(invitedRoom(client, isDirect: true));
+      await declineInvite(await invitedRoom(client, isDirect: true));
 
       expect(requests.where((r) => r.endsWith('/leave')), hasLength(1));
       expect(requests.where((r) => r.endsWith('/forget')), hasLength(1));
@@ -479,7 +512,7 @@ void main() {
     test('a declined group invitation is left but kept', () async {
       final client = recordingClient();
 
-      await declineInvite(invitedRoom(client, isDirect: false));
+      await declineInvite(await invitedRoom(client, isDirect: false));
 
       expect(requests.where((r) => r.endsWith('/leave')), hasLength(1));
       expect(requests.where((r) => r.endsWith('/forget')), isEmpty);
@@ -499,7 +532,7 @@ void main() {
       );
 
       await declineInvite(
-        buildTestRoom(client)..membership = Membership.invite,
+        buildTestRoom(client, membership: Membership.invite, partial: true),
       );
 
       expect(requests.where((r) => r.endsWith('/forget')), hasLength(1));

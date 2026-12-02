@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:matrix/matrix.dart';
 
 import '../sync/sync_coordinator.dart';
+import 'membership/join_room.dart';
+import 'optimistic_room_state.dart';
 
-bool canReloadRoomTimeline(Room room) => room.membership == Membership.join;
+bool canReloadRoomTimeline(Room room) => stillJoined(room);
 
 Future<void> reloadRoomTimeline(Room room, {required SyncCoordinator? sync}) {
   Future<void> reload() => _replaceWithLatestPage(room);
@@ -15,34 +17,22 @@ Future<void> _replaceWithLatestPage(Room room) async {
   if (!canReloadRoomTimeline(room)) {
     throw StateError('Only a joined room reloads its messages');
   }
-  final client = room.client;
-  final latest = await client.getRoomEvents(
+  final latest = await room.client.getRoomEvents(
     room.id,
     Direction.b,
     limit: Room.defaultHistoryCount,
     filter: jsonEncode(StateFilter(lazyLoadMembers: true).toJson()),
   );
-  await client.database.transaction(() async {
-    await client.database.deleteTimelineForRoom(room.id);
-    room.prev_batch = latest.end;
-    await client.database.setRoomPrevBatch(latest.end, room.id, client);
-    await client.handleSync(
-      SyncUpdate(
-        nextBatch: '',
-        rooms: RoomsUpdate(
-          join: {
-            room.id: JoinedRoomUpdate(
-              state: latest.state,
-              timeline: TimelineUpdate(
-                limited: false,
-                events: latest.chunk,
-                prevBatch: latest.end,
-              ),
-            ),
-          },
-        ),
+  await handleLocalRoomUpdate(
+    room,
+    JoinedRoomUpdate(
+      state: latest.state,
+      timeline: TimelineUpdate(
+        limited: true,
+        events: latest.chunk,
+        prevBatch: latest.end,
       ),
-      direction: Direction.b,
-    );
-  });
+    ),
+    direction: Direction.b,
+  );
 }
