@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
-import '../../../../core/matrix/media/attachments/cover_image.dart';
 import '../../../../core/ui/inline_feedback.dart';
 import '../../../../core/ui/zuno_colors.dart';
 import '../../../../core/ui/zuno_theme.dart';
@@ -56,18 +55,14 @@ class _PendingAttachmentPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final aspectRatio = mediaAspectRatio(pendingSend.width, pendingSend.height);
-    final preview = pendingSend.previewBytes;
-    final Widget media;
-    if (preview != null) {
-      media = MediaImage.memory(preview);
-    } else if (pendingSend.width != null && pendingSend.height != null) {
-      media = const AspectRatioPlaceholder();
-    } else {
-      media = const SizedBox(
-        height: 120,
-        child: Center(child: InlineSpinner()),
-      );
-    }
+    final media =
+        pendingPreview(pendingSend) ??
+        (pendingSend.width != null && pendingSend.height != null
+            ? const AspectRatioPlaceholder()
+            : const SizedBox(
+                height: 120,
+                child: Center(child: InlineSpinner()),
+              ));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -133,6 +128,33 @@ class PendingAttachmentTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return _OwnMediaBubble(
       child: _PendingAttachmentPreview(pendingSend: pendingSend),
+    );
+  }
+}
+
+class PendingGalleryTile extends StatelessWidget {
+  final List<PendingAttachmentSend> sends;
+  final List<FailedMediaSend> failed;
+  final void Function(FailedMediaSend) onRetry;
+
+  const PendingGalleryTile({
+    super.key,
+    required this.sends,
+    required this.failed,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _OwnMediaBubble(
+      child: GalleryMessage(
+        events: const [],
+        failed: failed,
+        onRetry: onRetry,
+        pending: sends,
+        mediaMeta: null,
+        onOpen: (_) {},
+      ),
     );
   }
 }

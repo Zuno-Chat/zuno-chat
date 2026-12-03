@@ -8,7 +8,9 @@ import 'composed_media.dart';
 
 class PendingAttachmentSend {
   final String eventId;
+  final GalleryGroupRef? gallery;
   final Uint8List? previewBytes;
+  final String? previewPath;
   final int? width;
   final int? height;
   final SendMediaKind kind;
@@ -18,7 +20,9 @@ class PendingAttachmentSend {
 
   PendingAttachmentSend({
     required String eventId,
+    GalleryGroupRef? gallery,
     Uint8List? previewBytes,
+    String? previewPath,
     int? width,
     int? height,
     required SendMediaKind kind,
@@ -27,7 +31,9 @@ class PendingAttachmentSend {
     double? stageProgress,
   }) : this._(
          eventId: eventId,
+         gallery: gallery,
          previewBytes: previewBytes,
+         previewPath: previewPath,
          width: width,
          height: height,
          kind: kind,
@@ -38,7 +44,9 @@ class PendingAttachmentSend {
 
   PendingAttachmentSend._({
     required this.eventId,
+    required this.gallery,
     required this.previewBytes,
+    required this.previewPath,
     required this.width,
     required this.height,
     required this.kind,
@@ -60,7 +68,9 @@ class PendingAttachmentSend {
   PendingAttachmentSend withStage(SendStage stage, double? stageProgress) =>
       PendingAttachmentSend(
         eventId: eventId,
+        gallery: gallery,
         previewBytes: previewBytes,
+        previewPath: previewPath,
         width: width,
         height: height,
         kind: kind,
@@ -75,7 +85,9 @@ class PendingAttachmentSend {
     int? height,
   }) => PendingAttachmentSend(
     eventId: eventId,
+    gallery: gallery,
     previewBytes: bytes,
+    previewPath: previewPath,
     width: width ?? this.width,
     height: height ?? this.height,
     kind: kind,
@@ -113,10 +125,25 @@ class FailedForwardSend extends FailedMediaSend {
   String? get path => null;
 }
 
-bool pendingSendNeedsSyntheticTile({
-  required String? pendingEventId,
+({
+  List<PendingAttachmentSend> singles,
+  Map<String, List<PendingAttachmentSend>> galleries,
+})
+unshownSends(
+  List<PendingAttachmentSend> sends, {
   required Iterable<String> timelineEventIds,
+  required Set<String> timelineGalleryIds,
 }) {
-  if (pendingEventId == null) return false;
-  return !timelineEventIds.contains(pendingEventId);
+  final singles = <PendingAttachmentSend>[];
+  final galleries = <String, List<PendingAttachmentSend>>{};
+  for (final send in sends) {
+    if (timelineEventIds.contains(send.eventId)) continue;
+    final id = send.gallery?.id;
+    if (id == null) {
+      singles.add(send);
+    } else if (!timelineGalleryIds.contains(id)) {
+      galleries.putIfAbsent(id, () => []).add(send);
+    }
+  }
+  return (singles: singles, galleries: galleries);
 }

@@ -588,7 +588,9 @@ class _RoomPageState extends ConsumerState<RoomPage>
                                       showHiddenMessages: showHiddenMessages,
                                       canRespond: canPost,
                                       failedSends: sender.failed,
-                                      pendingSend: sender.pending,
+                                      sendingGalleryIds:
+                                          sender.sendingGalleryIds,
+                                      pendingSends: sender.pending,
                                       replyTargets: _replyTargets,
                                       onLongPress: (event, gallery) =>
                                           showMessageActions(

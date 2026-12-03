@@ -8,7 +8,7 @@ import 'abortable_request.dart';
 
 const _uploadPath = '/_matrix/media/v3/upload';
 
-const _chunkSize = 64 * 1024;
+const _chunkSize = 16 * 1024;
 
 const sendStallLimit = Duration(seconds: 30);
 

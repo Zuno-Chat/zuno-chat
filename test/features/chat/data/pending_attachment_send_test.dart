@@ -114,17 +114,65 @@ void main() {
     expect(video.path, '/v.mp4');
   });
 
-  test('a pending send gets a synthetic tile only until its event is in the '
-      'timeline', () {
-    bool needsTile(String? pending, List<String> timeline) =>
-        pendingSendNeedsSyntheticTile(
-          pendingEventId: pending,
-          timelineEventIds: timeline,
+  group('unshownSends', () {
+    PendingAttachmentSend send(String id, {String? gallery, int index = 0}) =>
+        PendingAttachmentSend(
+          eventId: id,
+          kind: SendMediaKind.photo,
+          gallery: gallery == null
+              ? null
+              : GalleryGroupRef(id: gallery, index: index, count: 3),
         );
 
-    expect(needsTile(null, ['a', 'b']), isFalse);
-    expect(needsTile('txid-1', ['a', 'b']), isTrue);
-    expect(needsTile('txid-1', []), isTrue);
-    expect(needsTile('txid-1', ['a', 'txid-1', 'b']), isFalse);
+    test('a send stands in for itself only until its event is in the '
+        'chat', () {
+      final waiting = send('txid-1');
+
+      final before = unshownSends(
+        [waiting],
+        timelineEventIds: {'a'},
+        timelineGalleryIds: {},
+      );
+      final after = unshownSends(
+        [waiting],
+        timelineEventIds: {'a', 'txid-1'},
+        timelineGalleryIds: {},
+      );
+
+      expect(before.singles, [waiting]);
+      expect(after.singles, isEmpty);
+      expect(before.galleries, isEmpty);
+    });
+
+    test('a gallery with nothing in the chat yet stands in as a whole', () {
+      final sends = [
+        send('t0', gallery: 'g', index: 0),
+        send('t1', gallery: 'g', index: 1),
+        send('t2', gallery: 'h'),
+      ];
+
+      final unshown = unshownSends(
+        sends,
+        timelineEventIds: {},
+        timelineGalleryIds: {},
+      );
+
+      expect(unshown.galleries, {
+        'g': [sends[0], sends[1]],
+        'h': [sends[2]],
+      });
+      expect(unshown.singles, isEmpty);
+    });
+
+    test('a gallery already in the chat shows the rest itself', () {
+      final unshown = unshownSends(
+        [send('t1', gallery: 'g', index: 1)],
+        timelineEventIds: {'t0'},
+        timelineGalleryIds: {'g'},
+      );
+
+      expect(unshown.galleries, isEmpty);
+      expect(unshown.singles, isEmpty);
+    });
   });
 }

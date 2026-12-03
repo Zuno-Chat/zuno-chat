@@ -29,9 +29,35 @@ double? mediaAspectRatio(int? width, int? height) {
   return (size.$1 / size.$2).clamp(_tallestMediaRatio, _widestMediaRatio);
 }
 
+Widget? pendingPreview(PendingAttachmentSend? pending, {double? shownAt}) {
+  if (pending?.previewBytes case final bytes?) {
+    return MediaImage.memory(bytes, shownAt: shownAt);
+  }
+  if (pending?.previewPath case final path?) {
+    return MediaImage.file(path, shownAt: shownAt);
+  }
+  return null;
+}
+
+Widget _scrim(Widget child) => ColoredBox(
+  color: mediaScrimColor,
+  child: Center(child: child),
+);
+
+Widget _sendingScrim(double? progress) => _scrim(
+  SizedBox(
+    width: 28,
+    height: 28,
+    child: CircularProgressIndicator(
+      strokeWidth: 2,
+      color: onMediaColor,
+      value: progress,
+    ),
+  ),
+);
+
 Widget _videoBubbleMedia(Event event, PendingAttachmentSend? pending) {
-  final preview = pending?.previewBytes;
-  if (preview != null) return MediaImage.memory(preview);
+  if (pendingPreview(pending) case final preview?) return preview;
   if (pending != null && pending.width != null && pending.height != null) {
     return const AspectRatioPlaceholder();
   }
@@ -51,8 +77,8 @@ class GalleryMessage extends StatelessWidget {
   final List<Event> events;
   final List<FailedMediaSend> failed;
   final void Function(FailedMediaSend) onRetry;
-  final PendingAttachmentSend? pendingSend;
-  final Widget mediaMeta;
+  final List<PendingAttachmentSend> pending;
+  final Widget? mediaMeta;
   final void Function(Event event) onOpen;
 
   const GalleryMessage({
@@ -60,15 +86,18 @@ class GalleryMessage extends StatelessWidget {
     required this.events,
     required this.failed,
     required this.onRetry,
-    required this.pendingSend,
+    required this.pending,
     required this.mediaMeta,
     required this.onOpen,
   });
 
   List<_GalleryEntry> get _entries {
+    final shown = {for (final event in events) event.eventId};
     final entries = <_GalleryEntry>[
       for (final event in events) _SentEntry(event),
       for (final item in failed) _FailedEntry(item),
+      for (final send in pending)
+        if (!shown.contains(send.eventId)) _WaitingEntry(send),
     ];
     entries.sort((a, b) => a.index.compareTo(b.index));
     return entries;
@@ -80,8 +109,9 @@ class GalleryMessage extends StatelessWidget {
     final layout = galleryTileLayout(entries.length);
     const gap = 2.0;
     final screenWidth = MediaQuery.sizeOf(context).width;
+    final colors = Theme.of(context).colorScheme;
 
-    Widget tileAt(int i, {required double shownAt}) => switch (entries[i]) {
+    Widget entryAt(int i, {required double shownAt}) => switch (entries[i]) {
       _FailedEntry(:final failed) => GalleryFailedThumbnail(
         failed: failed,
         onRetry: onRetry,
@@ -89,12 +119,42 @@ class GalleryMessage extends StatelessWidget {
       ),
       _SentEntry(:final event) => _GalleryThumbnail(
         event: event,
-        overflow: i == layout.visible - 1 ? layout.overflow : 0,
         shownAt: shownAt,
-        pendingSend: pendingSend,
+        pending: pending.where((s) => s.eventId == event.eventId).firstOrNull,
         onOpen: () => onOpen(event),
       ),
+      _WaitingEntry(:final send) => Stack(
+        fit: StackFit.expand,
+        children: [
+          pendingPreview(send, shownAt: shownAt) ??
+              ColoredBox(color: colors.surfaceContainerHighest),
+          _sendingScrim(send.progress),
+        ],
+      ),
     };
+
+    Widget tileAt(int i, {required double shownAt}) {
+      final tile = entryAt(i, shownAt: shownAt);
+      if (i != layout.visible - 1 || layout.overflow == 0) return tile;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          tile,
+          IgnorePointer(
+            child: _scrim(
+              Text(
+                '+${layout.overflow}',
+                style: const TextStyle(
+                  color: onMediaColor,
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     final rows = <Widget>[];
     var i = 0;
@@ -142,7 +202,7 @@ class GalleryMessage extends StatelessWidget {
               ],
             ],
           ),
-          _metaOverMedia(mediaMeta),
+          if (mediaMeta case final meta?) _metaOverMedia(meta),
         ],
       ),
     );
@@ -167,42 +227,43 @@ class _FailedEntry extends _GalleryEntry {
   _FailedEntry(this.failed) : super(failed.index);
 }
 
+class _WaitingEntry extends _GalleryEntry {
+  final PendingAttachmentSend send;
+
+  _WaitingEntry(this.send) : super(send.gallery?.index ?? 0);
+}
+
 class _GalleryThumbnail extends StatelessWidget {
   final Event event;
-  final int overflow;
   final double shownAt;
-  final PendingAttachmentSend? pendingSend;
+  final PendingAttachmentSend? pending;
   final VoidCallback onOpen;
 
   const _GalleryThumbnail({
     required this.event,
-    required this.overflow,
     required this.shownAt,
-    required this.pendingSend,
+    required this.pending,
     required this.onOpen,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final pending = pendingSend?.eventId == event.eventId ? pendingSend : null;
+    final pending = this.pending;
     return GestureDetector(
       onTap: opensInViewer(event) ? onOpen : null,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          pending?.previewBytes != null
-              ? MediaImage.memory(pending!.previewBytes!, shownAt: shownAt)
-              : ThumbnailHero(
-                  event: event,
-                  child: attachmentThumbnail(
-                    event,
-                    placeholder: Container(
-                      color: colors.surfaceContainerHighest,
-                    ),
-                    shownAt: shownAt,
-                  ),
+          pendingPreview(pending, shownAt: shownAt) ??
+              ThumbnailHero(
+                event: event,
+                child: attachmentThumbnail(
+                  event,
+                  placeholder: Container(color: colors.surfaceContainerHighest),
+                  shownAt: shownAt,
                 ),
+              ),
           if (event.messageType == MessageTypes.Video && pending == null)
             const Center(
               child: Icon(
@@ -211,35 +272,7 @@ class _GalleryThumbnail extends StatelessWidget {
                 color: onMediaColor,
               ),
             ),
-          if (pending != null)
-            ColoredBox(
-              color: mediaScrimColor,
-              child: Center(
-                child: SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: onMediaColor,
-                    value: pending.progress,
-                  ),
-                ),
-              ),
-            ),
-          if (overflow > 0)
-            ColoredBox(
-              color: mediaScrimColor,
-              child: Center(
-                child: Text(
-                  '+$overflow',
-                  style: const TextStyle(
-                    color: onMediaColor,
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
+          if (pending != null) _sendingScrim(pending.progress),
         ],
       ),
     );
@@ -322,15 +355,15 @@ class ImageMessage extends StatelessWidget {
       media: Stack(
         children: [
           Positioned.fill(
-            child: pending?.previewBytes != null
-                ? MediaImage.memory(pending!.previewBytes!)
-                : ThumbnailHero(
-                    event: event,
-                    child: attachmentThumbnail(
-                      event,
-                      placeholder: const AspectRatioPlaceholder(),
-                    ),
+            child:
+                pendingPreview(pending) ??
+                ThumbnailHero(
+                  event: event,
+                  child: attachmentThumbnail(
+                    event,
+                    placeholder: const AspectRatioPlaceholder(),
                   ),
+                ),
           ),
           if (showTimeOverlay) _metaOverMedia(mediaMeta),
         ],

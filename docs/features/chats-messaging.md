@@ -361,8 +361,7 @@ client can resolve.
 | A failed message | Discards it on this device only, since the server never had it |
 | An attachment still on its way | Stops its upload, so nothing reaches the server |
 | Text still on its way | Not offered, because a message post in flight cannot be stopped |
-| A gallery | Always offered; while its batch still sends, the rest of the batch stops |
-| One item of a batch that shows on its own | Deletes that item; the rest of the batch still goes |
+| A gallery | Always offered; while its batch still sends, the rest of the batch stops, and items still waiting their turn never start |
 
 - **A deleted item past its upload is deleted once it lands**, a resend
   after a restart included.
@@ -418,21 +417,31 @@ named the Android way.
 - **Arrival.** While Android copies a picked file in from its provider,
   the attach button spins; iOS's document picker shows its own download
   progress and sends no signal.
-- **Progress.** One bar per attachment, filled first by compression and
-  then by upload. The SDK reports no upload progress and `sendFileEvent`
+- **Several at a time.** Every item of a batch starts at once and a few
+  prepare and upload together, the rest waiting their turn; videos go one
+  at a time, since a prepared video is held whole in memory. The SDK
+  uploads and posts in one call, so a gallery's items land in the order
+  they finish (Decisions).
+- **Progress.** One bar or ring per attachment, filled first by compression
+  and then by upload. The SDK reports no upload progress and `sendFileEvent`
   takes no callback, so `UploadHttpClient` slices the request body itself
   and reports to the send it runs in through its `SendScope`. A full bar
-  means the body is handed to the socket, not that the server has it.
+  means the body is handed to the socket, not that the server has it. The
+  Android notification shows one send as itself and several as "Sending…"
+  with their overall progress.
 - **A stuck send fails instead of hanging.** An upload, media-limits
   fetch or message post with no progress for 30 s is aborted
   (`app-foundation.md`), then shows as a retry tile or as not sent.
 - **A send remembers the network error it hit**, because the SDK swallows
   it once its retry window ends and reports only that the send failed, so
   a failed send or forward can still say to check the connection.
-- **The pending tile.** A synthetic tile, matched later by `txid`,
-  stands in until the real row exists. Both draw the preview from memory
-  until the upload finishes, because the SDK has no thumbnail for a
-  pending event.
+- **Stand-ins.** A send shows the moment it starts: a synthetic tile,
+  matched later by `txid`, stands in until the real row exists, in its
+  place inside its gallery, or as a whole gallery of stand-ins while none
+  of the gallery is in the chat yet. Both draw the preview locally until
+  the upload finishes, because the SDK has no thumbnail for a pending
+  event: a photo from its picked file, a video from the thumbnail made
+  when its turn comes.
 - **Temporary copies.** Inbound share and both pickers leave a copy of
   each file in the app's temporary storage. The room's sender owns them
   all and deletes each once it is sent or dropped, or sent files pile up,
@@ -494,12 +503,17 @@ A batch of more than one item gets a gallery ID, and each item goes out
 as a normal `m.image` or `m.video` carrying
 `im.zuno.gallery: {id, index, count}`. On display, `groupGalleries`
 groups by sender and gallery ID, so nobody joins another person's
-gallery by reusing its ID, and folds each group onto its newest member,
-so the per-index passes (read ticks, day labels, runs) keep working. A
-group with one surviving member, or an unrecognized key, renders as an
-ordinary item, unless its other items are your own failed sends, which
-keep their retry tiles in the gallery. Share, save and delete on a
-gallery act on every item, and deleting a gallery whose batch still
+gallery by reusing its ID, and shows each group as one message drawn
+where its newest member sits, so the per-index passes (read ticks, day
+labels, runs) keep working. That message is the member the server got
+last (by its time, then its place), because the sender's chat orders
+items by when they started and everyone else's by when they landed, and
+reactions and replies must hit the same item everywhere. Items show in
+the order they were picked, whatever order they landed in. A group with
+one surviving member, or an unrecognized key, renders as an ordinary
+item, unless its other items are your own sends still on their way or
+failed, which keep their place in the gallery. Share, save and delete on
+a gallery act on every item, and deleting a gallery whose batch still
 sends stops the batch (Unsent messages).
 
 ### Audio session
@@ -723,6 +737,12 @@ flowchart TD
 - **Galleries are a content key on ordinary events**, so other clients
   see normal messages, and forward, redact and download work with no new
   code. One multi-item event and time-window grouping were rejected.
+- **A gallery's items post in whatever order they finish**, so several
+  upload at once; posting in picked order would mean uploading one at a
+  time, since the SDK uploads and posts in one call. Zuno shows them in
+  picked order everywhere; other apps may show them shuffled. A forward
+  that uploads nothing still posts one at a time, so deleting it stops the
+  rest.
 - **One media viewer for every entry point**, not separate photo, gallery
   and video viewers, so their controls and actions never drift apart.
 - **The media viewer shows no overall position** ("12 of 120"), because
@@ -828,6 +848,8 @@ flowchart TD
   portrait screen recording keeps its shape.
 - **`light_compressor` refuses sources under 2 Mbps** unless its minimum
   bitrate check is off, and takes whole megabits only.
+- **`light_compressor` runs one job at a time and reports progress on one
+  shared stream**, so re-encodes queue app-wide, across chats too.
 - **Android 12+ refuses foreground-service starts from the background**,
   so the upload service is acquired once per send while the app is
   visible, and honors Android 15's dataSync `onTimeout`.

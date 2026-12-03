@@ -2,18 +2,23 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:image/image.dart' as img;
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:zuno/core/matrix/database/send_outbox.dart';
+import 'package:zuno/core/platform/platform_capabilities.dart';
+import 'package:zuno/features/chat/data/composed_media.dart';
 import 'package:zuno/features/chat/data/discarded_sends.dart';
 import 'package:zuno/features/chat/data/room_sender.dart';
 
 import '../../../helpers/fake_attachments.dart';
 import '../../../helpers/fake_matrix.dart';
 import '../../../helpers/native_method_calls.dart';
+import '../../../helpers/platform_capabilities.dart';
 
 void main() {
   late AttachmentServer server;
@@ -190,5 +195,161 @@ void main() {
     await pumpEventQueue();
 
     expect(copy.existsSync(), isFalse);
+  });
+
+  group('a gallery', () {
+    late List<Completer<void>> heldUploads;
+    late List<String> videoProbes;
+
+    setUp(() {
+      ambientCapabilities = capabilitiesLike(
+        androidCapabilities,
+        nativeImageResize: false,
+        nativeVideoTools: true,
+      );
+      heldUploads = [];
+      videoProbes = [];
+      final respond = server.respond!;
+      server.respond = (request) async {
+        if (request.url.path.endsWith('/upload')) {
+          final held = Completer<void>();
+          heldUploads.add(held);
+          await held.future;
+        }
+        if (request.url.path.contains('/redact/')) {
+          return http.Response(jsonEncode({'event_id': r'$redacted'}), 200);
+        }
+        return respond(request);
+      };
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const video = MethodChannel('zuno/video');
+      messenger.setMockMethodCallHandler(video, (call) async {
+        final args = call.arguments as Map;
+        switch (call.method) {
+          case 'probe':
+            videoProbes.add(args['path'] as String);
+            return {
+              'width': 480,
+              'height': 270,
+              'durationMs': 5000,
+              'bitrate': 400000,
+              'videoCodec': 'video/avc',
+              'audioCodec': 'audio/mp4a-latm',
+            };
+          case 'remux':
+            File(args['output'] as String).writeAsBytesSync([0, 0, 0, 24]);
+            return true;
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(video, null));
+    });
+
+    ComposedImage photo(String name) => ComposedImage(
+      path:
+          (temporaryCopy(name)..writeAsBytesSync(
+                img.encodeJpg(img.Image(width: 64, height: 48)),
+              ))
+              .path,
+      name: name,
+      caption: '',
+    );
+
+    ComposedVideo video(String name) => ComposedVideo(
+      path: (temporaryCopy(name)..writeAsBytesSync([0, 0, 0, 24])).path,
+      name: name,
+      caption: '',
+    );
+
+    Future<void> releaseAll(Future<void> sending) async {
+      while (true) {
+        for (final held in heldUploads) {
+          if (!held.isCompleted) held.complete();
+        }
+        await pumpEventQueue();
+        if (heldUploads.every((held) => held.isCompleted)) break;
+      }
+      await sending;
+    }
+
+    test('shows every item in its place at once', () async {
+      final sending = sender.sendComposed([
+        for (var i = 0; i < 5; i++) photo('$i.jpg'),
+      ]);
+      await pumpEventQueue();
+
+      expect(
+        [for (final send in sender.pending.value) send.gallery!.index],
+        [0, 1, 2, 3, 4],
+      );
+      expect(sender.sendingGalleryIds, hasLength(1));
+
+      await releaseAll(sending);
+      expect(sender.pending.value, isEmpty);
+      expect(sender.sendingGalleryIds, isEmpty);
+      expect(posted, hasLength(5));
+    });
+
+    test('a photo waiting its turn shows from its picked file', () async {
+      final picked = photo('a.jpg');
+      final sending = sender.sendComposed([picked, photo('b.jpg')]);
+      await pumpEventQueue();
+
+      expect(sender.pending.value.first.previewPath, picked.path);
+
+      await releaseAll(sending);
+    });
+
+    test('sends three at a time, and the next starts as one is done', () async {
+      final sending = sender.sendComposed([
+        for (var i = 0; i < 5; i++) photo('$i.jpg'),
+      ]);
+      await pumpEventQueue();
+      expect(heldUploads, hasLength(3));
+
+      heldUploads.first.complete();
+      await pumpEventQueue();
+      expect(heldUploads, hasLength(4));
+
+      await releaseAll(sending);
+    });
+
+    test('prepares one video at a time beside the photos', () async {
+      final sending = sender.sendComposed([
+        video('a.mp4'),
+        video('b.mp4'),
+        photo('c.jpg'),
+      ]);
+      await pumpEventQueue();
+      expect(videoProbes, hasLength(1));
+      expect(heldUploads, hasLength(2));
+
+      for (final held in [...heldUploads]) {
+        held.complete();
+      }
+      await pumpEventQueue(times: 100);
+      expect(videoProbes, hasLength(2));
+
+      await releaseAll(sending);
+    });
+
+    test('deleting it drops the items still waiting at once, and they never '
+        'go', () async {
+      final shown = <Event>[];
+      final sub = server.client.onTimelineEvent.stream.listen(shown.add);
+      addTearDown(sub.cancel);
+      final sending = sender.sendComposed([
+        for (var i = 0; i < 5; i++) photo('$i.jpg'),
+      ]);
+      await pumpEventQueue();
+
+      await sender.dropGalleries([shown.firstWhere((e) => e.status.isSending)]);
+
+      expect(sender.pending.value, isEmpty);
+      expect(sender.sendingGalleryIds, isEmpty);
+      await releaseAll(sending);
+      expect(heldUploads, hasLength(3));
+    });
   });
 }

@@ -496,15 +496,25 @@ void main() {
     Widget gallery(
       List<Event> events, {
       List<FailedMediaSend> failed = const [],
-      PendingAttachmentSend? pending,
+      List<PendingAttachmentSend> pending = const [],
     }) => GalleryMessage(
       events: events,
       failed: failed,
       onRetry: retried.add,
-      pendingSend: pending,
+      pending: pending,
       mediaMeta: _meta,
       onOpen: opened.add,
     );
+
+    PendingAttachmentSend waiting(int index, int count, {String? path}) =>
+        PendingAttachmentSend(
+          eventId: 'txid-$index',
+          kind: SendMediaKind.photo,
+          previewPath: path,
+          gallery: GalleryGroupRef(id: 'g', index: index, count: count),
+          stage: SendStage.compressing,
+          stageProgress: 0.5,
+        );
 
     List<Event> items(int count) => [
       for (var i = 0; i < count; i++) galleryItem('g$i', i, count),
@@ -631,7 +641,7 @@ void main() {
         galleryItem('g0', 0, 2, status: EventStatus.sending),
         galleryItem('g1', 1, 2),
       ];
-      await pumpIn(tester, gallery(events, pending: sending(events.first)));
+      await pumpIn(tester, gallery(events, pending: [sending(events.first)]));
 
       await tester.tap(find.byType(AspectRatio).first);
 
@@ -640,6 +650,80 @@ void main() {
       );
       expect(spinner.value, 0.75);
       expect(opened, isEmpty);
+    });
+
+    testWidgets('an item not in the chat yet shows in its place, from its '
+        'picked photo, with its progress, and cannot be opened', (
+      tester,
+    ) async {
+      final picked = File('${server.root.path}/picked.png')
+        ..writeAsBytesSync(onePixelPng);
+      await pumpIn(
+        tester,
+        gallery(
+          [galleryItem('a', 0, 3), galleryItem('c', 2, 3)],
+          pending: [waiting(1, 3, path: picked.path)],
+        ),
+      );
+
+      final tiles = find.byType(AspectRatio);
+      expect(tiles, findsNWidgets(3));
+      final middle = tiles.at(1);
+      expect(
+        find.descendant(of: middle, matching: find.byType(MediaImage)),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<CircularProgressIndicator>(
+              find.descendant(
+                of: middle,
+                matching: find.byType(CircularProgressIndicator),
+              ),
+            )
+            .value,
+        0.25,
+      );
+
+      await tester.tap(middle);
+      expect(opened, isEmpty);
+    });
+
+    testWidgets('a gallery with nothing in the chat yet shows every item, '
+        'without a time', (tester) async {
+      await pumpIn(
+        tester,
+        GalleryMessage(
+          events: const [],
+          failed: const [],
+          onRetry: retried.add,
+          pending: [waiting(0, 2), waiting(1, 2)],
+          mediaMeta: null,
+          onOpen: opened.add,
+        ),
+      );
+
+      expect(find.byType(AspectRatio), findsNWidgets(2));
+      expect(find.byType(CircularProgressIndicator), findsNWidgets(2));
+      expect(find.byType(MediaPill), findsNothing);
+    });
+
+    testWidgets('the count of the rest sits on the fourth tile even while '
+        'that one is still on its way', (tester) async {
+      await pumpIn(
+        tester,
+        gallery(
+          [
+            galleryItem('a', 0, 6),
+            galleryItem('b', 1, 6),
+            galleryItem('c', 2, 6),
+          ],
+          pending: [for (var i = 3; i < 6; i++) waiting(i, 6)],
+        ),
+      );
+
+      expect(find.byType(AspectRatio), findsNWidgets(4));
+      expect(find.text('+2'), findsOneWidget);
     });
 
     testWidgets('an item waiting its turn to send cannot be opened, while a '

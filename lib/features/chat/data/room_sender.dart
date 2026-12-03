@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/matrix.dart';
 
+import '../../../core/async/serial_lock.dart';
 import '../../../core/errors/best_effort.dart';
 import '../../../core/errors/caught_errors.dart';
 import '../../../core/errors/connection_error.dart';
@@ -68,14 +69,21 @@ class RoomSender extends ChangeNotifier {
   final bool Function() _chatOpen;
   final void Function(String message) _say;
 
-  final _pending = ValueNotifier<PendingAttachmentSend?>(null);
+  final _pending = ValueNotifier<List<PendingAttachmentSend>>(const []);
   final List<FailedMediaSend> _failed = [];
   final _copies = <String>{};
   final _copyUses = <String, int>{};
   final _sends = <String, SendScope>{};
+  final _slots = _Slots(3);
+  final _videoLane = SerialLock();
+  final _posts = SerialLock();
   bool _disposed = false;
 
-  ValueListenable<PendingAttachmentSend?> get pending => _pending;
+  ValueListenable<List<PendingAttachmentSend>> get pending => _pending;
+
+  Set<String> get sendingGalleryIds => {
+    for (final send in _pending.value) ?send.gallery?.id,
+  };
 
   late final List<FailedMediaSend> failed = UnmodifiableListView(_failed);
 
@@ -142,10 +150,11 @@ class RoomSender extends ChangeNotifier {
     final delivered = await _guardedSend(
       txid,
       !forwardNeedsUpload(item, room)
-          ? send
+          ? () => _posts.run(send)
           : () => _withSendProgress(
               PendingAttachmentSend(
                 eventId: txid,
+                gallery: gallery,
                 kind: switch (roomMediaKindOf(item)) {
                   RoomMediaKind.photo => SendMediaKind.photo,
                   RoomMediaKind.video => SendMediaKind.video,
@@ -165,6 +174,7 @@ class RoomSender extends ChangeNotifier {
                   ..addAll(plain);
                 return send();
               },
+              skipped: true,
             ),
       onFailed: (error) {
         failure = error;
@@ -228,12 +238,11 @@ class RoomSender extends ChangeNotifier {
     final groupId = items.length > 1
         ? room.client.generateUniqueTransactionId()
         : null;
-    return _discarded.whileSending([groupId], () async {
-      final results = <T>[];
-      for (final (index, item) in items.indexed) {
-        if (_discarded.contains(room, [groupId])) break;
-        results.add(
-          await send(
+    return _discarded.whileSending(
+      [groupId],
+      () => Future.wait([
+        for (final (index, item) in items.indexed)
+          send(
             item,
             groupId == null
                 ? null
@@ -243,10 +252,8 @@ class RoomSender extends ChangeNotifier {
                     count: items.length,
                   ),
           ),
-        );
-      }
-      return results;
-    });
+      ]),
+    );
   }
 
   Future<void> sendFile(
@@ -357,6 +364,7 @@ class RoomSender extends ChangeNotifier {
     for (final id in ids) {
       await _discarded.add(room, id);
     }
+    _setPending(_pending.value);
     final dropped = [
       for (final failed in _failed)
         if (ids.contains(failed.gallery?.id)) failed,
@@ -387,34 +395,32 @@ class RoomSender extends ChangeNotifier {
     ComposedImage image, {
     required String txid,
     required GalleryGroupRef? gallery,
-  }) async {
-    final bytes = await fileSystem.file(image.path).readAsBytes();
-    await _withSendProgress(
-      PendingAttachmentSend(
-        eventId: txid,
-        previewBytes: bytes,
-        kind: SendMediaKind.photo,
-      ),
-      (progress) async {
-        final prepared = await prepareImageForSend(
-          bytes,
-          reduceMediaSize: _reduceMediaSize(),
-          onProgress: progress.compression,
-        );
-        await _sendFileEvent(
-          prepared.file,
-          txid: txid,
-          thumbnail: prepared.thumbnail,
-          extraContent: _attachmentExtraContent(
-            caption: image.caption,
-            gallery: gallery,
-          ),
-          galleryId: gallery?.id,
-          onUploadProgress: progress.upload,
-        );
-      },
-    );
-  }
+  }) => _withSendProgress(
+    PendingAttachmentSend(
+      eventId: txid,
+      gallery: gallery,
+      previewPath: image.path,
+      kind: SendMediaKind.photo,
+    ),
+    (progress) async {
+      final prepared = await prepareImageForSend(
+        await fileSystem.file(image.path).readAsBytes(),
+        reduceMediaSize: _reduceMediaSize(),
+        onProgress: progress.compression,
+      );
+      await _sendFileEvent(
+        prepared.file,
+        txid: txid,
+        thumbnail: prepared.thumbnail,
+        extraContent: _attachmentExtraContent(
+          caption: image.caption,
+          gallery: gallery,
+        ),
+        galleryId: gallery?.id,
+        onUploadProgress: progress.upload,
+      );
+    },
+  );
 
   Future<void> _sendVideo(
     ComposedVideo video, {
@@ -423,6 +429,7 @@ class RoomSender extends ChangeNotifier {
   }) => _withSendProgress(
     PendingAttachmentSend(
       eventId: txid,
+      gallery: gallery,
       width: video.width,
       height: video.height,
       kind: SendMediaKind.video,
@@ -476,29 +483,27 @@ class RoomSender extends ChangeNotifier {
     return null;
   }
 
-  Future<T> _withSendProgress<T>(
+  Future<T?> _withSendProgress<T>(
     PendingAttachmentSend pending,
-    Future<T> Function(_SendProgressSink progress) send,
-  ) {
+    Future<T> Function(_SendProgressSink progress) send, {
+    T? skipped,
+  }) {
+    final txid = pending.eventId;
     return _keepingUploadAlive(() async {
       var current = pending;
       void publish(PendingAttachmentSend next) {
         current = next;
-        if (!_disposed) _pending.value = next;
-        unawaited(
-          UploadForegroundService.instance.updateProgress(
-            label: next.progressLabel(_l10n),
-            fraction: next.progress,
-          ),
-        );
+        _setPending([
+          for (final send in _pending.value) send.eventId == txid ? next : send,
+        ]);
       }
 
       void advance(SendStage stage, double? fraction) =>
           publish(current.withStage(stage, fraction));
 
-      publish(pending);
-      try {
-        return await send(
+      Future<T?> run() => _slots.run(() async {
+        if (_isDiscarded(txid, pending.gallery?.id)) return skipped;
+        return send(
           _SendProgressSink(
             compression: (fraction) => advance(SendStage.compressing, fraction),
             upload: (fraction) => advance(SendStage.uploading, fraction),
@@ -507,10 +512,49 @@ class RoomSender extends ChangeNotifier {
             ),
           ),
         );
+      });
+
+      _setPending([..._pending.value, pending]);
+      try {
+        return await (pending.kind == SendMediaKind.video
+            ? _videoLane.run(run)
+            : run());
       } finally {
-        if (!_disposed) _pending.value = null;
+        _setPending([
+          for (final send in _pending.value)
+            if (send.eventId != txid) send,
+        ]);
       }
     });
+  }
+
+  void _setPending(List<PendingAttachmentSend> next) {
+    final before = _pending.value;
+    final listed = [
+      for (final send in next)
+        if (!_isDiscarded(send.eventId, send.gallery?.id)) send,
+    ];
+    final kept = {for (final send in listed) send.eventId};
+    final service = UploadForegroundService.instance;
+    for (final send in listed) {
+      if (before.contains(send)) continue;
+      unawaited(
+        service.updateProgress(
+          send.eventId,
+          label: send.progressLabel(_l10n),
+          fraction: send.progress,
+        ),
+      );
+    }
+    for (final send in before) {
+      if (!kept.contains(send.eventId)) {
+        unawaited(service.endProgress(send.eventId));
+      }
+    }
+    if (_disposed) return;
+    final galleries = sendingGalleryIds;
+    _pending.value = listed;
+    if (!setEquals(galleries, sendingGalleryIds)) _changed();
   }
 
   Future<T> _keepingUploadAlive<T>(Future<T> Function() body) async {
@@ -677,6 +721,32 @@ class RoomSender extends ChangeNotifier {
     unawaited(_releaseCopies([..._copies]));
     _pending.dispose();
     super.dispose();
+  }
+}
+
+class _Slots {
+  _Slots(this._free);
+
+  int _free;
+  final _waiting = Queue<Completer<void>>();
+
+  Future<T> run<T>(Future<T> Function() work) async {
+    if (_free > 0) {
+      _free--;
+    } else {
+      final turn = Completer<void>();
+      _waiting.add(turn);
+      await turn.future;
+    }
+    try {
+      return await work();
+    } finally {
+      if (_waiting.isEmpty) {
+        _free++;
+      } else {
+        _waiting.removeFirst().complete();
+      }
+    }
   }
 }
 

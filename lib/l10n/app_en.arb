@@ -998,7 +998,7 @@
   },
   "chatSending": "Sending…",
   "@chatSending": {
-    "description": "Message status: it is still being sent"
+    "description": "Message status: it is still being sent. Also the title of the send-progress notification while several photos, videos or files send at once"
   },
   "chatSentAt": "Sent {time}",
   "@chatSentAt": {

@@ -87,6 +87,9 @@ files, and the media viewer pages through it (`chats-messaging.md`).
 - **It also remembers redactions of items it never held**, so a viewer
   opened on an item further back than the feed has loaded still drops it
   when it is deleted.
+- **A gallery's photos and videos stay together, in the order they were
+  picked**, at its newest item's place, because its items can land in any
+  order (`chats-messaging.md`).
 
 ## Decisions
 

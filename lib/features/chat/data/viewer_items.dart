@@ -83,8 +83,10 @@ class ViewerItems extends ChangeNotifier {
     if (_reached) {
       next = visuals.reversed.toList();
     } else if (_searchDone) {
-      next = [...visuals, if (!openedGone) _opened]
-        ..sort((a, b) => a.originServerTs.compareTo(b.originServerTs));
+      next = inGalleryOrder(
+        [...visuals, if (!openedGone) _opened]
+          ..sort((a, b) => b.originServerTs.compareTo(a.originServerTs)),
+      ).reversed.toList();
     } else {
       next = [if (!openedGone) _opened];
     }

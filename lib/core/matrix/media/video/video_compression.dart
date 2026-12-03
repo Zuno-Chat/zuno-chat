@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:light_compressor/light_compressor.dart';
 
+import '../../../async/serial_lock.dart';
 import '../../../errors/caught_errors.dart';
 import '../../../files/unique_name.dart';
 import '../media_processing_exception.dart';
@@ -18,6 +19,8 @@ typedef VideoReencoder = Future<String> Function(
   void Function(double fraction)? onProgress,
 });
 
+final _encoder = SerialLock();
+
 Future<String> reencodeVideo(
   String path, {
   required int? width,
@@ -25,7 +28,7 @@ Future<String> reencodeVideo(
   required int bitrateMbps,
   bool? rotated,
   void Function(double fraction)? onProgress,
-}) async {
+}) => _encoder.run(() async {
   final target = encoderTarget(width: width, height: height, rotated: rotated);
   StreamSubscription<double>? progressSub;
   try {
@@ -58,4 +61,4 @@ Future<String> reencodeVideo(
   } finally {
     await progressSub?.cancel();
   }
-}
+});

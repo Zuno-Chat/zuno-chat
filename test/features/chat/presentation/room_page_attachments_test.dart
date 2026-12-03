@@ -29,6 +29,7 @@ import 'package:zuno/features/chat/presentation/media_caption_composer_page.dart
 import 'package:zuno/features/chat/presentation/message_composer.dart';
 import 'package:zuno/features/chat/presentation/message_contents/file_message.dart';
 import 'package:zuno/features/chat/presentation/message_contents/media_message.dart';
+import 'package:zuno/features/chat/presentation/message_contents/pending_attachment_tile.dart';
 import 'package:zuno/features/chat/presentation/not_sent.dart';
 import 'package:zuno/features/chat/presentation/room_page.dart';
 
@@ -535,10 +536,9 @@ void main() {
         );
 
         expect(find.byType(RoomPage), findsNothing);
-        expect(
-          [for (final s in harness.sent) galleryOf(s)!['index']],
-          [0, 1, 2],
-        );
+        expect([
+          for (final s in harness.sent) galleryOf(s)!['index'],
+        ], unorderedEquals([0, 1, 2]));
       });
 
       testWidgets('a photo that cannot be sent still says so', (tester) async {
@@ -555,8 +555,8 @@ void main() {
         );
         await pumpUntil(
           tester,
-          () => shows('Cannot send this photo'),
-          reason: 'the refused photo to be named',
+          () => shows('Cannot send this photo') && harness.sent.length == 1,
+          reason: 'the refused photo to be named and the other sent',
         );
 
         expect(harness.sent, hasLength(1));
@@ -579,8 +579,10 @@ void main() {
         );
         await pumpUntil(
           tester,
-          () => shows('Too large to send. The limit is 1 MB.'),
-          reason: 'the upload limit to be named',
+          () =>
+              shows('Too large to send. The limit is 1 MB.') &&
+              harness.sent.length == 1,
+          reason: 'the upload limit to be named and the other photo sent',
         );
 
         expect(harness.sent, hasLength(1));
@@ -831,20 +833,21 @@ void main() {
     late int uploads;
     late bool laterUploadsFail;
     late int posted;
-    late bool held;
+    late List<String> postedTxids;
+    late int held;
     late bool postHeld;
     late Completer<void> heldConfig;
     late bool configHeld;
     late List<Event> placeholders;
 
     void holdUpload({
-      required int afterPosts,
+      required int afterUploads,
       bool holdPost = false,
       bool holdConfig = false,
     }) {
       placeholders = [];
       final sub = harness.client.onTimelineEvent.stream
-          .where((e) => e.status.isSending)
+          .where((e) => !e.status.isSent)
           .map(
             (e) => Event.fromJson(
               jsonDecode(jsonEncode(e.toJson())) as Map<String, dynamic>,
@@ -858,7 +861,8 @@ void main() {
       uploads = 0;
       laterUploadsFail = false;
       posted = 0;
-      held = false;
+      postedTxids = [];
+      held = 0;
       postHeld = false;
       heldConfig = Completer<void>();
       configHeld = false;
@@ -869,13 +873,10 @@ void main() {
           configHeld = true;
           await heldConfig.future;
         }
-        if (path.endsWith('/upload')) {
-          uploads++;
-          if (posted == afterPosts && !held) {
-            held = true;
-            await heldUpload.future;
-          }
-          if (posted == afterPosts && laterUploadsFail) {
+        if (path.endsWith('/upload') && ++uploads > afterUploads) {
+          held++;
+          await heldUpload.future;
+          if (laterUploadsFail) {
             return http.Response(
               jsonEncode({'errcode': 'M_UNKNOWN', 'error': 'boom'}),
               500,
@@ -888,6 +889,7 @@ void main() {
             await Completer<void>().future;
           }
           harness.sent.add(jsonDecode(request.body) as Map<String, Object?>);
+          postedTxids.add(Uri.decodeComponent(request.url.pathSegments.last));
           return http.Response(
             jsonEncode({'event_id': '\$item${++posted}'}),
             200,
@@ -971,20 +973,20 @@ void main() {
     }
 
     group('a gallery', () {
-      Future<void> sendGalleryHoldingSecond(
+      Future<void> sendGalleryHoldingTheRest(
         WidgetTester tester, {
         int photos = 3,
         bool reopenable = false,
       }) async {
         picker.answer = [for (var i = 0; i < photos; i++) photo('$i.jpg')];
         await openRoom(tester, reopenable: reopenable);
-        holdUpload(afterPosts: 1);
+        holdUpload(afterUploads: 1);
         await choose(tester, 'Choose from gallery');
         await sendFromComposer(
           tester,
           tooltip: 'Send all',
-          awaiting: 'the second photo to start uploading',
-          until: () => held,
+          awaiting: 'one photo to arrive and the rest to start uploading',
+          until: () => posted == 1 && held == photos - 1,
         );
         await harness.settle(tester);
       }
@@ -992,11 +994,11 @@ void main() {
       Future<void> deleteGallery(WidgetTester tester, String action) =>
           confirmDelete(tester, find.byType(GalleryMessage), action);
 
-      testWidgets('deletes what arrived, stops the photo on its way, and '
+      testWidgets('deletes what arrived, stops the photos on their way, and '
           'sends nothing more', (tester) async {
-        await sendGalleryHoldingSecond(tester);
+        await sendGalleryHoldingTheRest(tester);
 
-        await deleteGallery(tester, 'Delete all (2)');
+        await deleteGallery(tester, 'Delete all (3)');
         expect(redacted, [r'$item1']);
 
         heldUpload.complete();
@@ -1004,20 +1006,20 @@ void main() {
 
         expect(redacted, [r'$item1']);
         expect(harness.sent, hasLength(1));
-        expect(uploads, 2);
+        expect(uploads, 3);
         expect(find.byType(NotSentRow), findsNothing);
         expect(failedTiles(), 0);
       });
 
       testWidgets('Cancel lets every photo go', (tester) async {
-        await sendGalleryHoldingSecond(tester);
+        await sendGalleryHoldingTheRest(tester);
 
         await tester.longPress(
           find.byType(GalleryMessage),
           warnIfMissed: false,
         );
         await harness.settle(tester);
-        await tester.tap(find.widgetWithText(ListTile, 'Delete all (2)'));
+        await tester.tap(find.widgetWithText(ListTile, 'Delete all (3)'));
         await harness.settle(tester);
         await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
         await harness.settle(tester);
@@ -1034,7 +1036,7 @@ void main() {
       testWidgets('drops its failed photos instead of offering them again', (
         tester,
       ) async {
-        await sendGalleryHoldingSecond(tester, photos: 2);
+        await sendGalleryHoldingTheRest(tester, photos: 2);
         laterUploadsFail = true;
         heldUpload.complete();
         await pumpUntil(
@@ -1054,13 +1056,13 @@ void main() {
       testWidgets('works from the chat opened again while the batch runs', (
         tester,
       ) async {
-        await sendGalleryHoldingSecond(tester, reopenable: true);
+        await sendGalleryHoldingTheRest(tester, reopenable: true);
 
         await tester.pageBack();
         await harness.settle(tester);
         await tester.tap(find.text('open'));
         await harness.settle(tester);
-        await deleteGallery(tester, 'Delete all (2)');
+        await deleteGallery(tester, 'Delete all (3)');
         heldUpload.complete();
         await drain(tester);
 
@@ -1112,13 +1114,13 @@ void main() {
             galleryPhoto(r'$p1', 0, EventStatus.synced),
           ],
         );
-        holdUpload(afterPosts: 0);
+        holdUpload(afterUploads: 0);
         status.add(ConnectionStatus.noInternet);
         await harness.drive(tester, turns: 2);
         status.add(ConnectionStatus.online);
         await pumpUntil(
           tester,
-          () => held,
+          () => held > 0,
           reason: 'the photo to start uploading again',
         );
         await harness.settle(tester);
@@ -1136,9 +1138,11 @@ void main() {
           'is dropped, not sent again', (tester) async {
         final status = StreamController<ConnectionStatus>.broadcast();
         addTearDown(status.close);
-        await sendGalleryHoldingSecond(tester);
-        final onItsWay = placeholders.last;
-        await deleteGallery(tester, 'Delete all (2)');
+        await sendGalleryHoldingTheRest(tester);
+        final onItsWay = placeholders.lastWhere(
+          (p) => !postedTxids.contains(p.transactionId ?? p.eventId),
+        );
+        await deleteGallery(tester, 'Delete all (3)');
         final stored = await storedPreferences();
 
         await restartOffline(
@@ -1163,12 +1167,12 @@ void main() {
         'reaches the chat', (tester) async {
       picker.answer = [photo('a.jpg')];
       await openRoom(tester);
-      holdUpload(afterPosts: 0);
+      holdUpload(afterUploads: 0);
       await choose(tester, 'Take photo');
       await sendFromComposer(
         tester,
         awaiting: 'the photo to start uploading',
-        until: () => held,
+        until: () => held > 0,
       );
       await harness.settle(tester);
 
@@ -1195,7 +1199,7 @@ void main() {
         'the send shows it again', (tester) async {
       picker.answer = [photo('a.jpg')];
       await openRoom(tester);
-      holdUpload(afterPosts: 99, holdConfig: true);
+      holdUpload(afterUploads: 99, holdConfig: true);
       await choose(tester, 'Take photo');
       await sendFromComposer(
         tester,
@@ -1205,7 +1209,7 @@ void main() {
       await harness.settle(tester);
 
       await confirmDelete(tester, find.byType(ImageMessage), 'Delete');
-      harness.client.onTimelineEvent.add(placeholders.single);
+      harness.client.onTimelineEvent.add(placeholders.first);
       await harness.settle(tester);
 
       expect(find.byType(ImageMessage), findsNothing);
@@ -1220,66 +1224,34 @@ void main() {
       expect(harness.sent, isEmpty);
     });
 
-    testWidgets('a photo of a batch deleted while it uploads, shown on its '
-        'own, stops alone: the rest still goes', (tester) async {
-      picker.answer = [photo('a.jpg'), photo('b.jpg'), photo('c.jpg')];
-      await openRoom(tester);
-      holdUpload(afterPosts: 0);
-      await choose(tester, 'Choose from gallery');
-      await sendFromComposer(
-        tester,
-        tooltip: 'Send all',
-        awaiting: 'the first photo to start uploading',
-        until: () => held,
-      );
-      await harness.settle(tester);
-
-      await confirmDelete(tester, find.byType(ImageMessage), 'Delete');
-      await pumpUntil(
-        tester,
-        () => harness.sent.length == 2,
-        reason: 'the rest of the batch to be sent',
-      );
-      heldUpload.complete();
-      await drain(tester);
-
-      expect(
-        [for (final sent in harness.sent) galleryOf(sent)!['index']],
-        [1, 2],
-      );
-      expect(redacted, isEmpty);
-    });
-
-    testWidgets('deleting the one photo shown of a batch still being '
-        'prepared leaves the rest to go', (tester) async {
+    testWidgets('deleting a gallery whose video is still being prepared '
+        'stops the video before it uploads', (tester) async {
       final probe = Completer<void>();
       var probes = 0;
-      picker.answer = [photo('a.jpg'), _video('b.mp4'), photo('c.jpg')];
+      picker.answer = [photo('a.jpg'), _video('b.mp4')];
       await openRoom(tester);
-      holdUpload(afterPosts: 99);
+      holdUpload(afterUploads: 99);
       beforeVideoTool = (method) async {
-        if (method == 'probe' && posted == 1 && probes++ == 0) {
-          await probe.future;
-        }
+        if (method == 'probe' && probes++ == 0) await probe.future;
       };
       await choose(tester, 'Choose from gallery');
       await sendFromComposer(
         tester,
         tooltip: 'Send all',
-        awaiting: 'the video to start being prepared',
-        until: () => probes == 1,
+        awaiting: 'the photo to arrive while the video is prepared',
+        until: () => probes == 1 && harness.sent.length == 1,
       );
       await harness.settle(tester);
 
-      await confirmDelete(tester, find.byType(ImageMessage), 'Delete');
+      await confirmDelete(tester, find.byType(GalleryMessage), 'Delete');
       probe.complete();
-      await pumpUntil(
-        tester,
-        () => harness.sent.length == 3,
-        reason: 'the rest of the batch to be sent',
-      );
+      await drain(tester);
 
       expect(redacted, [r'$item1']);
+      expect(uploads, 1);
+      expect(harness.sent, hasLength(1));
+      expect(find.byType(GalleryMessage), findsNothing);
+      expect(find.byType(PendingGalleryTile), findsNothing);
     });
 
     Future<Event> sendFileShownAsNotSent(WidgetTester tester) async {
@@ -1287,11 +1259,11 @@ void main() {
         FakePickedFile('a.pdf', Uint8List.fromList([1])),
       ];
       await openRoom(tester);
-      holdUpload(afterPosts: 0);
+      holdUpload(afterUploads: 0);
       await choose(tester, 'Choose file');
       await pumpUntil(
         tester,
-        () => held,
+        () => held > 0,
         reason: 'the file to start uploading',
       );
       final onItsWay = placeholders.first;
@@ -1326,7 +1298,7 @@ void main() {
         FakePickedFile('a.pdf', Uint8List.fromList([1])),
       ];
       await openRoom(tester);
-      holdUpload(afterPosts: 99, holdPost: true);
+      holdUpload(afterUploads: 99, holdPost: true);
       await choose(tester, 'Choose file');
       await pumpUntil(
         tester,

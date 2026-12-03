@@ -20,10 +20,11 @@ http.Request _upload(int bytes) =>
       ..bodyBytes = Uint8List.fromList(List.generate(bytes, (i) => i % 256));
 
 class _Server extends http.BaseClient {
-  _Server({this.chunkEvery, this.takeChunks});
+  _Server({this.chunkEvery, this.takeChunks, this.bytesPerSecond});
 
   final Duration? chunkEvery;
   final int? takeChunks;
+  final int? bytesPerSecond;
   final requests = <http.BaseRequest>[];
   final _answers = <Completer<http.StreamedResponse>>[];
   var aborted = 0;
@@ -51,13 +52,16 @@ class _Server extends http.BaseClient {
     }
     var taken = 0;
     late final StreamSubscription<List<int>> body;
-    body = request.finalize().listen((_) {
+    body = request.finalize().listen((chunk) {
       taken++;
       if (takeChunks case final limit? when taken >= limit) {
         body.pause();
       } else if (chunkEvery case final every?) {
         body.pause();
         Timer(every, body.resume);
+      } else if (bytesPerSecond case final rate?) {
+        body.pause();
+        Timer(Duration(milliseconds: chunk.length * 1000 ~/ rate), body.resume);
       }
     }, onDone: () => bodyDone = true);
     return answer.future;
@@ -128,10 +132,10 @@ void main() {
 
     await Future.wait([
       SendScope(onProgress: first.add)
-          .run(() => client.send(_upload(64 * 1024 * 4))),
+          .run(() => client.send(_upload(16 * 1024 * 4))),
       SendScope(onProgress: second.add)
-          .run(() => client.send(_upload(64 * 1024 * 2))),
-      client.send(_upload(64 * 1024 * 3)),
+          .run(() => client.send(_upload(16 * 1024 * 2))),
+      client.send(_upload(16 * 1024 * 3)),
     ]);
 
     expect(first, [0.25, 0.5, 0.75, 1.0]);
@@ -284,8 +288,25 @@ void main() {
         final client = UploadHttpClient(server);
 
         http.StreamedResponse? response;
-        client.send(_upload(64 * 1024 * 4)).then((r) => response = r);
+        client.send(_upload(16 * 1024 * 4)).then((r) => response = r);
         async.elapse(sendStallLimit * 4);
+        expect(server.bodyDone, isTrue);
+        server.answer();
+        async.flushMicrotasks();
+
+        expect(server.aborted, 0);
+        expect(response?.statusCode, 200);
+      });
+    });
+
+    test('an upload sharing a slow link with two others keeps going', () {
+      fakeAsync((async) {
+        final server = _Server(bytesPerSecond: 2 * 1024);
+        final client = UploadHttpClient(server);
+
+        http.StreamedResponse? response;
+        client.send(_upload(64 * 1024)).then((r) => response = r);
+        async.elapse(const Duration(seconds: 40));
         expect(server.bodyDone, isTrue);
         server.answer();
         async.flushMicrotasks();

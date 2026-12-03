@@ -7,6 +7,7 @@ import 'package:matrix/matrix.dart';
 import '../encryption/late_decryptions.dart';
 import '../events/event_display.dart';
 import '../events/redactions.dart';
+import 'media_gallery_group.dart';
 
 enum RoomMediaKind {
   photo,
@@ -48,6 +49,7 @@ class RoomMediaFeed extends ChangeNotifier {
   final _items = <Event>[];
   final _kinds = <String, RoomMediaKind>{};
   final _redacted = <String>{};
+  List<Event>? _visuals;
   String? _cursor;
   bool _hasMore = true;
   bool _loading = false;
@@ -77,10 +79,12 @@ class RoomMediaFeed extends ChangeNotifier {
 
   List<Event> get items => List.unmodifiable(_items);
 
-  List<Event> get visuals => [
-    for (final event in _items)
-      if (_kinds[event.eventId]?.isVisual ?? true) event,
-  ];
+  List<Event> get visuals => _visuals ??= List.unmodifiable(
+    inGalleryOrder([
+      for (final event in _items)
+        if (_kinds[event.eventId]?.isVisual ?? true) event,
+    ]),
+  );
 
   List<Event> get files => [
     for (final event in _items)
@@ -150,6 +154,7 @@ class RoomMediaFeed extends ChangeNotifier {
       final kind = roomMediaKindOf(event);
       if (kind == null || _kinds.containsKey(event.eventId)) continue;
       _kinds[event.eventId] = kind;
+      _visuals = null;
       if (atFront) {
         final at = _items.indexWhere(
           (item) => !item.originServerTs.isAfter(event.originServerTs),
@@ -171,6 +176,7 @@ class RoomMediaFeed extends ChangeNotifier {
       _redacted.add(target);
       if (_kinds.remove(target) != null) {
         _items.removeWhere((e) => e.eventId == target);
+        _visuals = null;
       }
       notifyListeners();
       return;

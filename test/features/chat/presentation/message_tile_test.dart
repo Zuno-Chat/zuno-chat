@@ -126,7 +126,9 @@ void main() {
                   lookups++;
                   return null;
                 }),
-                pendingSend: ValueNotifier<PendingAttachmentSend?>(null),
+                pendingSends: ValueNotifier<List<PendingAttachmentSend>>(
+                  const [],
+                ),
                 gallery: gallery,
                 galleryFailures: const [],
                 onLongPress: () {},

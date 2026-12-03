@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -92,6 +93,24 @@ void main() {
       await expectLater(reencode(), throwsA(same(videoSendFailure)));
     });
   }
+
+  test('a second video waits for the encoder to finish the first, even when '
+      'the first fails', () async {
+    final first = Completer<Object?>();
+    answer = () => first.future;
+
+    final failing = expectLater(reencode(), throwsA(same(videoSendFailure)));
+    final second = reencode();
+    await pumpEventQueue();
+    expect(requests, hasLength(1));
+
+    answer = () async => jsonEncode({'onSuccess': '/cache/out.mp4'});
+    first.complete(jsonEncode({'onFailure': 'codec error'}));
+    await failing;
+
+    expect(await second, '/cache/out.mp4');
+    expect(requests, hasLength(2));
+  });
 
   test('says the video cannot be sent when the encoder crashes', () async {
     answer = () async => throw PlatformException(code: 'crash');

@@ -22,6 +22,7 @@ void main() {
     room,
     eventId: eventId,
     senderId: sender,
+    originServerTs: DateTime(2026, 12, 3, 12),
     content: {
       'msgtype': msgtype,
       'body': eventId,
@@ -101,6 +102,35 @@ void main() {
       expect(result.galleries['b']!.map((e) => e.eventId), ['a', 'b']);
     });
 
+    test('the item the server got last is the gallery on every phone, shown '
+        'where its newest item sits', () {
+      Event at(String id, int index, int minute) => buildTestEvent(
+        room,
+        eventId: id,
+        senderId: '@me:example.org',
+        originServerTs: DateTime(2026, 12, 3, 12, minute),
+        content: {
+          'msgtype': MessageTypes.Image,
+          'body': id,
+          ...galleryGroupContent(id: 'g1', index: index, count: 2),
+        },
+      );
+      final text = buildTestEvent(
+        room,
+        eventId: 'text',
+        senderId: '@you:example.org',
+        content: {'msgtype': MessageTypes.Text, 'body': 'hi'},
+      );
+
+      final onSender = groupGalleries([at('b', 1, 1), text, at('a', 0, 2)]);
+      final elsewhere = groupGalleries([at('a', 0, 2), at('b', 1, 1), text]);
+
+      expect(onSender.messages.map((e) => e.eventId), ['a', 'text']);
+      expect(onSender.galleries.keys, ['a']);
+      expect(elsewhere.galleries.keys, ['a']);
+      expect(onSender.galleries['a']!.map((e) => e.eventId), ['a', 'b']);
+    });
+
     test('leaves a single media message standalone', () {
       final result = groupGalleries([media('b'), media('a')]);
       expect(result.galleries, isEmpty);
@@ -118,11 +148,12 @@ void main() {
       expect(result.messages.map((e) => e.eventId), ['b', 'a']);
     });
 
-    test('keeps a one-item group when its other item failed to send', () {
+    test('keeps a one-item group while its other items are still on their '
+        'way or failed to send', () {
       final result = groupGalleries(
         [media('a', groupId: 'g1', index: 0)],
         ownUserId: '@me:example.org',
-        ownFailedGalleryIds: {'g1'},
+        ownUnfinishedGalleryIds: {'g1'},
       );
 
       expect(result.galleries.keys, ['a']);
@@ -159,7 +190,7 @@ void main() {
       final result = groupGalleries(
         [media('x', groupId: 'g1', index: 1, sender: '@mal:evil.org')],
         ownUserId: '@me:example.org',
-        ownFailedGalleryIds: {'g1'},
+        ownUnfinishedGalleryIds: {'g1'},
       );
 
       expect(result.galleries, isEmpty);
@@ -191,6 +222,26 @@ void main() {
         media('i', groupId: 'g1', index: 0),
       ]);
       expect(result.galleries['v']!.map((e) => e.eventId), ['i', 'v']);
+    });
+  });
+
+  group('inGalleryOrder', () {
+    test('brings a gallery together at its newest item, in the order it was '
+        'picked', () {
+      final ordered = inGalleryOrder([
+        media('b', groupId: 'g1', index: 0, count: 3),
+        media('other', sender: '@you:example.org'),
+        media('c', groupId: 'g1', index: 2, count: 3),
+        media('a', groupId: 'g1', index: 1, count: 3),
+      ]);
+
+      expect(ordered.map((e) => e.eventId), ['c', 'a', 'b', 'other']);
+    });
+
+    test('leaves media outside a gallery where it is', () {
+      final ordered = inGalleryOrder([media('b'), media('a')]);
+
+      expect(ordered.map((e) => e.eventId), ['b', 'a']);
     });
   });
 

@@ -40,6 +40,7 @@ class MessageRowData {
   final List<String> galleryIds;
   final List<EventStatus> galleryStatuses;
   final List<int> galleryFailureIndexes;
+  final bool gallerySending;
   final bool canRespond;
   final bool sentInClear;
 
@@ -72,12 +73,13 @@ class MessageRowData {
     required this.galleryIds,
     required this.galleryStatuses,
     required this.galleryFailureIndexes,
+    required this.gallerySending,
     required this.canRespond,
     required this.sentInClear,
   });
 
   MetaStatus get metaStatus {
-    if (status.isSending) return MetaStatus.sending;
+    if (status.isSending || gallerySending) return MetaStatus.sending;
     if (!showReadTick) return MetaStatus.none;
     return isRead ? MetaStatus.read : MetaStatus.sent;
   }
@@ -119,6 +121,7 @@ class MessageRowData {
     ...galleryStatuses,
     galleryFailureIndexes.length,
     ...galleryFailureIndexes,
+    gallerySending,
   ];
 
   @override
@@ -164,6 +167,7 @@ MessageRowData messageRowDataFor({
   required bool isDirect,
   required List<Event>? gallery,
   required List<int> galleryFailureIndexes,
+  bool gallerySending = false,
   required bool canRespond,
   required DateTime now,
   required DateLabels labels,
@@ -216,6 +220,7 @@ MessageRowData messageRowDataFor({
       for (final member in gallery ?? const <Event>[]) member.status,
     ],
     galleryFailureIndexes: galleryFailureIndexes,
+    gallerySending: gallerySending,
     canRespond: canRespond && event.status.isSent,
     sentInClear: sentInClear(gallery ?? [event], timeline),
   );

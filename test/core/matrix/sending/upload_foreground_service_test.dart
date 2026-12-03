@@ -50,14 +50,22 @@ void main() {
 
   test('progress posts the label and a whole percent', () async {
     await service.acquire();
-    await service.updateProgress(label: 'Uploading photo…', fraction: 0.256);
+    await service.updateProgress(
+      'a',
+      label: 'Uploading photo…',
+      fraction: 0.256,
+    );
     expect(calls.last.method, 'update');
     expect(calls.last.arguments, {'label': 'Uploading photo…', 'percent': 26});
   });
 
   test('an unknown fraction posts a null percent', () async {
     await service.acquire();
-    await service.updateProgress(label: 'Compressing video…', fraction: null);
+    await service.updateProgress(
+      'a',
+      label: 'Compressing video…',
+      fraction: null,
+    );
     expect(calls.last.arguments, {
       'label': 'Compressing video…',
       'percent': null,
@@ -66,23 +74,48 @@ void main() {
 
   test('repeats of the same label and percent are not re-sent', () async {
     await service.acquire();
-    await service.updateProgress(label: 'Uploading…', fraction: 0.101);
-    await service.updateProgress(label: 'Uploading…', fraction: 0.104);
-    await service.updateProgress(label: 'Uploading…', fraction: 0.11);
+    await service.updateProgress('a', label: 'Uploading…', fraction: 0.101);
+    await service.updateProgress('a', label: 'Uploading…', fraction: 0.104);
+    await service.updateProgress('a', label: 'Uploading…', fraction: 0.11);
     expect(methods(), ['start', 'update', 'update']);
   });
 
+  test('several sends at once post one Sending… with their overall '
+      'progress', () async {
+    await service.acquire();
+    await service.updateProgress('a', label: 'Uploading photo…', fraction: 0.5);
+    await service.updateProgress(
+      'b',
+      label: 'Compressing video…',
+      fraction: null,
+    );
+    expect(calls.last.arguments, {'label': 'Sending…', 'percent': 25});
+
+    await service.updateProgress('b', label: 'Uploading video…', fraction: 1);
+    expect(calls.last.arguments, {'label': 'Sending…', 'percent': 75});
+  });
+
+  test('once one of two sends ends, the one left shows as itself', () async {
+    await service.acquire();
+    await service.updateProgress('a', label: 'Uploading photo…', fraction: 0.5);
+    await service.updateProgress('b', label: 'Uploading video…', fraction: 0.1);
+
+    await service.endProgress('a');
+
+    expect(calls.last.arguments, {'label': 'Uploading video…', 'percent': 10});
+  });
+
   test('progress is dropped while nothing holds the service', () async {
-    await service.updateProgress(label: 'Uploading…', fraction: 0.5);
+    await service.updateProgress('a', label: 'Uploading…', fraction: 0.5);
     expect(calls, isEmpty);
   });
 
   test('a fresh hold forgets the previous send\'s last progress', () async {
     await service.acquire();
-    await service.updateProgress(label: 'Uploading…', fraction: 0.5);
+    await service.updateProgress('a', label: 'Uploading…', fraction: 0.5);
     await service.release();
     await service.acquire();
-    await service.updateProgress(label: 'Uploading…', fraction: 0.5);
+    await service.updateProgress('a', label: 'Uploading…', fraction: 0.5);
     expect(methods(), ['start', 'update', 'stop', 'start', 'update']);
   });
 
@@ -91,7 +124,7 @@ void main() {
       capabilities: androidCapabilities,
     );
     await android.acquire();
-    await android.updateProgress(label: 'Uploading…', fraction: 0.5);
+    await android.updateProgress('a', label: 'Uploading…', fraction: 0.5);
     await android.release();
     expect(methods(), ['start', 'update', 'stop']);
   });
@@ -99,7 +132,7 @@ void main() {
   test('with iOS capabilities the upload is held natively too', () async {
     final ios = UploadForegroundService.forTest(capabilities: iosCapabilities);
     await ios.acquire();
-    await ios.updateProgress(label: 'Uploading…', fraction: 0.5);
+    await ios.updateProgress('a', label: 'Uploading…', fraction: 0.5);
     await ios.release();
     expect(methods(), ['start', 'update', 'stop']);
   });
@@ -113,7 +146,7 @@ void main() {
     );
     await none.acquire();
     await none.acquire();
-    await none.updateProgress(label: 'Uploading…', fraction: 0.5);
+    await none.updateProgress('a', label: 'Uploading…', fraction: 0.5);
     await none.release();
     await none.release();
     await none.release();
@@ -127,7 +160,7 @@ void main() {
         throw PlatformException(code: 'unavailable');
       });
       await service.acquire();
-      await service.updateProgress(label: 'Uploading…', fraction: 0.5);
+      await service.updateProgress('a', label: 'Uploading…', fraction: 0.5);
       await service.release();
       messenger.setMockMethodCallHandler(channel, (call) async {
         calls.add(call);

@@ -11,6 +11,7 @@ import '../../../core/matrix/events/event_display.dart';
 import '../../../core/matrix/events/forwarded_message.dart';
 import '../../../core/matrix/events/image_caption.dart';
 import '../../../core/matrix/media/avatars/mxc_avatar.dart';
+import '../../../core/matrix/media/media_gallery_group.dart';
 import '../../../core/security/security_emphasis.dart';
 import '../../location/presentation/live_location_map_page.dart';
 import '../../location/presentation/live_location_tile.dart';
@@ -41,7 +42,7 @@ class MessageTile extends StatelessWidget {
   final Timeline timeline;
   final Event? replyTarget;
   final ReplyTargetCache replyTargets;
-  final ValueListenable<PendingAttachmentSend?> pendingSend;
+  final ValueListenable<List<PendingAttachmentSend>> pendingSends;
   final List<Event>? gallery;
   final List<FailedMediaSend> galleryFailures;
   final VoidCallback onLongPress;
@@ -59,7 +60,7 @@ class MessageTile extends StatelessWidget {
     required this.timeline,
     required this.replyTarget,
     required this.replyTargets,
-    required this.pendingSend,
+    required this.pendingSends,
     required this.gallery,
     required this.galleryFailures,
     required this.onLongPress,
@@ -134,16 +135,21 @@ class MessageTile extends StatelessWidget {
       onMedia: true,
     );
 
-    Widget sending(Widget Function(PendingAttachmentSend? pending) build) {
-      if (!event.status.isSending) return build(null);
-      return ValueListenableBuilder<PendingAttachmentSend?>(
-        valueListenable: pendingSend,
+    Widget sending(
+      Widget Function(List<PendingAttachmentSend> pending) build, {
+      required bool listen,
+    }) {
+      if (!listen) return build(const []);
+      return ValueListenableBuilder<List<PendingAttachmentSend>>(
+        valueListenable: pendingSends,
         builder: (context, pending, _) => build(pending),
       );
     }
 
-    PendingAttachmentSend? pendingHere(PendingAttachmentSend? pending) =>
-        pending?.eventId == shown.eventId ? pending : null;
+    PendingAttachmentSend? pendingHere(List<PendingAttachmentSend> pending) =>
+        pending.where((send) => send.eventId == shown.eventId).firstOrNull;
+
+    final galleryId = ownGalleryId(event, event.room.client.userID);
 
     final content = switch (look) {
       _Look.deleted => _NoticeContent(
@@ -161,16 +167,21 @@ class MessageTile extends StatelessWidget {
         ],
       ),
       _Look.gallery => sending(
+        listen: data.gallerySending,
         (pending) => GalleryMessage(
           events: gallery!,
           failed: galleryFailures,
           onRetry: onRetryFailedSend,
-          pendingSend: pending,
+          pending: [
+            for (final send in pending)
+              if (send.gallery?.id == galleryId) send,
+          ],
           mediaMeta: mediaMeta,
           onOpen: onOpenMedia,
         ),
       ),
       _Look.photo => sending(
+        listen: event.status.isSending,
         (pending) => ImageMessage(
           event: shown,
           pendingSend: pendingHere(pending),
@@ -180,6 +191,7 @@ class MessageTile extends StatelessWidget {
         ),
       ),
       _Look.video => sending(
+        listen: event.status.isSending,
         (pending) => VideoMessage(
           event: shown,
           pendingSend: pendingHere(pending),

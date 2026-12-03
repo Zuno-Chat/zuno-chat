@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 
+import 'package:zuno/core/matrix/media/media_gallery_group.dart';
 import 'package:zuno/core/matrix/media/room_media_feed.dart';
 
 import '../../../helpers/fake_encryption.dart';
@@ -196,6 +197,38 @@ void main() {
         expect(calls, [null, 'b1']);
       },
     );
+
+    test('keeps a gallery together in the order it was picked, whatever '
+        'order its items arrived in', () async {
+      Event galleryImage(String id, int index, {required int ts}) =>
+          message(id, {
+            'msgtype': 'm.image',
+            'body': 'a.jpg',
+            'url': 'mxc://x/$id',
+            ...galleryGroupContent(id: 'g', index: index, count: 3),
+          }, ts: ts);
+      final feed = feedOver({
+        null: (
+          events: [
+            galleryImage(r'$first', 0, ts: 4),
+            image(r'$between', ts: 3),
+            galleryImage(r'$third', 2, ts: 2),
+            galleryImage(r'$second', 1, ts: 1),
+          ],
+          nextBatch: null,
+        ),
+      });
+      addTearDown(feed.dispose);
+
+      await feed.loadMore();
+
+      expect(feed.visuals.map((e) => e.eventId), [
+        r'$third',
+        r'$second',
+        r'$first',
+        r'$between',
+      ]);
+    });
 
     test('may load on its own until a load fails or finds nothing', () async {
       final feed = feedOver(

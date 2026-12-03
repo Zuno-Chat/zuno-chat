@@ -28,7 +28,8 @@ class MessageListView extends StatefulWidget {
   final bool showHiddenMessages;
   final bool canRespond;
   final List<FailedMediaSend> failedSends;
-  final ValueListenable<PendingAttachmentSend?> pendingSend;
+  final Set<String> sendingGalleryIds;
+  final ValueListenable<List<PendingAttachmentSend>> pendingSends;
   final ReplyTargetCache replyTargets;
   final void Function(Event event, List<Event>? gallery) onLongPress;
   final void Function(Event event) onDoubleTap;
@@ -47,7 +48,8 @@ class MessageListView extends StatefulWidget {
     required this.showHiddenMessages,
     required this.canRespond,
     required this.failedSends,
-    required this.pendingSend,
+    required this.sendingGalleryIds,
+    required this.pendingSends,
     required this.replyTargets,
     required this.onLongPress,
     required this.onDoubleTap,
@@ -73,13 +75,14 @@ class _Arrangement {
   final List<FailedMediaSend> orphaned;
   final List<FailedMediaSend> singles;
   final Map<String, List<FailedMediaSend>> galleryFailures;
+  final Set<String> sendingGalleryIds;
   final bool loadingMore;
   final bool exhausted;
   final bool empty;
   final bool direct;
   final String? lastOwnId;
   final Map<String, Event> index;
-  final Set<String> messageIds;
+  final Set<String> ownGalleryIds;
   final Map<String, int> positions;
 
   _Arrangement._({
@@ -90,13 +93,14 @@ class _Arrangement {
     required this.orphaned,
     required this.singles,
     required this.galleryFailures,
+    required this.sendingGalleryIds,
     required this.loadingMore,
     required this.exhausted,
     required this.empty,
     required this.direct,
     required this.lastOwnId,
     required this.index,
-    required this.messageIds,
+    required this.ownGalleryIds,
     required this.positions,
   });
 
@@ -105,6 +109,7 @@ class _Arrangement {
     Timeline timeline, {
     required bool showHiddenMessages,
     required List<FailedMediaSend> failedSends,
+    required Set<String> sendingGalleryIds,
   }) {
     final ownUserId = room.client.userID;
     final direct = room.isDirectChat;
@@ -120,9 +125,9 @@ class _Arrangement {
     final grouping = groupGalleries(
       visible,
       ownUserId: ownUserId,
-      ownFailedGalleryIds: {
-        for (final failed in failedSends)
-          if (failed.gallery != null) failed.gallery!.id,
+      ownUnfinishedGalleryIds: {
+        for (final failed in failedSends) ?failed.gallery?.id,
+        ...sendingGalleryIds,
       },
     );
     final updates = groupRoomUpdates(grouping.messages, direct: direct);
@@ -133,7 +138,9 @@ class _Arrangement {
     final orphaned = [
       for (final failed in failedSends)
         if (failed.gallery case final gallery?)
-          if (!visibleGalleryIds.contains(gallery.id)) failed,
+          if (!visibleGalleryIds.contains(gallery.id) &&
+              !sendingGalleryIds.contains(gallery.id))
+            failed,
     ];
     final singles = [
       for (final failed in failedSends.reversed)
@@ -153,6 +160,7 @@ class _Arrangement {
       orphaned: orphaned,
       singles: singles,
       galleryFailures: galleryFailures,
+      sendingGalleryIds: sendingGalleryIds,
       loadingMore: loadingMore,
       exhausted: !loadingMore && !timeline.canRequestHistory,
       empty:
@@ -165,7 +173,7 @@ class _Arrangement {
           .firstOrNull
           ?.eventId,
       index: {for (final e in timeline.events) e.eventId: e},
-      messageIds: {for (final e in messages) e.eventId},
+      ownGalleryIds: visibleGalleryIds,
       positions: {
         for (var i = 0; i < messages.length; i++) messages[i].eventId: i,
       },
@@ -192,6 +200,7 @@ class _MessageListViewState extends State<MessageListView> {
   int? _arrangedRevision;
   bool? _arrangedShowingHidden;
   List<FailedMediaSend> _arrangedFailures = const [];
+  Set<String> _arrangedSendingGalleries = const {};
   Object? _recordsFor;
 
   @override
@@ -236,18 +245,21 @@ class _MessageListViewState extends State<MessageListView> {
         identical(current.timeline, timeline) &&
         _arrangedRevision == _revision &&
         _arrangedShowingHidden == widget.showHiddenMessages &&
-        listEquals(_arrangedFailures, widget.failedSends)) {
+        listEquals(_arrangedFailures, widget.failedSends) &&
+        setEquals(_arrangedSendingGalleries, widget.sendingGalleryIds)) {
       return current;
     }
     _arrangedRevision = _revision;
     _arrangedShowingHidden = widget.showHiddenMessages;
     _arrangedFailures = List.of(widget.failedSends);
+    _arrangedSendingGalleries = {...widget.sendingGalleryIds};
     _records.clear();
     return _arrangement = _Arrangement.of(
       widget.room,
       timeline,
       showHiddenMessages: widget.showHiddenMessages,
       failedSends: widget.failedSends,
+      sendingGalleryIds: widget.sendingGalleryIds,
     );
   }
 
@@ -296,6 +308,9 @@ class _MessageListViewState extends State<MessageListView> {
           isDirect: arranged.direct,
           gallery: arranged.galleries[messages[i].eventId],
           galleryFailureIndexes: [for (final failed in failures) failed.index],
+          gallerySending: arranged.sendingGalleryIds.contains(
+            ownGalleryId(messages[i], ownUserId),
+          ),
           canRespond: widget.canRespond,
           now: now,
           labels: labels,
@@ -315,16 +330,27 @@ class _MessageListViewState extends State<MessageListView> {
       },
       itemBuilder: (context, position) {
         if (position == 0) {
-          return ValueListenableBuilder<PendingAttachmentSend?>(
-            valueListenable: widget.pendingSend,
+          return ValueListenableBuilder<List<PendingAttachmentSend>>(
+            valueListenable: widget.pendingSends,
             builder: (context, pending, _) {
-              final show = pendingSendNeedsSyntheticTile(
-                pendingEventId: pending?.eventId,
-                timelineEventIds: arranged.messageIds,
+              final unshown = unshownSends(
+                pending,
+                timelineEventIds: arranged.index.keys,
+                timelineGalleryIds: arranged.ownGalleryIds,
               );
-              return show
-                  ? PendingAttachmentTile(pendingSend: pending!)
-                  : const SizedBox.shrink();
+              return Column(
+                children: [
+                  for (final MapEntry(key: id, value: sends)
+                      in unshown.galleries.entries)
+                    PendingGalleryTile(
+                      sends: sends,
+                      failed: arranged.galleryFailures[id] ?? const [],
+                      onRetry: widget.onRetryFailedSend,
+                    ),
+                  for (final send in unshown.singles)
+                    PendingAttachmentTile(pendingSend: send),
+                ],
+              );
             },
           );
         }
@@ -346,7 +372,7 @@ class _MessageListViewState extends State<MessageListView> {
             room: widget.room,
             exhausted: arranged.exhausted,
             empty: arranged.empty,
-            pendingSend: widget.pendingSend,
+            pendingSends: widget.pendingSends,
           );
         }
 
@@ -379,7 +405,7 @@ class _MessageListViewState extends State<MessageListView> {
             timeline: arranged.timeline,
             replyTarget: arranged.index[record.replyToId],
             replyTargets: widget.replyTargets,
-            pendingSend: widget.pendingSend,
+            pendingSends: widget.pendingSends,
             gallery: gallery,
             galleryFailures: failures,
             onLongPress: () => widget.onLongPress(message, gallery),
@@ -439,13 +465,13 @@ class _EndRow extends StatelessWidget {
   final Room room;
   final bool exhausted;
   final bool empty;
-  final ValueListenable<PendingAttachmentSend?> pendingSend;
+  final ValueListenable<List<PendingAttachmentSend>> pendingSends;
 
   const _EndRow({
     required this.room,
     required this.exhausted,
     required this.empty,
-    required this.pendingSend,
+    required this.pendingSends,
   });
 
   @override
@@ -457,9 +483,9 @@ class _EndRow extends StatelessWidget {
       );
     }
     if (empty) {
-      return ValueListenableBuilder<PendingAttachmentSend?>(
-        valueListenable: pendingSend,
-        builder: (context, pending, _) => pending == null
+      return ValueListenableBuilder<List<PendingAttachmentSend>>(
+        valueListenable: pendingSends,
+        builder: (context, pending, _) => pending.isEmpty
             ? EmptyRoomNotice(room: room)
             : const SizedBox.shrink(),
       );

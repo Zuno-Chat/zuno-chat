@@ -27,7 +27,7 @@ const bob = '@bob:example.org';
 void main() {
   late Room room;
   late StoredEventsFakeDatabaseApi db;
-  late ValueNotifier<PendingAttachmentSend?> pendingSend;
+  late ValueNotifier<List<PendingAttachmentSend>> pendingSends;
   late void Function() rebuild;
   final noon = DateTime(2026, 9, 20, 12);
 
@@ -41,8 +41,8 @@ void main() {
         User(me, membership: 'join', displayName: 'Me', room: room),
       ],
     );
-    pendingSend = ValueNotifier(null);
-    addTearDown(pendingSend.dispose);
+    pendingSends = ValueNotifier(const []);
+    addTearDown(pendingSends.dispose);
   });
 
   Event text(String id, {String sender = bob, DateTime? at}) => buildTestEvent(
@@ -65,6 +65,7 @@ void main() {
     WidgetTester tester,
     Timeline Function() timeline, {
     List<FailedMediaSend> failedSends = const [],
+    Set<String> sendingGalleryIds = const {},
     void Function(FailedMediaSend failed)? onRetry,
   }) async {
     final cache = ReplyTargetCache((id) async => null);
@@ -89,7 +90,8 @@ void main() {
               showHiddenMessages: false,
               canRespond: true,
               failedSends: failedSends,
-              pendingSend: pendingSend,
+              sendingGalleryIds: sendingGalleryIds,
+              pendingSends: pendingSends,
               replyTargets: cache,
               onLongPress: (_, _) {},
               onDoubleTap: (_) {},
@@ -196,7 +198,8 @@ void main() {
                   showHiddenMessages: false,
                   canRespond: true,
                   failedSends: const [],
-                  pendingSend: pendingSend,
+                  sendingGalleryIds: const {},
+                  pendingSends: pendingSends,
                   replyTargets: cache,
                   onLongPress: (_, _) {},
                   onDoubleTap: (_) {},
@@ -451,22 +454,104 @@ void main() {
     final before = tile(tester, r'$m1');
     expect(find.byType(PendingAttachmentTile), findsNothing);
 
-    pendingSend.value = PendingAttachmentSend(
-      eventId: 'txid1',
-      kind: SendMediaKind.file,
-      stageProgress: 0.25,
-    );
+    pendingSends.value = [
+      PendingAttachmentSend(
+        eventId: 'txid1',
+        kind: SendMediaKind.file,
+        stageProgress: 0.25,
+      ),
+    ];
     await tester.pump();
     expect(find.byType(PendingAttachmentTile), findsOneWidget);
     expect(find.textContaining('25%'), findsOneWidget);
 
-    pendingSend.value = pendingSend.value!.withStage(
-      pendingSend.value!.stage,
-      0.5,
-    );
+    final sending = pendingSends.value.single;
+    pendingSends.value = [sending.withStage(sending.stage, 0.5)];
     await tester.pump();
     expect(find.textContaining('50%'), findsOneWidget);
     expect(identical(tile(tester, r'$m1'), before), isTrue);
+  });
+
+  PendingAttachmentSend galleryOnItsWay(int index, int count) =>
+      PendingAttachmentSend(
+        eventId: 'txid-$index',
+        kind: SendMediaKind.photo,
+        gallery: GalleryGroupRef(id: 'g1', index: index, count: count),
+      );
+
+  Event ownGalleryPhoto(String id, int index, int count) => buildTestEvent(
+    room,
+    eventId: id,
+    senderId: me,
+    originServerTs: noon,
+    status: EventStatus.sending,
+    content: {
+      'msgtype': MessageTypes.Image,
+      'body': 'photo.jpg',
+      ...galleryGroupContent(id: 'g1', index: index, count: count),
+    },
+  );
+
+  testWidgets('a gallery with nothing in the chat yet shows whole at once', (
+    tester,
+  ) async {
+    final timeline = await timelineOf(tester, [text(r'$m1')]);
+    pendingSends.value = [for (var i = 0; i < 3; i++) galleryOnItsWay(i, 3)];
+    await pumpList(tester, () => timeline, sendingGalleryIds: {'g1'});
+
+    expect(find.byType(PendingGalleryTile), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PendingGalleryTile),
+        matching: find.byType(AspectRatio),
+      ),
+      findsNWidgets(3),
+    );
+  });
+
+  testWidgets('a gallery with nothing in the chat yet keeps its failed item '
+      'among the rest', (tester) async {
+    final timeline = await timelineOf(tester, [text(r'$m1')]);
+    pendingSends.value = [galleryOnItsWay(1, 2)];
+    await pumpList(
+      tester,
+      () => timeline,
+      sendingGalleryIds: {'g1'},
+      failedSends: const [
+        FailedComposedSend(
+          ComposedImage(path: '/p.png', name: 'p.png', caption: ''),
+          gallery: GalleryGroupRef(id: 'g1', index: 0, count: 2),
+        ),
+      ],
+    );
+
+    expect(
+      find.descendant(
+        of: find.byType(PendingGalleryTile),
+        matching: find.byType(GalleryFailedThumbnail),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(FailedMediaTile), findsNothing);
+  });
+
+  testWidgets('a gallery whose first item is in the chat shows the rest '
+      'inside it', (tester) async {
+    final timeline = await timelineOf(tester, [
+      ownGalleryPhoto('txid-0', 0, 3),
+      text(r'$m1'),
+    ]);
+    pendingSends.value = [for (var i = 0; i < 3; i++) galleryOnItsWay(i, 3)];
+    await pumpList(tester, () => timeline, sendingGalleryIds: {'g1'});
+
+    expect(find.byType(PendingGalleryTile), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('txid-0')),
+        matching: find.byType(AspectRatio),
+      ),
+      findsNWidgets(3),
+    );
   });
 
   testWidgets('a failed gallery with no surviving member gets its own tile', (

@@ -57,7 +57,7 @@ String? ownGalleryId(Event event, String? ownUserId) =>
 GalleryGrouping groupGalleries(
   List<Event> messages, {
   String? ownUserId,
-  Set<String> ownFailedGalleryIds = const {},
+  Set<String> ownUnfinishedGalleryIds = const {},
 }) {
   final members = <(String, String), List<Event>>{};
   for (final event in messages) {
@@ -69,28 +69,49 @@ GalleryGrouping groupGalleries(
   members.removeWhere(
     (_, group) =>
         group.length < 2 &&
-        !ownFailedGalleryIds.contains(ownGalleryId(group.single, ownUserId)),
+        !ownUnfinishedGalleryIds.contains(
+          ownGalleryId(group.single, ownUserId),
+        ),
   );
   if (members.isEmpty) {
     return GalleryGrouping(messages: messages, galleries: const {});
   }
 
   final galleries = <String, List<Event>>{};
+  final anchors = <String, Event>{};
   final absorbed = <String>{};
   for (final group in members.values) {
-    final anchor = group.first;
+    final anchor = group.reduce(_postedLater);
     galleries[anchor.eventId] = [...group]
       ..sort(
         (a, b) => galleryGroupOf(a)!.index.compareTo(galleryGroupOf(b)!.index),
       );
-    for (final event in group) {
-      if (event.eventId != anchor.eventId) absorbed.add(event.eventId);
+    anchors[group.first.eventId] = anchor;
+    for (final event in group.skip(1)) {
+      absorbed.add(event.eventId);
     }
   }
   return GalleryGrouping(
-    messages: messages.where((e) => !absorbed.contains(e.eventId)).toList(),
+    messages: [
+      for (final event in messages)
+        if (!absorbed.contains(event.eventId)) anchors[event.eventId] ?? event,
+    ],
     galleries: galleries,
   );
+}
+
+Event _postedLater(Event a, Event b) {
+  final byTime = a.originServerTs.compareTo(b.originServerTs);
+  if (byTime != 0) return byTime > 0 ? a : b;
+  return galleryGroupOf(a)!.index >= galleryGroupOf(b)!.index ? a : b;
+}
+
+List<Event> inGalleryOrder(List<Event> newestFirst) {
+  final grouping = groupGalleries(newestFirst);
+  return [
+    for (final event in grouping.messages)
+      ...(grouping.galleries[event.eventId]?.reversed ?? [event]),
+  ];
 }
 
 class GalleryTileLayout {

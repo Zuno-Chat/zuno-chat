@@ -92,6 +92,7 @@ void main() {
     bool isLastOwn = false,
     List<Event>? gallery,
     List<int> galleryFailureIndexes = const [],
+    bool gallerySending = false,
     bool canRespond = true,
     DateTime? now,
     bool use24Hour = true,
@@ -109,6 +110,7 @@ void main() {
       isDirect: event.room.isDirectChat,
       gallery: gallery,
       galleryFailureIndexes: galleryFailureIndexes,
+      gallerySending: gallerySending,
       canRespond: canRespond,
       now: now ?? noon,
       labels: testDateLabels(use24Hour: use24Hour),
@@ -133,6 +135,18 @@ void main() {
     expect(sending, isNot(equals(sent)));
     expect(sending.metaStatus, MetaStatus.sending);
     expect(sent.metaStatus, MetaStatus.none);
+  });
+
+  test('a gallery still sending shows as sending, even once the item it is '
+      'shown under has arrived', () async {
+    final arrived = text(r'$m1', sender: me, status: EventStatus.sent);
+
+    final sending = await record(arrived, gallerySending: true);
+    final done = await record(arrived);
+
+    expect(sending, isNot(equals(done)));
+    expect(sending.metaStatus, MetaStatus.sending);
+    expect(done.metaStatus, MetaStatus.none);
   });
 
   test('the type and message type change with the content', () async {
