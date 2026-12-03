@@ -53,7 +53,8 @@ class VoiceMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => VoicePlayer(
-    load: _load,
+    load: canUseAttachment(event) ? _load : null,
+    sending: event.status.isSending,
     duration: voiceMessageDuration(event),
     waveform: _drawnBars(event),
     muted: bubbleMuted(Theme.of(context), own: own),

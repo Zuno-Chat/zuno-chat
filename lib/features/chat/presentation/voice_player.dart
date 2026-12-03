@@ -12,11 +12,13 @@ import '../../../core/format/human_units.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/matrix/media/media_audio_session.dart';
 import '../../../core/ui/notice.dart';
+import '../../../core/ui/zuno_colors.dart';
 
 typedef VoiceSource = Future<File> Function(ValueSetter<bool> loading);
 
 class VoicePlayer extends ConsumerStatefulWidget {
-  final VoiceSource load;
+  final VoiceSource? load;
+  final bool sending;
   final Duration? duration;
   final List<int>? waveform;
   final Color muted;
@@ -28,6 +30,7 @@ class VoicePlayer extends ConsumerStatefulWidget {
     required this.duration,
     required this.waveform,
     required this.muted,
+    this.sending = false,
     this.meta,
   });
 
@@ -153,7 +156,8 @@ class _VoicePlayerState extends ConsumerState<VoicePlayer>
   }
 
   Future<void> _start({Duration? at}) async {
-    if (!_loaded && !await _load()) return;
+    final load = widget.load;
+    if (load == null || !_loaded && !await _load(load)) return;
     if (at != null) await _seek(at);
     if (!mounted) return;
     await _audio.beginPlayback(this);
@@ -161,13 +165,13 @@ class _VoicePlayerState extends ConsumerState<VoicePlayer>
     unawaited(_activePlayer.play());
   }
 
-  Future<bool> _load() =>
-      _loadingFile ??= _loadFile().whenComplete(() => _loadingFile = null);
+  Future<bool> _load(VoiceSource load) =>
+      _loadingFile ??= _loadFile(load).whenComplete(() => _loadingFile = null);
 
-  Future<bool> _loadFile() async {
+  Future<bool> _loadFile(VoiceSource load) async {
     final File file;
     try {
-      file = await widget.load(_showLoading);
+      file = await load(_showLoading);
     } catch (e, s) {
       reportCaught('load voice message', e, s);
       _didNotLoad(e);
@@ -243,7 +247,7 @@ class _VoicePlayerState extends ConsumerState<VoicePlayer>
             color: colors.primaryContainer,
             shape: const CircleBorder(),
             clipBehavior: Clip.antiAlias,
-            child: _loading
+            child: _loading || widget.sending
                 ? Padding(
                     padding: const EdgeInsets.all(11),
                     child: CircularProgressIndicator(
@@ -252,10 +256,12 @@ class _VoicePlayerState extends ConsumerState<VoicePlayer>
                     ),
                   )
                 : InkWell(
-                    onTap: _toggle,
+                    onTap: widget.load == null ? null : _toggle,
                     child: Icon(
                       _playing ? Icons.pause : Icons.play_arrow,
-                      color: colors.onPrimaryContainer,
+                      color: widget.load == null
+                          ? disabledInk(colors.onPrimaryContainer)
+                          : colors.onPrimaryContainer,
                     ),
                   ),
           ),

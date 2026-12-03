@@ -504,27 +504,23 @@ void main() {
       }, recorded.room);
     }
 
-    test('opens from the copy kept for sending it', () async {
-      await database.storeFile(
-        Uri(scheme: 'cache', host: 'file', path: 'txn1'),
-        recording,
-        0,
-      );
+    for (final status in [EventStatus.sending, EventStatus.error]) {
+      test('never opens ($status), even from the copy kept for sending it, '
+          'and the SDK never deletes it', () async {
+        await database.storeFile(
+          Uri(scheme: 'cache', host: 'file', path: 'txn1'),
+          recording,
+          0,
+        );
 
-      final file = await cachedAttachmentFile(unsent());
+        await expectLater(
+          cachedAttachmentFile(unsent(status: status)),
+          throwsA(isA<FileNoLongerInCacheException>()),
+        );
 
-      expect(await file.readAsBytes(), recording);
-      expect(server.downloads, isEmpty);
-    });
-
-    test('whose copy is gone fails without the SDK deleting it', () async {
-      await expectLater(
-        cachedAttachmentFile(unsent(status: EventStatus.error)),
-        throwsA(isA<FileNoLongerInCacheException>()),
-      );
-
-      expect(database.removed, isEmpty);
-      expect(server.downloads, isEmpty);
-    });
+        expect(database.removed, isEmpty);
+        expect(server.downloads, isEmpty);
+      });
+    }
   });
 }

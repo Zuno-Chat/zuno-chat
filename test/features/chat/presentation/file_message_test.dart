@@ -26,11 +26,12 @@ void main() {
     String body = 'report.pdf',
     String? filename,
     int? size = 2048,
+    EventStatus status = EventStatus.synced,
   }) => buildTestEvent(
     server.room,
     eventId: r'$file',
     senderId: '@bob:example.org',
-    status: EventStatus.synced,
+    status: status,
     content: {
       'msgtype': MessageTypes.File,
       'body': body,
@@ -99,6 +100,21 @@ void main() {
     expect(saved.bytes, server.served);
     expect(find.text('Saved'), findsOneWidget);
   });
+
+  for (final status in [EventStatus.sending, EventStatus.error]) {
+    testWidgets('a file not yet sent ($status) is not saved when tapped', (
+      tester,
+    ) async {
+      await pumpFile(tester, file(status: status));
+
+      expect(tester.widget<InkWell>(find.byType(InkWell)).onTap, isNull);
+      await tester.tap(find.byType(InkWell));
+      await tester.pump();
+
+      expect(server.downloads, isEmpty);
+      expect(device.exported, isEmpty);
+    });
+  }
 
   testWidgets('shows a spinner while it saves, and ignores more taps', (
     tester,

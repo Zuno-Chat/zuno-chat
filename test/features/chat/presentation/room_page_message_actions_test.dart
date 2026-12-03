@@ -1376,12 +1376,16 @@ void main() {
       });
     });
 
-    Event photo(String id, {int? index}) => buildTestEvent(
+    Event photo(
+      String id, {
+      int? index,
+      EventStatus status = EventStatus.synced,
+    }) => buildTestEvent(
       harness.room,
       eventId: id,
       senderId: '@bob:example.org',
       originServerTs: DateTime(2026, 9, 20, 12),
-      status: EventStatus.synced,
+      status: status,
       content: {
         'msgtype': 'm.image',
         'body': '$id.jpg',
@@ -1456,6 +1460,24 @@ void main() {
       );
 
       expect(find.text('Could not save'), findsOneWidget);
+    });
+
+    testWidgets('a gallery still sending shares and saves only what is sent', (
+      tester,
+    ) async {
+      await openRoom(
+        tester,
+        () => [
+          photo('p2', index: 1, status: EventStatus.error),
+          photo('p1', index: 0),
+        ],
+      );
+
+      await openPhotoActions(tester);
+
+      expect(find.widgetWithText(ListTile, 'Share'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Save'), findsOneWidget);
+      expect(find.textContaining('Save all'), findsNothing);
     });
   });
 }

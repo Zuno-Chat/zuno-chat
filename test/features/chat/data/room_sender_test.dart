@@ -139,7 +139,7 @@ void main() {
     expect(uploaded, [recording]);
     expect(posted.single, containsPair('org.matrix.msc3245.voice', isMap));
     expect(posted.single, containsPair('url', 'mxc://example.org/uploaded'));
-    expect(await unsentFileBytes(failed), isNull);
+    expect(await hasUnsentFile(failed), isFalse);
   });
 
   test(
@@ -151,7 +151,7 @@ void main() {
       await sender.resend(failed);
 
       expect(uploaded, isEmpty);
-      expect(await unsentFileBytes(failed), recording);
+      expect(await hasUnsentFile(failed), isTrue);
     },
   );
 
@@ -162,7 +162,7 @@ void main() {
 
       await sender.discardUnsent(failed);
 
-      expect(await unsentFileBytes(failed), isNull);
+      expect(await hasUnsentFile(failed), isFalse);
     },
   );
 

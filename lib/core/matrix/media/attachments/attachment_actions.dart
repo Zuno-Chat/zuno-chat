@@ -15,7 +15,6 @@ import '../../../files/file_system.dart';
 import '../../../l10n/l10n.dart';
 import '../../../platform/platform_capabilities.dart';
 import '../../../share/outbound_share.dart';
-import '../../database/send_outbox.dart';
 import 'attachment_cache.dart';
 
 const _maxFileNameLength = 64;
@@ -62,10 +61,11 @@ String _handedOverName(Event event) {
   return extension == null ? name : safeAttachmentFileName('$name.$extension');
 }
 
+bool canUseAttachment(Event event) => event.status.isSent;
+
 Future<Uint8List> _download(Event event, {bool thumbnail = false}) async {
-  if (!thumbnail && !event.status.isSent) {
-    return await unsentFileBytes(event) ??
-        (throw FileNoLongerInCacheException());
+  if (!thumbnail && !canUseAttachment(event)) {
+    throw FileNoLongerInCacheException();
   }
   return (await event.downloadAndDecryptAttachment(getThumbnail: thumbnail))
       .bytes;

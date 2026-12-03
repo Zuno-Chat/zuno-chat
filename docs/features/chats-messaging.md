@@ -34,7 +34,7 @@ in `features/chat/presentation/`.
 | `core/matrix/media/images/image_send_preparation.dart`, `media/video/video_send_preparation.dart` | App-side media preparation before `sendFileEvent` |
 | `core/matrix/media/attachments/attachment_cache.dart` | The only attachment cache, and the owner of every decrypted copy on disk |
 | `core/matrix/media/attachments/attachment_actions.dart` | Share and save, over `core/share/outbound_share.dart` and `core/files/file_export.dart` |
-| `core/matrix/database/send_outbox.dart` | The SDK's copy of each file still being sent, kept on disk until it is sent |
+| `core/matrix/database/send_outbox.dart` | The SDK's copy of each file still being sent, held in memory until it is sent |
 | `core/matrix/media/media_audio_session.dart` | The one owner of the audio session |
 | `core/matrix/media/avatars/mxc_avatar.dart` | Avatars |
 | `core/matrix/media/media_gallery_group.dart` | Gallery grouping |
@@ -343,18 +343,22 @@ client can resolve.
   resends.
 - **Reactions resend as reactions**, because the SDK's own resend sends
   everything as a message.
-- **An unsent file is kept on disk until it is sent** (`send_outbox.dart`),
-  so it still plays, shares and retries after a restart. Both app database
-  classes back the SDK's file store with it for files still being sent
-  only, in Application Support. A copy goes once it is sent, deleted or
-  discarded, at sign-out and on a cache clear, and a launch sweep drops
-  any whose message is gone.
+- **An unsent file is kept in memory until it is sent, never on disk**
+  (`send_outbox.dart`), so a failed one retries while Zuno stays open.
+  Both app database classes back the SDK's file store with it for files
+  still being sent only. A copy goes once it is sent, deleted or
+  discarded, at sign-out and on a cache clear.
+- **An unsent attachment is never played, opened, shared, saved or
+  forwarded** (`attachment_actions.dart` owns the rule): a voice message
+  shows a spinner in place of play while it sends and a greyed play once
+  not sent, and a gallery still sending shares and saves only its sent
+  items.
 - **Anything whose upload already finished resends its content as is**,
   because the SDK lets go of its copy once the upload finishes, and its own
   resend would upload again and drop the row when it finds nothing.
-- **An attachment with no kept copy stays not sent** instead of resending
-  (Gotchas): only a message from a build before the kept copies, or one
-  whose copy could not be written, has none.
+- **An attachment with no copy in memory stays not sent**, to be deleted
+  rather than resent (Gotchas), which is every one left unsent across a
+  restart.
 
 | Delete on | Does |
 |---|---|
@@ -457,7 +461,7 @@ named the Android way.
 ### Attachment cache
 
 The SDK's own file store keeps no downloaded media, only files still being
-sent (Unsent messages), so `attachment_cache.dart` is the only cache, with
+sent, in memory (Unsent messages), so `attachment_cache.dart` is the only cache, with
 one key per event. It owns every decrypted copy Zuno writes to
 disk, share and save copies included, so expiry, the size budget and
 sign-out reach them all.
@@ -805,10 +809,9 @@ flowchart TD
 - **A recording stops when Zuno leaves the screen**, because the
   background audio mode calls need would let an iPhone record on, locked,
   until the battery dies.
-- **Never hand an unsent attachment with no kept copy to the SDK**: its
-  download and resend cancel the send, deleting the message, when the file
-  is missing, so unsent files are read from the kept copy and resent only
-  when there is one.
+- **Never hand an unsent attachment to the SDK's download, or one with no
+  copy in memory to its resend**: both cancel the send, deleting the
+  message, when the file is missing.
 - **The recorder pauses itself for a call, Siri or a lost Bluetooth
   microphone and says so only on its state stream**, so any state but
   recording ends the recording, or its timer runs on over silence.

@@ -159,9 +159,7 @@ class _ControlButton extends StatelessWidget {
               height: 52,
               child: Icon(
                 icon,
-                color: disabled
-                    ? foreground.withValues(alpha: 0.38)
-                    : foreground,
+                color: disabled ? disabledInk(foreground) : foreground,
               ),
             ),
           ),

@@ -13,7 +13,7 @@ void main() {
     bool canEdit = true,
     bool canDelete = true,
     bool isOwn = true,
-    bool isAttachment = false,
+    int shareCount = 0,
     int galleryCount = 0,
     int forwardCount = 0,
     List<Widget> facts = const [Text('Sent 20 Sep, 09:30')],
@@ -41,8 +41,8 @@ void main() {
       canEdit: canEdit,
       canDelete: canDelete,
       isOwn: isOwn,
-      canCopy: !isAttachment,
-      isAttachment: isAttachment,
+      canCopy: shareCount == 0,
+      shareCount: shareCount,
       galleryCount: galleryCount,
       forwardCount: forwardCount,
       facts: facts,
@@ -115,7 +115,7 @@ void main() {
   testWidgets('a gallery offers to share, save and delete all of it', (
     tester,
   ) async {
-    final result = await open(tester, isAttachment: true, galleryCount: 3);
+    final result = await open(tester, shareCount: 3, galleryCount: 3);
 
     expect(find.text('Share all (3)'), findsOneWidget);
     expect(find.text('Save all (3)'), findsOneWidget);
@@ -129,7 +129,7 @@ void main() {
   testWidgets('one forwardable item offers Forward, several Forward all', (
     tester,
   ) async {
-    final result = await open(tester, isAttachment: true, forwardCount: 1);
+    final result = await open(tester, shareCount: 1, forwardCount: 1);
     expect(find.widgetWithText(ListTile, 'Forward'), findsOneWidget);
     expect(
       find.descendant(
@@ -142,18 +142,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(await result, MessageAction.forward);
 
-    await open(tester, isAttachment: true, galleryCount: 3, forwardCount: 3);
+    await open(tester, shareCount: 3, galleryCount: 3, forwardCount: 3);
     expect(find.widgetWithText(ListTile, 'Forward all (3)'), findsOneWidget);
   });
 
+  testWidgets('a gallery partly sent shares and saves only what is sent', (
+    tester,
+  ) async {
+    await open(tester, shareCount: 2, galleryCount: 3);
+
+    expect(find.text('Share all (2)'), findsOneWidget);
+    expect(find.text('Save all (2)'), findsOneWidget);
+    expect(find.text('Delete all (3)'), findsOneWidget);
+  });
+
+  testWidgets('nothing sent offers no Share or Save', (tester) async {
+    await open(tester, galleryCount: 3);
+
+    expect(find.textContaining('Share'), findsNothing);
+    expect(find.textContaining('Save'), findsNothing);
+  });
+
   testWidgets('nothing forwardable offers no Forward', (tester) async {
-    await open(tester, isAttachment: true);
+    await open(tester, shareCount: 1);
 
     expect(find.textContaining('Forward'), findsNothing);
   });
 
   testWidgets('Forward sits right above Share', (tester) async {
-    await open(tester, isAttachment: true, forwardCount: 1);
+    await open(tester, shareCount: 1, forwardCount: 1);
 
     final forward = tester.getTopLeft(find.text('Forward')).dy;
     final share = tester.getTopLeft(find.text('Share')).dy;

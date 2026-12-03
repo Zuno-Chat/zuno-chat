@@ -7,6 +7,7 @@ import 'package:matrix/matrix.dart';
 import '../encryption/late_decryptions.dart';
 import '../events/event_display.dart';
 import '../events/redactions.dart';
+import 'attachments/attachment_actions.dart';
 import 'media_gallery_group.dart';
 
 enum RoomMediaKind {
@@ -19,7 +20,7 @@ enum RoomMediaKind {
 
 RoomMediaKind? roomMediaKindOf(Event event) {
   if (event.redacted ||
-      !event.status.isSent ||
+      !canUseAttachment(event) ||
       event.relationshipType == RelationshipTypes.edit) {
     return null;
   }

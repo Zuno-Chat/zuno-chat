@@ -47,11 +47,12 @@ void main() {
     int? durationMs = 42000,
     List<Object?>? waveform = const [100, 600, 1024, 300],
     String? mimetype = 'audio/ogg',
+    EventStatus status = EventStatus.synced,
   }) => buildTestEvent(
     server.room,
     eventId: r'$voice',
     senderId: '@bob:example.org',
-    status: EventStatus.synced,
+    status: status,
     content: {
       'msgtype': MessageTypes.Audio,
       'body': 'voice.ogg',
@@ -140,6 +141,43 @@ void main() {
 
     expect(find.text('0:42'), findsOneWidget);
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+  });
+
+  voiceTest('while it is sending, a spinner stands in for play and a '
+      'waveform tap does not play it', (tester) async {
+    await pumpVoice(tester, voice(status: EventStatus.sending));
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byIcon(Icons.play_arrow), findsNothing);
+    await tapWaveformAt(tester, 0.5);
+
+    expect(audio.named('load'), isEmpty);
+    expect(server.downloads, isEmpty);
+  });
+
+  voiceTest('a message not sent shows play greyed out and does not play', (
+    tester,
+  ) async {
+    await pumpVoice(tester, voice(status: EventStatus.error));
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(tester.widget<InkWell>(find.byType(InkWell)).onTap, isNull);
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tapWaveformAt(tester, 0.5);
+
+    expect(audio.named('load'), isEmpty);
+    expect(server.downloads, isEmpty);
+  });
+
+  voiceTest('plays once it is sent', (tester) async {
+    final event = voice();
+    alreadyOnPhone(event);
+    await pumpVoice(tester, voice(status: EventStatus.sending));
+    await pumpVoice(tester, event);
+
+    await pressPlayPause(tester);
+
+    expect(audio.methods, containsAllInOrder(['load', 'play']));
   });
 
   voiceTest('plays a message already on the phone without downloading it', (

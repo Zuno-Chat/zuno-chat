@@ -9,6 +9,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/location/live_location_sharing.dart';
 import '../../../core/matrix/encryption/room_encryption.dart';
 import '../../../core/matrix/events/event_display.dart';
+import '../../../core/matrix/media/attachments/attachment_actions.dart';
 import '../../../core/matrix/media/attachments/attachment_feedback.dart';
 import '../../../core/matrix/rooms/abuse_report.dart';
 import '../../../core/matrix/rooms/permissions/room_permission.dart';
@@ -78,6 +79,11 @@ Future<void> showMessageActions(
       ? [shown]
       : [for (final item in gallery) withLatestEdit(item, timeline)];
   final forwardable = media.where(canForward).toList();
+  final shareable = [
+    if (isAttachment)
+      for (final item in media)
+        if (canUseAttachment(item)) item,
+  ];
   final l10n = context.l10n;
   final labels = DateLabels.of(context);
 
@@ -88,7 +94,7 @@ Future<void> showMessageActions(
     canDelete: canDelete,
     isOwn: isOwn,
     canCopy: kind == MessageKind.text,
-    isAttachment: isAttachment,
+    shareCount: shareable.length,
     galleryCount: gallery?.length ?? 0,
     forwardCount: forwardable.length,
     facts: [
@@ -136,9 +142,9 @@ Future<void> showMessageActions(
     case MessageAction.forward:
       await forwardMedia(context, ref, forwardable);
     case MessageAction.share:
-      await shareAttachmentsWithFeedback(messenger, l10n, media);
+      await shareAttachmentsWithFeedback(messenger, l10n, shareable);
     case MessageAction.save:
-      await saveAttachmentsWithFeedback(messenger, l10n, media);
+      await saveAttachmentsWithFeedback(messenger, l10n, shareable);
     case MessageAction.copy:
       await SensitiveClipboard.instance.copyWithNotice(
         messenger,

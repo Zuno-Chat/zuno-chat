@@ -1,4 +1,4 @@
 New
 • Photos and videos you send together show in the chat at once, and send faster.
 
-Fixed 7 bugs.
+Fixed 9 bugs.

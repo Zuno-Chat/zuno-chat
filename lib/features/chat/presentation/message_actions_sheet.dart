@@ -15,14 +15,13 @@ Future<MessageAction?> showMessageActionsSheet(
   required bool canDelete,
   required bool isOwn,
   required bool canCopy,
-  required bool isAttachment,
+  required int shareCount,
   required int galleryCount,
   required int forwardCount,
   required List<Widget> facts,
   required void Function(String key) onReact,
   required VoidCallback onMoreReactions,
 }) {
-  final isGallery = galleryCount > 1;
   return showSheet<MessageAction>(
     context: context,
     isScrollControlled: true,
@@ -92,23 +91,25 @@ Future<MessageAction?> showMessageActionsSheet(
                     ? l10n.chatForwardAll(forwardCount)
                     : l10n.chatForward,
               ),
-            if (isAttachment) ...[
+            if (shareCount > 0) ...[
               action(
                 MessageAction.share,
                 const Icon(Icons.share_outlined),
-                isGallery ? l10n.chatShareAll(galleryCount) : l10n.commonShare,
+                shareCount > 1
+                    ? l10n.chatShareAll(shareCount)
+                    : l10n.commonShare,
               ),
               action(
                 MessageAction.save,
                 const Icon(Icons.download_outlined),
-                isGallery ? l10n.chatSaveAll(galleryCount) : l10n.commonSave,
+                shareCount > 1 ? l10n.chatSaveAll(shareCount) : l10n.commonSave,
               ),
             ],
             if (canDelete)
               action(
                 MessageAction.delete,
                 const Icon(Icons.delete_outline),
-                isGallery
+                galleryCount > 1
                     ? l10n.chatDeleteAllCount(galleryCount)
                     : l10n.commonDelete,
               ),

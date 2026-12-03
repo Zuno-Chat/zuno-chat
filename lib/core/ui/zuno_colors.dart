@@ -18,6 +18,8 @@ const frostedHighlightColor = Color(0x80E8A33D);
 const frostedShadowColor = Color(0x47000000);
 const mapMarkerShadowColor = Colors.black38;
 
+Color disabledInk(Color ink) => ink.withValues(alpha: 0.38);
+
 const avatarTones = <Color>[
   Color(0xFFC98F8F),
   Color(0xFF93AD8C),

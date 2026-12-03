@@ -14,10 +14,11 @@ import 'core/errors/best_effort.dart';
 import 'core/errors/crash_reporting.dart';
 import 'core/errors/device_log.dart';
 import 'core/errors/global_error_handler.dart';
+import 'core/files/file_system.dart';
 import 'core/l10n/app_locale.dart';
 import 'core/matrix/client/client_startup.dart';
 import 'core/matrix/client/matrix_client_provider.dart';
-import 'core/matrix/database/send_outbox.dart';
+import 'core/matrix/database/disk_send_outbox.dart';
 import 'core/matrix/media/attachments/attachment_cache.dart';
 import 'core/network/app_http_overrides.dart';
 import 'core/notifications/actions/native_notification_action_runner.dart';
@@ -83,13 +84,13 @@ Future<void> _runApp(List<String> args) async {
 
   await notificationsFuture;
   final client = await clientFuture;
+  unawaited(DiskAttachmentCache.instance.sweep());
   unawaited(
     runBestEffort(
-      () => dropSendOutboxOrphans(client),
-      label: 'drop files kept for messages that are gone',
+      () async => deleteDiskSendOutbox(await applicationSupportDirectory()),
+      label: 'delete unsent files older versions kept on disk',
     ),
   );
-  unawaited(DiskAttachmentCache.instance.sweep());
   attachFcmAppClient(client);
   if (ambientCapabilities.nativeNotificationActions) {
     nativeNotificationActionRunner.attach(client);

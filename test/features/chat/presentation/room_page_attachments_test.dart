@@ -1070,7 +1070,7 @@ void main() {
         expect(harness.sent, hasLength(1));
       });
 
-      testWidgets('a photo going again after a restart is stopped', (
+      testWidgets('a photo going again on reconnect is stopped', (
         tester,
       ) async {
         final status = StreamController<ConnectionStatus>.broadcast();
@@ -1091,28 +1091,30 @@ void main() {
                 ...galleryGroupContent(id: 'g', index: index, count: 2),
               },
             );
-        await SendingFakeDatabaseApi().storeFile(
-          Uri(scheme: 'cache', host: 'file', path: 'txn-2'),
-          Uint8List.fromList([1, 2, 3]),
-          0,
-        );
         await openRoom(
           tester,
           overrides: [
             connectionStatusProvider.overrideWith((ref) => status.stream),
           ],
-          prepare: (_) => harness.db.events = [
-            galleryPhoto('txn-2', 1, EventStatus.error)
-              ..unsigned = {
-                'transaction_id': 'txn-2',
-                'extra_content': galleryGroupContent(
-                  id: 'g',
-                  index: 1,
-                  count: 2,
-                ),
-              },
-            galleryPhoto(r'$p1', 0, EventStatus.synced),
-          ],
+          prepare: (_) async {
+            await harness.db.storeFile(
+              Uri(scheme: 'cache', host: 'file', path: 'txn-2'),
+              Uint8List.fromList([1, 2, 3]),
+              0,
+            );
+            harness.db.events = [
+              galleryPhoto('txn-2', 1, EventStatus.error)
+                ..unsigned = {
+                  'transaction_id': 'txn-2',
+                  'extra_content': galleryGroupContent(
+                    id: 'g',
+                    index: 1,
+                    count: 2,
+                  ),
+                },
+              galleryPhoto(r'$p1', 0, EventStatus.synced),
+            ];
+          },
         );
         holdUpload(afterUploads: 0);
         status.add(ConnectionStatus.noInternet);

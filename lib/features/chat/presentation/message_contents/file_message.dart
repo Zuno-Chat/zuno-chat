@@ -50,7 +50,7 @@ class _FileMessageState extends State<FileMessage> {
     final ink = bubbleInk(theme, own: widget.own);
     final muted = bubbleMuted(theme, own: widget.own);
     return InkWell(
-      onTap: _downloading ? null : _download,
+      onTap: _downloading || !canUseAttachment(widget.event) ? null : _download,
       child: Row(
         children: [
           Container(
