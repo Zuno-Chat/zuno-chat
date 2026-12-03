@@ -1777,6 +1777,24 @@ void main() {
       }, kind: CallKind.video);
     });
 
+    test('a peer whose session is gone when we subscribe, as when they hang '
+        'up while we connect, is not reported', () {
+      inCall((call) {
+        joinConnected(call);
+        call.sfu
+          ..refusedChannelSessions.add('remote-1')
+          ..refusedChannelCode = 'not_found_track_error';
+
+        call.remoteJoins(advertisesQuality: true);
+
+        expect(subscriptions(call), hasLength(1));
+        expect(
+          caught().where((line) => line.contains('subscribe to call quality')),
+          isEmpty,
+        );
+      }, kind: CallKind.video);
+    });
+
     test('a peer that advertises before our channel opens is subscribed once '
         'it does', () {
       inCall((call) {

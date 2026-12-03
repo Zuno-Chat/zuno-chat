@@ -58,6 +58,7 @@ class FakeSfu {
   bool removedFromCall = false;
   bool refuseDataChannels = false;
   final refusedChannelSessions = <String>{};
+  String refusedChannelCode = 'IM.ZUNO.TRACK_NOT_IN_CALL';
   String? answerSdp;
   String? offerSdp;
   Completer<void>? sessionGate;
@@ -211,7 +212,7 @@ class FakeSfu {
           'dataChannels': [
             for (final channel in recorded.dataChannels)
               refusedChannelSessions.contains(channel['sessionId'])
-                  ? {...channel, 'errorCode': 'IM.ZUNO.TRACK_NOT_IN_CALL'}
+                  ? {...channel, 'errorCode': refusedChannelCode}
                   : {...channel, 'id': _nextChannelId++},
           ],
         });

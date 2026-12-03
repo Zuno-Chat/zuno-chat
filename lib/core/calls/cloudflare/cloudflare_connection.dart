@@ -475,7 +475,9 @@ class CloudflareConnection implements CallConnection {
     Object error, [
     StackTrace? stack,
   ]) {
-    if (_quality.fail(peer, peerSession) && error != callRemovedErrorCode) {
+    if (_quality.fail(peer, peerSession) &&
+        error != callRemovedErrorCode &&
+        error != _missingTrackCode) {
       reportCaught('subscribe to call quality', error, stack);
     }
   }
