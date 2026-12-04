@@ -10,7 +10,7 @@ bool isDiscardablePlaceholder(Event? event) =>
 Future<void> discardSendPlaceholder(Room room, String txid) async {
   final Event? event;
   try {
-    event = await room.client.database.getEventById(txid, room);
+    event = await room.client.database.getEventById(EventId(txid), room);
   } catch (e, s) {
     reportCaught('find a send placeholder', e, s);
     return;

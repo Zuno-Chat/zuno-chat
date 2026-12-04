@@ -4,7 +4,7 @@ import 'call_member_state.dart';
 import 'call_moderation.dart';
 import 'call_removed_event.dart';
 
-Map<String, String> callRemovals(Room room, String callId) => {
+Map<UserId, UserId> callRemovals(Room room, String callId) => {
   for (final MapEntry(key: stateKey, value: state)
       in (room.states[callRemovedEventType] ?? const {}).entries)
     if (removedUserOf(stateKey) case final userId?
@@ -17,11 +17,11 @@ class CallRemovals {
   CallRemovals(this.callId);
 
   final String callId;
-  final Map<String, String> _seen = {};
+  final Map<UserId, UserId> _seen = {};
 
-  void saw(String userId, {required String by}) => _seen[userId] = by;
+  void saw(UserId userId, {required UserId by}) => _seen[userId] = by;
 
-  Map<String, String> current(Room room) {
+  Map<UserId, UserId> current(Room room) {
     _seen.addAll(callRemovals(room, callId));
     return {
       for (final MapEntry(key: userId, value: moderator) in _seen.entries)
@@ -34,13 +34,13 @@ class CallRemovals {
 Iterable<CallJoin> currentCallJoins(
   Room room,
   String callId,
-  Map<String, String> removals,
+  Map<UserId, UserId> removals,
 ) => callJoins(room, callId).where(
   (join) =>
       !removals.containsKey(join.userId) && !_outOfRoom(room, join.userId),
 );
 
-bool _outOfRoom(Room room, String userId) => switch (room
+bool _outOfRoom(Room room, UserId userId) => switch (room
     .getState(EventTypes.RoomMember, userId)
     ?.content['membership']) {
   null || 'join' => false,

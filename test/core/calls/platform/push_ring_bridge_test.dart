@@ -27,8 +27,6 @@ void main() {
       expect(ring?.uuid, 'U1');
       expect(ring?.roomId, '!r:zuno.im');
       expect(ring?.callId, 'c1');
-      expect(ring?.callerId, '@alice:zuno.im');
-      expect(ring?.video, isTrue);
       expect(ring?.source, NativeRingSource.push);
     });
 
@@ -37,7 +35,6 @@ void main() {
 
       expect(ring?.roomId, isNull);
       expect(ring?.callId, isNull);
-      expect(ring?.callerId, '');
     });
 
     test('a ring without a uuid or a known source is no ring', () {

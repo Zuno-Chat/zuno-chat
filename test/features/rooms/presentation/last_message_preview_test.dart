@@ -21,7 +21,7 @@ void main() {
   setUp(() {
     encryption = FakeRoomDecryption();
     final client = DecryptingTestClient(encryption);
-    client.userID = '@me:example.org';
+    client.userID = const UserId('@me:example.org');
     room = buildTestRoom(client);
   });
 

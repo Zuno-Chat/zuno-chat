@@ -19,7 +19,7 @@ void main() {
     );
     await syncRoom(
       room,
-      state: [User('@bob:example.org', displayName: 'Bob', room: room)],
+      state: [User(UserId('@bob:example.org'), displayName: 'Bob', room: room)],
     );
   });
 
@@ -57,7 +57,9 @@ void main() {
   test('seenByOthers names who and when, sorted by receipt time', () async {
     await syncRoom(
       room,
-      state: [User('@carol:example.org', displayName: 'Carol', room: room)],
+      state: [
+        User(UserId('@carol:example.org'), displayName: 'Carol', room: room),
+      ],
     );
     await receipts({'@bob:example.org': 3000, '@carol:example.org': 2000});
 

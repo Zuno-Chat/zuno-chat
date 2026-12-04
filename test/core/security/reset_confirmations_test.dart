@@ -124,7 +124,7 @@ void main() {
     });
 
     test('a device list that changes mid-reset does not stop it', () async {
-      const dave = '@dave:example.org';
+      const dave = UserId('@dave:example.org');
       await confirm(alice);
       await confirm(carol);
       client.encryptionDatabase

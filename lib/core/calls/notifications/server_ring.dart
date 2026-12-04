@@ -25,9 +25,9 @@ class ServerRing {
     this.ringFor,
   });
 
-  final String roomId;
+  final RoomId roomId;
   final String callId;
-  final String callerId;
+  final UserId callerId;
   final String? callerName;
   final String? roomName;
   final CallKind kind;
@@ -43,9 +43,9 @@ class ServerRing {
     if (callId is! String || callId.isEmpty) return null;
     if (callerId is! String || callerId.isEmpty) return null;
     return ServerRing(
-      roomId: roomId,
+      roomId: RoomId(roomId),
       callId: callId,
-      callerId: callerId,
+      callerId: UserId(callerId),
       callerName: _name(arguments['cname']),
       roomName: _name(arguments['rname']),
       kind: arguments['kind'] == 'video' ? CallKind.video : CallKind.voice,

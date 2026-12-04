@@ -9,7 +9,7 @@ import 'package:zuno/core/matrix/http/typed_server_answers.dart';
 
 class FakeDatabaseApi implements DatabaseApi {
   @override
-  Future<User?> getUser(String userId, Room room) async => null;
+  Future<User?> getUser(UserId userId, Room room) async => null;
 
   @override
   Future<({Map<String, Object?> content, DateTime savedAt})?>
@@ -26,7 +26,7 @@ class FakeDatabaseApi implements DatabaseApi {
 
   @override
   Future<void> storeEventUpdate(
-    String roomId,
+    RoomId roomId,
     StrippedStateEvent event,
     EventUpdateType type,
     Client client,
@@ -34,29 +34,29 @@ class FakeDatabaseApi implements DatabaseApi {
 
   @override
   Future<void> storeRoomUpdate(
-    String roomId,
+    RoomId roomId,
     SyncRoomUpdate roomUpdate,
     Event? lastEvent,
     Client client,
   ) async {}
 
   @override
-  Future<void> markUserProfileAsOutdated(String userId) async {}
+  Future<void> markUserProfileAsOutdated(UserId userId) async {}
 
   @override
-  Future<void> storeRoomAccountData(String roomId, BasicEvent event) async {}
+  Future<void> storeRoomAccountData(RoomId roomId, BasicEvent event) async {}
 
   @override
   Future<void> storeLatestReceiptState(
-    String roomId,
+    RoomId roomId,
     LatestReceiptState receiptState,
   ) async {}
 
   @override
-  Future<void> deleteTimelineForRoom(String roomId) async {}
+  Future<void> deleteTimelineForRoom(RoomId roomId) async {}
 
   @override
-  Future<void> forgetRoom(String roomId) async {}
+  Future<void> forgetRoom(RoomId roomId) async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -66,7 +66,7 @@ mixin StoredEventsDatabase on FakeDatabaseApi {
   List<Event> events = [];
 
   @override
-  Future<Event?> getEventById(String eventId, Room room) async =>
+  Future<Event?> getEventById(EventId eventId, Room room) async =>
       events.where((e) => e.eventId == eventId).firstOrNull;
 }
 
@@ -77,7 +77,7 @@ class StoredMembersFakeDatabaseApi extends FakeDatabaseApi
   Future<void>? heldLookups;
 
   @override
-  Future<User?> getUser(String userId, Room room) async {
+  Future<User?> getUser(UserId userId, Room room) async {
     lookups.add(userId);
     await heldLookups;
     final name = displayNames[userId];
@@ -122,7 +122,7 @@ mixin RecordsRemovedEvents on FakeDatabaseApi {
   final removed = <String>[];
 
   @override
-  Future<void> removeEvent(String eventId, String roomId) async =>
+  Future<void> removeEvent(EventId eventId, RoomId roomId) async =>
       removed.add(eventId);
 }
 
@@ -131,7 +131,7 @@ class SendingFakeDatabaseApi extends StoredEventsFakeDatabaseApi
   final deletedTimelines = <String>[];
 
   @override
-  Future<void> deleteTimelineForRoom(String roomId) async =>
+  Future<void> deleteTimelineForRoom(RoomId roomId) async =>
       deletedTimelines.add(roomId);
 
   @override
@@ -189,7 +189,7 @@ Client buildTestClient({
     encrypting: encrypting,
     sendTimelineEventTimeout: sendTimelineEventTimeout,
   )..testDeviceId = deviceId;
-  client.userID = userId;
+  client.userID = userId == null ? null : UserId(userId);
   return client;
 }
 
@@ -200,7 +200,7 @@ Future<Room> namedRoom(
   bool encrypted = false,
   Membership membership = Membership.join,
 }) async {
-  final room = Room(id: id, client: client, membership: membership)
+  final room = Room(id: RoomId(id), client: client, membership: membership)
     ..partial = false;
   await syncRoom(
     room,
@@ -230,7 +230,7 @@ StrippedStateEvent roomState(
 }) => StrippedStateEvent(
   type: type,
   content: content,
-  senderId: senderId ?? room.client.userID ?? '',
+  senderId: UserId(senderId ?? room.client.userID ?? ''),
   stateKey: stateKey,
 );
 
@@ -299,7 +299,7 @@ MatrixEvent _asMatrixEvent(StrippedStateEvent event) => event is MatrixEvent
         content: event.content,
         senderId: event.senderId,
         stateKey: event.stateKey,
-        eventId: '\$${event.type}-${event.stateKey}',
+        eventId: EventId('\$${event.type}-${event.stateKey}'),
         originServerTs: clock.now(),
       );
 
@@ -316,7 +316,10 @@ class _TestClient extends Client with TypedServerAnswers {
   String? testDeviceId;
 
   @override
-  String? get deviceID => testDeviceId ?? super.deviceID;
+  DeviceId? get deviceID => switch (testDeviceId) {
+    final id? => DeviceId(id),
+    null => super.deviceID,
+  };
 
   @override
   bool get encryptionEnabled => encrypting || super.encryptionEnabled;
@@ -347,7 +350,7 @@ Room buildTestRoom(
   Membership membership = Membership.join,
   bool partial = false,
 }) => Room(
-  id: id,
+  id: RoomId(id),
   client: client,
   notificationCount: notificationCount,
   membership: membership,
@@ -395,9 +398,9 @@ Event buildTestEvent(
   final sentAt = originServerTs ?? clock.now();
   return Event(
     status: status,
-    eventId: eventId,
+    eventId: EventId(eventId),
     type: type,
-    senderId: senderId,
+    senderId: UserId(senderId),
     originServerTs: sentAt,
     content: content,
     room: room,
@@ -405,9 +408,9 @@ Event buildTestEvent(
     unsigned: prevContent == null ? null : {'prev_content': prevContent},
     originalSource: encrypted
         ? MatrixEvent(
-            eventId: eventId,
+            eventId: EventId(eventId),
             type: EventTypes.Encrypted,
-            senderId: senderId,
+            senderId: UserId(senderId),
             originServerTs: sentAt,
             content: {
               'algorithm': AlgorithmTypes.megolmV1AesSha2,

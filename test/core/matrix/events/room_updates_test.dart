@@ -34,7 +34,7 @@ void main() {
           (mia, 'Mia'),
           (ben, 'Ben'),
         ])
-          User(id, membership: 'join', displayName: name, room: room),
+          User(UserId(id), membership: 'join', displayName: name, room: room),
       ],
     );
   });

@@ -305,7 +305,7 @@ void main() {
       await callStyle.ringNatively((
         roomId: room.id,
         callId: 'c1',
-        callerId: '@a:x',
+        callerId: UserId('@a:x'),
         isVideo: false,
       ));
       SystemRing.instance.set(roomId: room.id, callId: 'c1');

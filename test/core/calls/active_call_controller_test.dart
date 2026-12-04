@@ -144,7 +144,7 @@ void main() {
       await pumpEventQueue();
       expect(controller.mutedBy, isNull);
 
-      call.mutedBy = '@ann:example.org';
+      call.mutedBy = UserId('@ann:example.org');
 
       expect(controller.mutedBy?.calcDisplayname(), 'Ann');
     });
@@ -155,7 +155,7 @@ void main() {
       call.engine.setParticipants([localParticipant()]);
       await pumpEventQueue();
 
-      call.mutedBy = '@ann:example.org';
+      call.mutedBy = UserId('@ann:example.org');
 
       expect(controller.mutedBy, isNull);
     });
@@ -210,7 +210,7 @@ void main() {
         await messageFor(
           (call) => call
             ..endReason = CallEndReason.removed
-            ..removedBy = '@ann:example.org',
+            ..removedBy = UserId('@ann:example.org'),
         ),
         'Ann removed you from the call.',
       );
@@ -472,7 +472,7 @@ void main() {
 
   group('the call status', () {
     const unkeyedMe = CallEngineParticipant(
-      id: VoipParticipantId(userId: 'local', deviceId: 'local'),
+      id: VoipParticipantId(userId: UserId('local'), deviceId: 'local'),
       isLocal: true,
     );
 

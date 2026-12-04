@@ -117,9 +117,13 @@ void main() {
   late FakeNativeRing callStyle;
 
   PushNotification push({
-    String? roomId = '!room:example.org',
+    RoomId? roomId = const RoomId('!room:example.org'),
     String eventId = r'$event',
-  }) => PushNotification(devices: const [], eventId: eventId, roomId: roomId);
+  }) => PushNotification(
+    devices: const [],
+    eventId: EventId(eventId),
+    roomId: roomId,
+  );
 
   Event message({
     String senderId = '@bob:example.org',
@@ -206,7 +210,7 @@ void main() {
     callStyle = installFakeCallStyleChannel();
     installSilentNotificationSideChannels();
     client = _ScriptedClient();
-    client.userID = '@me:example.org';
+    client.userID = UserId('@me:example.org');
     room = buildTestRoom(client);
     await syncRoom(
       room,
@@ -215,7 +219,7 @@ void main() {
           ('@bob:example.org', 'Bob'),
           ('@me:example.org', 'Me'),
         ])
-          User(id, membership: 'join', displayName: name, room: room),
+          User(UserId(id), membership: 'join', displayName: name, room: room),
       ],
     );
   });
@@ -373,9 +377,9 @@ void main() {
       const ringingCallId = 'ringing-call';
 
       final ringingCall = (
-        roomId: '!room:example.org',
+        roomId: RoomId('!room:example.org'),
         callId: ringingCallId,
-        callerId: '@bob:example.org',
+        callerId: UserId('@bob:example.org'),
         isVideo: false,
       );
 
@@ -513,7 +517,7 @@ void main() {
       await callStyle.rememberRang((
         roomId: room.id,
         callId: 'call1',
-        callerId: '@bob:example.org',
+        callerId: UserId('@bob:example.org'),
         isVideo: false,
       ));
       client.resolved = callSummary(status: CallSummaryStatus.ended);
@@ -782,7 +786,7 @@ void main() {
       await callStyle.ringNatively((
         roomId: room.id,
         callId: 'call1',
-        callerId: '@bob:example.org',
+        callerId: UserId('@bob:example.org'),
         isVideo: false,
       ));
     });
@@ -818,7 +822,7 @@ void main() {
           (
             roomId: room.id,
             callId: 'call1',
-            callerId: '@bob:example.org',
+            callerId: UserId('@bob:example.org'),
             isVideo: false,
           ),
         ]);
@@ -1020,7 +1024,7 @@ void main() {
         await callStyle.ringNatively((
           roomId: room.id,
           callId: 'call1',
-          callerId: '@bob:example.org',
+          callerId: UserId('@bob:example.org'),
           isVideo: false,
         ));
       });
@@ -1121,7 +1125,7 @@ void main() {
       time.run((_) {
         handling = handleIncomingPushNotification(
           client,
-          push(roomId: '!dm:example.org'),
+          push(roomId: RoomId('!dm:example.org')),
           notifyMe: NotifyMe.all,
           placeholderAfter: after,
         );
@@ -1919,7 +1923,7 @@ class _GatedPresenter extends NoopIncomingCallPresenter {
     String? caller,
     required String callerId,
     required bool isVideo,
-    required String roomId,
+    required RoomId roomId,
     required String callId,
     bool isGroupCall = false,
     Uint8List? avatarBytes,
@@ -1933,7 +1937,7 @@ class _GatedPresenter extends NoopIncomingCallPresenter {
 
   @override
   Future<void> cancelIncoming({
-    String? roomId,
+    RoomId? roomId,
     String? callId,
     RingEnd end = RingEnd.remoteEnded,
   }) async => log.add('cancel $callId');

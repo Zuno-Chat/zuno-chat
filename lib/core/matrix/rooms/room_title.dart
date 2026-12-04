@@ -33,12 +33,14 @@ String listedRoomTitle(PublishedRoomsChunk room, AppLocalizations l10n) {
 
 Future<void> loadRoomNameMembers(Room room) async {
   final named = room.name.isNotEmpty || room.canonicalAlias.isNotEmpty;
-  final ids = {if (!named) ...?room.summary.mHeroes, ?room.directChatMatrixID}
-    ..remove(room.client.userID);
+  final ids = {
+    if (!named) ...?room.summary.mHeroes?.map(UserId.new),
+    ?room.directChatMatrixID,
+  }..remove(room.client.userID);
   await Future.wait([for (final id in ids) loadRoomMember(room, id)]);
 }
 
-Future<void> loadRoomMember(Room room, String userId) async {
+Future<void> loadRoomMember(Room room, UserId userId) async {
   if (room.getState(EventTypes.RoomMember, userId) != null) return;
   await room.requestUser(
     userId,

@@ -46,7 +46,7 @@ class LiveLocationBanner extends ConsumerWidget {
 
 @immutable
 class _Sharers {
-  final List<String> others;
+  final List<UserId> others;
   final bool mine;
 
   const _Sharers(this.others, {required this.mine});

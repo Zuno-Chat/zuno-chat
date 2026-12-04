@@ -12,9 +12,9 @@ import 'package:zuno/core/security/user_trust.dart';
 
 import '../../../helpers/fake_matrix.dart';
 
-const _me = '@me:example.org';
-const _bob = '@bob:example.org';
-const _carol = '@carol:example.org';
+const _me = UserId('@me:example.org');
+const _bob = UserId('@bob:example.org');
+const _carol = UserId('@carol:example.org');
 
 class _Alerts extends SecurityAlertsNotifier {
   @override

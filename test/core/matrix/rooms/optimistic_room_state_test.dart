@@ -46,7 +46,7 @@ void main() {
   test('keeps the event ID the server gave the change', () async {
     await applyOptimisticRoomState(room, EventTypes.RoomTopic, {
       'topic': 'New topic',
-    }, eventId: r'$accepted');
+    }, eventId: EventId(r'$accepted'));
 
     expect(
       (room.getState(EventTypes.RoomTopic) as Event).eventId,

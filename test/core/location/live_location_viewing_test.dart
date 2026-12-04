@@ -47,13 +47,14 @@ void main() {
 
   setUp(() async {
     client = _ViewingClient();
-    room = _EncryptedRoom(id: '!family:x', client: client)..partial = false;
+    room = _EncryptedRoom(id: RoomId('!family:x'), client: client)
+      ..partial = false;
     now = DateTime.utc(2026, 10, 7, 12);
     await syncRoom(
       room,
       state: [
         for (final userId in ['@me:x', '@alex:x', '@bea:x', '@carl:x'])
-          User(userId, membership: 'join', room: room),
+          User(UserId(userId), membership: 'join', room: room),
       ],
     );
     offline = false;
@@ -76,8 +77,8 @@ void main() {
       Event(
         type: liveLocationStateType,
         stateKey: userId,
-        senderId: userId,
-        eventId: '\$state-$userId-$shareId',
+        senderId: UserId(userId),
+        eventId: EventId('\$state-$userId-$shareId'),
         originServerTs: now,
         content: LiveShareState(
           shareId: shareId,
@@ -91,7 +92,7 @@ void main() {
 
   Future<void> member(String userId, String membership) => syncRoom(
     room,
-    state: [User(userId, membership: membership, room: room)],
+    state: [User(UserId(userId), membership: membership, room: room)],
   );
 
   ToDeviceEvent position({
@@ -102,7 +103,7 @@ void main() {
     GeoUri geo = here,
     DateTime? at,
   }) => ToDeviceEvent(
-    sender: sender,
+    sender: UserId(sender),
     type: liveLocationPositionType,
     content: livePositionContent(
       roomId: roomId,
@@ -197,7 +198,7 @@ void main() {
 
   group('the share a start message describes', () {
     LiveShareView view(String userId, String shareId) => LiveShareView(
-      userId: userId,
+      userId: UserId(userId),
       shareId: shareId,
       deviceId: 'PHONE',
       endsAt: now.add(const Duration(hours: 1)),
@@ -207,8 +208,8 @@ void main() {
 
     Event start(String senderId, {String shareId = 'share1'}) => Event(
       type: EventTypes.Message,
-      senderId: senderId,
-      eventId: '\$start-$senderId',
+      senderId: UserId(senderId),
+      eventId: EventId('\$start-$senderId'),
       originServerTs: now,
       content: liveLocationStartContent(
         shareId: shareId,
@@ -237,8 +238,8 @@ void main() {
     clockedTest('is none for a message that starts nothing', () {
       final text = Event(
         type: EventTypes.Message,
-        senderId: '@alex:x',
-        eventId: r'$text',
+        senderId: UserId('@alex:x'),
+        eventId: EventId(r'$text'),
         originServerTs: now,
         content: {'msgtype': MessageTypes.Text, 'body': 'hello'},
         room: room,
@@ -327,7 +328,7 @@ void main() {
         await deliver(position());
 
         expect(viewing.sharesIn(room), isEmpty);
-        final handle = viewing.watch('!family:x');
+        final handle = viewing.watch(room.id);
         await pumpEventQueue();
         expect(watches(), isEmpty);
         handle.close();
@@ -343,8 +344,8 @@ void main() {
             Event(
               type: liveLocationStateType,
               stateKey: '@carl:x',
-              senderId: '@carl:x',
-              eventId: r'$huge',
+              senderId: UserId('@carl:x'),
+              eventId: EventId(r'$huge'),
               originServerTs: now,
               content: const {'ends_ts': 9000000000000000},
               room: room,
@@ -354,7 +355,7 @@ void main() {
         await share('@alex:x');
 
         expect(viewing.sharesIn(room).map((view) => view.userId), ['@alex:x']);
-        expect(() => viewing.watch('!family:x').close(), returnsNormally);
+        expect(() => viewing.watch(room.id).close(), returnsNormally);
       },
     );
 
@@ -408,8 +409,8 @@ void main() {
           Event(
             type: liveLocationStateType,
             stateKey: '@alex:x',
-            senderId: '@alex:x',
-            eventId: r'$cleared',
+            senderId: UserId('@alex:x'),
+            eventId: EventId(r'$cleared'),
             originServerTs: now,
             content: const {},
             room: room,
@@ -443,7 +444,7 @@ void main() {
       await deliver(position(at: now.subtract(const Duration(minutes: 4))));
       expect(alex().refreshingAt(now), isFalse);
 
-      final handle = viewing.watch('!family:x');
+      final handle = viewing.watch(room.id);
       await pumpEventQueue();
 
       expect(alex().refreshingAt(now), isTrue);
@@ -454,7 +455,7 @@ void main() {
       await share('@alex:x');
       await deliver(position(at: now.subtract(const Duration(seconds: 20))));
 
-      final handle = viewing.watch('!family:x');
+      final handle = viewing.watch(room.id);
       await pumpEventQueue();
 
       expect(alex().refreshingAt(now), isFalse);
@@ -465,7 +466,7 @@ void main() {
       'a stale fix arriving after watching began reads as updating too',
       () async {
         await share('@alex:x');
-        final handle = viewing.watch('!family:x');
+        final handle = viewing.watch(room.id);
         await pumpEventQueue();
 
         await deliver(position(at: now.subtract(const Duration(minutes: 3))));
@@ -481,7 +482,7 @@ void main() {
         await share('@alex:x');
         final stale = now.subtract(const Duration(minutes: 4));
         await deliver(position(at: stale));
-        final handle = viewing.watch('!family:x');
+        final handle = viewing.watch(room.id);
         await pumpEventQueue();
 
         await deliver(position(at: stale));
@@ -496,7 +497,7 @@ void main() {
     clockedTest('gives up after two minutes without a fresh fix', () async {
       await share('@alex:x');
       await deliver(position(at: now.subtract(const Duration(minutes: 4))));
-      final handle = viewing.watch('!family:x');
+      final handle = viewing.watch(room.id);
       await pumpEventQueue();
 
       expect(
@@ -511,7 +512,7 @@ void main() {
       'once updated, a watched share ageing again does not',
       () async {
         await share('@alex:x');
-        final handle = viewing.watch('!family:x');
+        final handle = viewing.watch(room.id);
         await pumpEventQueue();
         await deliver(position());
 
@@ -525,7 +526,7 @@ void main() {
     clockedTest('ends with the watch', () async {
       await share('@alex:x');
       await deliver(position(at: now.subtract(const Duration(minutes: 4))));
-      final handle = viewing.watch('!family:x');
+      final handle = viewing.watch(room.id);
       await pumpEventQueue();
 
       handle.close();
@@ -536,7 +537,7 @@ void main() {
     clockedTest('a watch that fails to send leaves nothing updating', () async {
       await share('@carl:x', deviceId: 'DESK');
 
-      final handle = viewing.watch('!family:x');
+      final handle = viewing.watch(room.id);
       await pumpEventQueue();
 
       expect(viewing.sharesIn(room).single.refreshingSince, isNull);
@@ -550,7 +551,7 @@ void main() {
         await deliver(position(at: now.subtract(const Duration(minutes: 4))));
         offline = true;
 
-        final handle = viewing.watch('!family:x');
+        final handle = viewing.watch(room.id);
         await pumpEventQueue();
 
         expect(alex().refreshingAt(now), isFalse);
@@ -565,7 +566,7 @@ void main() {
         await deliver(position(at: now.subtract(const Duration(minutes: 4))));
         client.noOlmSession.add('PHONE');
 
-        final handle = viewing.watch('!family:x');
+        final handle = viewing.watch(room.id);
         await pumpEventQueue();
 
         expect(watches(), hasLength(1));
@@ -580,7 +581,7 @@ void main() {
         viewing = build();
         async.waitFor(share('@alex:x'));
         client.noOlmSession.add('PHONE');
-        final handle = viewing.watch('!family:x');
+        final handle = viewing.watch(room.id);
         async.flushMicrotasks();
 
         client.noOlmSession.remove('PHONE');
@@ -604,7 +605,7 @@ void main() {
           async.waitFor(share('@alex:x'));
           async.waitFor(share('@me:x', deviceId: 'MINE'));
 
-          final handle = viewing.watch('!family:x');
+          final handle = viewing.watch(room.id);
           async.flushMicrotasks();
           expect(watches().single.devices, ['@alex:x/PHONE']);
           expect(parseLiveWatch(watches().single.content), (
@@ -629,8 +630,8 @@ void main() {
     clockedTest('two handles on a room share one watch', () async {
       await share('@alex:x');
 
-      final first = viewing.watch('!family:x');
-      final second = viewing.watch('!family:x');
+      final first = viewing.watch(room.id);
+      final second = viewing.watch(room.id);
       await pumpEventQueue();
       first.close();
       await pumpEventQueue();
@@ -642,7 +643,7 @@ void main() {
     });
 
     clockedTest('covers a share that appears while watching', () async {
-      final handle = viewing.watch('!family:x');
+      final handle = viewing.watch(room.id);
       await pumpEventQueue();
       expect(watches(), isEmpty);
 
@@ -657,7 +658,7 @@ void main() {
       await share('@alex:x');
       offline = true;
 
-      final handle = viewing.watch('!family:x');
+      final handle = viewing.watch(room.id);
       await pumpEventQueue();
       expect(watches(), isEmpty);
 
@@ -673,7 +674,7 @@ void main() {
       () async {
         await share('@carl:x', deviceId: 'DESK');
 
-        final handle = viewing.watch('!family:x');
+        final handle = viewing.watch(room.id);
         await pumpEventQueue();
 
         expect(client.keyQueries, [

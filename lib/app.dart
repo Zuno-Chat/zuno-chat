@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/encryption.dart';
+import 'package:matrix/matrix.dart' show RoomId;
 
 import 'core/app_services.dart';
 import 'core/brand.dart';
@@ -399,7 +400,7 @@ class _AuthGateState extends ConsumerState<_AuthGate>
       );
       return;
     }
-    final room = client.getRoomById(roomId);
+    final room = client.getRoomById(RoomId(roomId));
     if (room == null || !mounted) return;
     if (!isIncomingInvite(room)) {
       openRoom(

@@ -23,8 +23,8 @@ const _roomId = '!abc:zuno.im';
 Event _state(Room room, String type, Map<String, dynamic> content) => Event(
   type: type,
   content: content,
-  senderId: '@admin:zuno.im',
-  eventId: '\$state_$type',
+  senderId: UserId('@admin:zuno.im'),
+  eventId: EventId('\$state_$type'),
   originServerTs: DateTime.fromMillisecondsSinceEpoch(0),
   stateKey: '',
   room: room,
@@ -88,7 +88,7 @@ void main() {
 
   group('dispatch vectors match the Android handler', () {
     final fixture = pushFixture('nse_dispatch_v1.json');
-    final me = fixture['me'] as String;
+    final me = UserId(fixture['me'] as String);
     for (final raw in fixture['cases'] as List) {
       final vector = raw as Map<String, dynamic>;
       test(vector['name'] as String, () async {
@@ -96,7 +96,7 @@ void main() {
         final room = buildTestRoom(client, id: _roomId);
         final roomJson = vector['room'] as Map<String, dynamic>;
         final event = vector['event'] as Map<String, dynamic>;
-        final sender = vector['sender'] as String;
+        final sender = UserId(vector['sender'] as String);
         final isMember = event['type'] == EventTypes.RoomMember;
         final name =
             roomJson['name'] as String? ??
@@ -139,7 +139,7 @@ void main() {
           type: event['type'] as String,
           content: Map<String, dynamic>.from(event['content'] as Map),
           senderId: sender,
-          eventId: r'$vector',
+          eventId: EventId(r'$vector'),
           originServerTs: clock.now().subtract(
             Duration(milliseconds: vector['age_ms'] as int),
           ),
@@ -190,7 +190,7 @@ void main() {
 
   group('mention vectors match the push rule evaluator', () {
     final fixture = pushFixture('nse_mentions_v1.json');
-    final me = fixture['me'] as String;
+    final me = UserId(fixture['me'] as String);
     final rulesets = fixture['rulesets'] as Map<String, dynamic>;
     final specs = fixture['specs'] as Map<String, dynamic>;
     for (final raw in fixture['cases'] as List) {
@@ -202,7 +202,7 @@ void main() {
         );
         final client = _RulesClient(rules)..userID = me;
         final room = buildTestRoom(client, id: _roomId);
-        final sender = vector['sender'] as String;
+        final sender = UserId(vector['sender'] as String);
         await syncRoom(
           room,
           state: [

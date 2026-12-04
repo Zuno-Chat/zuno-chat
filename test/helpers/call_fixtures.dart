@@ -1,10 +1,17 @@
 import 'dart:typed_data';
 
+import 'package:matrix/matrix.dart' show UserId;
 import 'package:zuno/core/calls/call_engine.dart';
 import 'package:zuno/core/calls/models/voip_participant_id.dart';
 
-const ann = VoipParticipantId(userId: '@ann:example.org', deviceId: 'ANN');
-const bob = VoipParticipantId(userId: '@bob:example.org', deviceId: 'BOB');
+const ann = VoipParticipantId(
+  userId: UserId('@ann:example.org'),
+  deviceId: 'ANN',
+);
+const bob = VoipParticipantId(
+  userId: UserId('@bob:example.org'),
+  deviceId: 'BOB',
+);
 
 Uint8List keyBytes() => Uint8List.fromList(List<int>.generate(32, (i) => i));
 

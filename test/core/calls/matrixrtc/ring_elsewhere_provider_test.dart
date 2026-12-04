@@ -23,8 +23,8 @@ import '../../../helpers/native_method_calls.dart';
 import '../../../helpers/platform_capabilities.dart';
 import '../../../helpers/recording_incoming_call_presenter.dart';
 
-const _me = '@me:example.org';
-const _bob = '@bob:example.org';
+const _me = UserId('@me:example.org');
+const _bob = UserId('@bob:example.org');
 const _thisPhone = 'THISPHONE';
 const _laptop = 'LAPTOP';
 
@@ -57,7 +57,7 @@ void main() {
     content: {'msgtype': msgtype, 'body': 'Call declined', 'call_id': callId},
   );
 
-  Future<void> ring({String? roomId, String callId = 'c1'}) async {
+  Future<void> ring({RoomId? roomId, String callId = 'c1'}) async {
     SystemRing.instance.set(roomId: roomId ?? room.id, callId: callId);
     await pumpEventQueue();
   }
@@ -271,7 +271,7 @@ void main() {
     });
 
     test('a ring in a room this client does not know is left alone', () async {
-      await ring(roomId: '!unknown:example.org');
+      await ring(roomId: RoomId('!unknown:example.org'));
       await joinCall(room, userId: _me, deviceId: _laptop);
 
       await pumpEventQueue();

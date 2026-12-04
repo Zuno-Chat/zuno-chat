@@ -27,7 +27,7 @@ class MessageRowData {
   final Uri? senderAvatar;
   final bool startsRun;
   final bool endsRun;
-  final String? replyToId;
+  final EventId? replyToId;
   final String? replyDisplayEventId;
   final bool replyRedacted;
   final bool replyLoaded;

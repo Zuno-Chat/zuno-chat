@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/services.dart';
+import 'package:matrix/matrix.dart' show EventId, RoomId;
 
 import '../../errors/caught_errors.dart';
 import '../../platform/platform_capabilities.dart';
@@ -20,9 +21,9 @@ class NativeNotificationAction {
 
   final String id;
   final NativeNotificationActionKind kind;
-  final String? roomId;
+  final RoomId? roomId;
   final String? roomToken;
-  final String? eventId;
+  final EventId? eventId;
   final int? eventSeconds;
   final String? replyText;
 
@@ -131,7 +132,7 @@ NativeNotificationAction? _actionFrom(Object? entry) {
     _ => null,
   };
   if (id is! String || id.isEmpty || kind == null) return null;
-  final roomId = _text(entry['roomId']);
+  final roomId = RoomId.tryParse(_text(entry['roomId']));
   final roomToken = _text(entry['roomToken']);
   if (roomId == null && roomToken == null) return null;
   final seconds = entry['eventSeconds'];
@@ -141,7 +142,7 @@ NativeNotificationAction? _actionFrom(Object? entry) {
     kind: kind,
     roomId: roomId,
     roomToken: roomToken,
-    eventId: _text(entry['eventId']),
+    eventId: EventId.tryParse(_text(entry['eventId'])),
     eventSeconds: seconds is int && seconds > 0 ? seconds : null,
     replyText: replyText is String ? replyText : null,
   );

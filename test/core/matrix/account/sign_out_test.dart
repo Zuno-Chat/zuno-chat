@@ -19,7 +19,7 @@ import '../../../helpers/fake_matrix.dart';
 
 class _SdkLogoutClient extends Client {
   _SdkLogoutClient() : super('test', database: FakeDatabaseApi()) {
-    userID = '@me:x';
+    userID = UserId('@me:x');
   }
 
   final journal = <String>[];
@@ -43,7 +43,9 @@ void main() {
 
   setUp(() {
     client = LiveLocationTestClient();
-    client.rooms.add(LiveLocationTestRoom(id: '!family:x', client: client));
+    client.rooms.add(
+      LiveLocationTestRoom(id: RoomId('!family:x'), client: client),
+    );
     sharing = LiveLocationSharing(
       client: client,
       capture: FakeLiveLocationCapture(),
@@ -55,7 +57,7 @@ void main() {
   tearDown(() => sharing.dispose());
 
   Future<void> startSharing() => sharing.start(
-    client.getRoomById('!family:x')!,
+    client.getRoomById(RoomId('!family:x'))!,
     LiveLocationDuration.hour,
     LivePosition(geo: const GeoUri(latitude: 1, longitude: 2), at: clock.now()),
   );

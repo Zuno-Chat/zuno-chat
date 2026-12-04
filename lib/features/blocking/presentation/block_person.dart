@@ -11,15 +11,15 @@ import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/inline_feedback.dart';
 import '../../../core/ui/notice.dart';
 
-typedef BlockPerson = Future<void> Function(String userId);
+typedef BlockPerson = Future<void> Function(UserId userId);
 
-typedef UnblockPerson = Future<void> Function(String userId);
+typedef UnblockPerson = Future<void> Function(UserId userId);
 
-bool canBlockPerson(String userId) => userId != officialNoticesUserId;
+bool canBlockPerson(UserId userId) => userId != officialNoticesUserId;
 
 Future<void> blockOnServer(
   Client client,
-  String userId, {
+  UserId userId, {
   required EndCallsIn endCallsIn,
 }) async {
   await endCallsIn([
@@ -32,7 +32,7 @@ Future<void> blockOnServer(
 Future<bool> confirmAndBlockPerson(
   BuildContext context, {
   required Client client,
-  required String userId,
+  required UserId userId,
   required String name,
   required EndCallsIn endCallsIn,
   BlockPerson? block,
@@ -59,7 +59,7 @@ Future<bool> confirmAndBlockPerson(
 Future<bool> confirmAndUnblockPerson(
   BuildContext context, {
   required Client client,
-  required String userId,
+  required UserId userId,
   required String name,
   UnblockPerson? unblock,
 }) async {
@@ -83,7 +83,7 @@ Future<bool> confirmAndUnblockPerson(
 Future<bool> blockAndReturnHome(
   BuildContext context, {
   required Client client,
-  required String userId,
+  required UserId userId,
   required String name,
   required EndCallsIn endCallsIn,
   BlockPerson? block,
@@ -102,7 +102,7 @@ Future<bool> blockAndReturnHome(
 Future<bool> unblockAndReturnHome(
   BuildContext context, {
   required Client client,
-  required String userId,
+  required UserId userId,
   required String name,
   UnblockPerson? unblock,
 }) => _thenHome(
@@ -125,7 +125,7 @@ Future<bool> _thenHome(NavigatorState navigator, Future<bool> done) async {
 Future<bool> unblockPerson(
   BuildContext context, {
   required Client client,
-  required String userId,
+  required UserId userId,
   required String name,
   UnblockPerson? unblock,
 }) {

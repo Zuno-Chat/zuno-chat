@@ -25,7 +25,7 @@ import '../../../helpers/fake_sign_in_browser.dart';
 import '../../../helpers/native_method_calls.dart';
 import '../../../helpers/platform_capabilities.dart';
 
-const _me = '@alice:example.org';
+const _me = UserId('@alice:example.org');
 
 const _accountPage = 'https://account.example.org/account/';
 

@@ -32,13 +32,13 @@ RoomRole roomRoleForLevel(int level) {
 
 RoomRole ownRoomRole(Room room) => roomRoleForLevel(room.ownPowerLevel.level);
 
-RoomRole roomRoleOfUser(Room room, String userId) =>
+RoomRole roomRoleOfUser(Room room, UserId userId) =>
     roomRoleForLevel(room.getPowerLevelByUserId(userId).level);
 
-bool canManageMember(Room room, String targetUserId) =>
+bool canManageMember(Room room, UserId targetUserId) =>
     memberManager(room)(targetUserId);
 
-bool Function(String targetUserId) memberManager(Room room, {String? actorId}) {
+bool Function(UserId targetUserId) memberManager(Room room, {UserId? actorId}) {
   final actor = actorId ?? room.client.userID;
   if (actor == null) return (_) => false;
   final actorLevel = room.getPowerLevelByUserId(actor).level;
@@ -47,17 +47,17 @@ bool Function(String targetUserId) memberManager(Room room, {String? actorId}) {
       room.getPowerLevelByUserId(targetUserId).level < actorLevel;
 }
 
-bool canRemoveMember(Room room, String targetUserId) =>
+bool canRemoveMember(Room room, UserId targetUserId) =>
     memberRemover(room)(targetUserId);
 
-bool Function(String targetUserId) memberRemover(Room room, {String? actorId}) {
+bool Function(UserId targetUserId) memberRemover(Room room, {UserId? actorId}) {
   final mayRemove = actorId == null
       ? room.canKick
       : hasRoomPermission(room, actorId, 'kick');
   return mayRemove ? memberManager(room, actorId: actorId) : (_) => false;
 }
 
-List<RoomRole> assignableRolesFor(Room room, {required String targetUserId}) {
+List<RoomRole> assignableRolesFor(Room room, {required UserId targetUserId}) {
   if (!room.canChangePowerLevel || !canManageMember(room, targetUserId)) {
     return const [];
   }
@@ -77,7 +77,7 @@ Future<bool> isLastAdmin(Room room) async {
   final everyone = powerLevels?.tryGet<int>('users_default') ?? 0;
   if (roomRoleForLevel(everyone) == RoomRole.admin) return false;
   final others = {
-    ...?powerLevels?.tryGetMap<String, Object?>('users')?.keys,
+    ...?powerLevels?.tryGetMap<UserId, Object?>('users')?.keys,
     ...room.creatorUserIds,
   }..remove(me);
   for (final id in others) {
@@ -90,7 +90,7 @@ Future<bool> isLastAdmin(Room room) async {
   return true;
 }
 
-Future<StrippedStateEvent?> _memberOf(Room room, String userId) async {
+Future<StrippedStateEvent?> _memberOf(Room room, UserId userId) async {
   final known = room.getState(EventTypes.RoomMember, userId);
   if (known != null) return known;
   try {
@@ -101,15 +101,11 @@ Future<StrippedStateEvent?> _memberOf(Room room, String userId) async {
   }
 }
 
-List<String> bannedUserIds(Room room) {
-  final members = room.states[EventTypes.RoomMember] ?? const {};
-  return [
-    for (final entry in members.entries)
-      if (entry.value.content['membership'] == 'ban') entry.key,
-  ];
-}
+List<UserId> bannedUserIds(Room room) => [
+  for (final user in room.getParticipants(const [Membership.ban])) user.id,
+];
 
-Future<void> setUserRoomRole(Room room, String userId, RoomRole role) async {
+Future<void> setUserRoomRole(Room room, UserId userId, RoomRole role) async {
   final content = Map<String, Object?>.from(
     room.getState(EventTypes.RoomPowerLevels)?.content ?? {},
   );

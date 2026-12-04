@@ -53,7 +53,7 @@ class EncryptedTestClient extends Client {
         database: EncryptionDatabase(),
         importantStateEvents: {...zunoImportantStateEvents},
       ) {
-    if (userId != null) userID = userId;
+    if (userId != null) userID = UserId(userId);
   }
 
   final String? testDeviceId;
@@ -66,7 +66,10 @@ class EncryptedTestClient extends Client {
   Encryption? get encryption => realEncryption;
 
   @override
-  String? get deviceID => testDeviceId;
+  DeviceId? get deviceID => switch (testDeviceId) {
+    final id? => DeviceId(id),
+    null => null,
+  };
 
   void storeSecretOnServer(String type) => accountData[type] = BasicEvent(
     type: type,

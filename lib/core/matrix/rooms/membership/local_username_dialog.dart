@@ -6,7 +6,7 @@ import '../../../security/zuno_text_field.dart';
 import '../../account/server_name.dart';
 import '../../auth/username_field.dart';
 
-Future<String?> showLocalUsernameDialog(
+Future<UserId?> showLocalUsernameDialog(
   BuildContext context, {
   required Client client,
   required String title,
@@ -22,7 +22,7 @@ Future<String?> showLocalUsernameDialog(
     ),
   );
   if (username == null || username.isEmpty) return null;
-  return '@$username:$server';
+  return UserId.fromParts(username, server);
 }
 
 class _LocalUsernameDialog extends StatefulWidget {

@@ -160,7 +160,9 @@ void main() {
     ]);
 
     await attachAndDrain(
-      runner(markReadEvent: (room, action) async => r'$notified'),
+      runner(
+        markReadEvent: (room, action) async => const EventId(r'$notified'),
+      ),
     );
     await until(() => order.contains('release'));
 
@@ -222,7 +224,9 @@ void main() {
     ]);
 
     final drained = attachAndDrain(
-      runner(markReadEvent: (room, action) async => r'$notified'),
+      runner(
+        markReadEvent: (room, action) async => const EventId(r'$notified'),
+      ),
     );
     await until(() => finished.length == 2);
 
@@ -297,7 +301,9 @@ void main() {
     ]);
 
     await attachAndDrain(
-      runner(markReadEvent: (room, action) async => r'$notified'),
+      runner(
+        markReadEvent: (room, action) async => const EventId(r'$notified'),
+      ),
     );
 
     expect(requests.single, contains('read_markers'));

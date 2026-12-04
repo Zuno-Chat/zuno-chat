@@ -18,7 +18,7 @@ import '../../../helpers/fake_matrix.dart';
 import '../../../helpers/route_launcher.dart';
 import 'verification_harness.dart';
 
-const _me = '@me:example.org';
+const _me = UserId('@me:example.org');
 const _approve = 'Approve from another device';
 const _enterCode = 'Enter recovery code';
 const _startOver = 'Lost the code? Start over';

@@ -6,7 +6,7 @@ import 'dart:ui' show IsolateNameServer;
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:matrix/matrix.dart' show Client;
+import 'package:matrix/matrix.dart' show Client, RoomId;
 
 import '../async/live_isolate_route.dart';
 import '../calls/notifications/call_decline_action.dart';
@@ -64,7 +64,7 @@ Map<String, Object?>? decodeNotificationPayload(String? payload) {
 }
 
 class HeadlessCallDecline {
-  final String roomId;
+  final RoomId roomId;
   final String callId;
   final LiveRouteMessage? route;
 
@@ -121,7 +121,7 @@ void _handleBackgroundResponse(NotificationResponse response) {
   if (roomId is! String || callId is! String) return;
   unawaited(
     runHeadlessCallDecline(
-      roomId: roomId,
+      roomId: RoomId(roomId),
       callId: callId,
       handOff: () => handOffToLiveIsolate(declinePortName, {
         'roomId': roomId,
@@ -408,7 +408,7 @@ class LocalNotifications {
       return;
     }
     final decline = HeadlessCallDecline(
-      roomId: roomId,
+      roomId: RoomId(roomId),
       callId: callId,
       route: route,
     );

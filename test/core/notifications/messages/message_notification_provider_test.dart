@@ -22,7 +22,12 @@ void main() {
     await syncRoom(
       room,
       state: [
-        User('@a:x', membership: 'join', displayName: 'Alice', room: room),
+        User(
+          const UserId('@a:x'),
+          membership: 'join',
+          displayName: 'Alice',
+          room: room,
+        ),
       ],
     );
   });

@@ -94,13 +94,18 @@ void main() {
     notifications = installFakeLocalNotifications();
     installSilentNotificationSideChannels();
     client = _DecryptingClient();
-    client.userID = '@me:x';
+    client.userID = const UserId('@me:x');
     room = buildTestRoom(client);
     await syncRoom(
       room,
       state: [
         for (final (userId, name) in [('@a:x', 'Alice'), ('@me:x', 'Me')])
-          User(userId, membership: 'join', displayName: name, room: room),
+          User(
+            UserId(userId),
+            membership: 'join',
+            displayName: name,
+            room: room,
+          ),
       ],
     );
     ring = _ScriptedRing();
@@ -897,7 +902,7 @@ void main() {
     });
 
     group('while a call rings in its room', () {
-      RingingCallInfo ringFrom(String callerId) => (
+      RingingCallInfo ringFrom(UserId callerId) => (
         roomId: room.id,
         callId: 'call1',
         callerId: callerId,
@@ -907,7 +912,7 @@ void main() {
       test(
         'from the caller, shows no "New message": the ring says it',
         () async {
-          ring.rings.add(ringFrom('@a:x'));
+          ring.rings.add(ringFrom(const UserId('@a:x')));
 
           await deliver(locked());
 
@@ -916,7 +921,7 @@ void main() {
       );
 
       test('from someone else, still shows "New message"', () async {
-        ring.rings.add(ringFrom('@b:x'));
+        ring.rings.add(ringFrom(const UserId('@b:x')));
 
         await deliver(locked());
 
@@ -926,7 +931,7 @@ void main() {
       test(
         'a ring that starts while the line posts takes the line back',
         () async {
-          ring.rings.addAll([null, ringFrom('@a:x')]);
+          ring.rings.addAll([null, ringFrom(const UserId('@a:x'))]);
           roomShowing();
 
           await deliver(locked());
@@ -938,7 +943,7 @@ void main() {
       test(
         'from the caller, still notifies once its key shows a message',
         () async {
-          ring.rings.add(ringFrom('@a:x'));
+          ring.rings.add(ringFrom(const UserId('@a:x')));
           await deliver(locked());
 
           await keyArrives(opens: textEvent(body: 'are you around?'));
@@ -1148,7 +1153,7 @@ void main() {
         room,
         state: [
           User(
-            '@a:x',
+            const UserId('@a:x'),
             membership: 'join',
             displayName: 'Alice',
             avatarUrl: 'mxc://x/alice',

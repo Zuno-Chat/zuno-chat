@@ -93,7 +93,7 @@ void main() {
             pendingRing: (
               roomId: room.id,
               callId: callId,
-              callerId: '@bob:example.org',
+              callerId: const UserId('@bob:example.org'),
               isVideo: false,
             ),
           ),

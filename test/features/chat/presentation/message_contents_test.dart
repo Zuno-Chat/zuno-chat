@@ -24,8 +24,8 @@ import '../../../helpers/fake_audio_session.dart';
 import '../../../helpers/fake_matrix.dart';
 import '../../../helpers/zuno_app.dart';
 
-const me = '@me:example.org';
-const bob = '@bob:example.org';
+const me = UserId('@me:example.org');
+const bob = UserId('@bob:example.org');
 const meta = MessageMeta(time: '09:41', own: false);
 
 void main() {
@@ -211,7 +211,7 @@ void main() {
       inZunoApp(
         ReplyQuote(
           timeline: timeline,
-          eventId: r'$t',
+          eventId: const EventId(r'$t'),
           target: target,
           cache: ReplyTargetCache((_) async => null),
           own: true,
@@ -269,7 +269,7 @@ void main() {
       inZunoApp(
         ReplyQuote(
           timeline: timeline,
-          eventId: r'$photo',
+          eventId: const EventId(r'$photo'),
           target: target,
           cache: ReplyTargetCache((_) async => null),
           own: false,
@@ -298,7 +298,7 @@ void main() {
             rebuild = () => setState(() {});
             return ReplyQuote(
               timeline: timeline,
-              eventId: r'$gone',
+              eventId: const EventId(r'$gone'),
               target: null,
               cache: cache,
               own: false,

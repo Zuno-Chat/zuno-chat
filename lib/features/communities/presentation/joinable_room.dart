@@ -17,7 +17,7 @@ import '../../rooms/presentation/room_kind_avatar.dart';
 
 enum JoinEntry { join, ask, requested }
 
-JoinEntry joinEntryFor(SpaceRoomsChunk$2 chunk, Set<String> asked) {
+JoinEntry joinEntryFor(SpaceRoomsChunk$2 chunk, Set<RoomId> asked) {
   if (listedRoomAccess(chunk.joinRule) != RoomAccess.askToJoin) {
     return JoinEntry.join;
   }

@@ -50,7 +50,7 @@ void main() {
   IncomingCall call() => IncomingCall(
     room: room,
     callId: 'call1',
-    callerId: '@bob:example.org',
+    callerId: UserId('@bob:example.org'),
     kind: CallKind.voice,
   );
 
@@ -63,7 +63,7 @@ void main() {
       room,
       state: [
         User(
-          '@bob:example.org',
+          UserId('@bob:example.org'),
           membership: 'join',
           displayName: 'Bob Jones',
           avatarUrl: 'mxc://example.org/bob',
@@ -112,7 +112,7 @@ void main() {
         ],
       );
       db.users['@bob:example.org'] = User(
-        '@bob:example.org',
+        UserId('@bob:example.org'),
         displayName: 'Bob Stored',
         room: room,
       );
@@ -156,7 +156,7 @@ void main() {
         }),
       );
       db.users['@carol:example.org'] = User(
-        '@carol:example.org',
+        UserId('@carol:example.org'),
         displayName: 'Carol Stored',
         room: room,
       );
@@ -179,9 +179,9 @@ void main() {
     test('rings under the names the server sent with it', () {
       final ring = ringIdentity(
         IncomingCall(
-          room: Room(id: '!unknown:example.org', client: client),
+          room: Room(id: RoomId('!unknown:example.org'), client: client),
           callId: 'call1',
-          callerId: '@bob:example.org',
+          callerId: UserId('@bob:example.org'),
           kind: CallKind.voice,
           roomName: 'Weekend hike',
           callerName: 'Bob Jones',
@@ -219,7 +219,7 @@ void main() {
     test('rings under the caller once they are loaded', () async {
       markDirect();
       db.users['@bob:example.org'] = User(
-        '@bob:example.org',
+        UserId('@bob:example.org'),
         displayName: 'Bob Stored',
         room: room,
       );

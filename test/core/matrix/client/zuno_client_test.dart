@@ -173,7 +173,7 @@ ZunoClient _syncClient(FakeHttpHandler serve) {
           ? http.Response(jsonEncode({'filter_id': 'f1'}), 200)
           : serve(request),
     ),
-  )..userID = '@me:example.org';
+  )..userID = UserId('@me:example.org');
   client
     ..homeserver = Uri.parse('https://example.org')
     ..bearerToken = 'token'
@@ -219,8 +219,8 @@ void main() {
       client.init(
         newToken: 'new-token',
         newHomeserver: Uri.parse('https://example.org'),
-        newUserID: '@me:example.org',
-        newDeviceID: 'NEW',
+        newUserID: UserId('@me:example.org'),
+        newDeviceID: DeviceId('NEW'),
         newDeviceName: 'Phone',
         waitForFirstSync: false,
       ),
@@ -338,12 +338,12 @@ void main() {
     late Room room;
     final push = PushNotification(
       devices: const [],
-      eventId: r'$event',
-      roomId: '!room:example.org',
+      eventId: EventId(r'$event'),
+      roomId: RoomId('!room:example.org'),
     );
 
     setUp(() {
-      client = _PushFetchClient()..userID = '@me:example.org';
+      client = _PushFetchClient()..userID = UserId('@me:example.org');
       room = buildTestRoom(client, id: '!room:example.org');
       client.onServer = MatrixEvent(
         type: EventTypes.Encrypted,
@@ -352,8 +352,8 @@ void main() {
           'session_id': 'session',
           'ciphertext': 'sealed',
         },
-        senderId: '@bob:example.org',
-        eventId: r'$event',
+        senderId: UserId('@bob:example.org'),
+        eventId: EventId(r'$event'),
         roomId: room.id,
         originServerTs: DateTime(2026, 10, 28),
       );
@@ -464,7 +464,7 @@ void main() {
   });
 
   group('room state at the end of each sync', () {
-    const roomId = '!room:example.org';
+    const roomId = RoomId('!room:example.org');
 
     Future<ZunoClient> synced(Map<String, Object?> rooms) async {
       final client = _syncClient(

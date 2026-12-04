@@ -54,8 +54,8 @@ mixin EphemeralToDeviceStorage on MatrixSdkDatabase {
   @override
   Future<void> setLastSentMessageUserDeviceKey(
     String lastSentMessage,
-    String userId,
-    String deviceId,
+    UserId userId,
+    DeviceId deviceId,
   ) async {
     if (_isEphemeralPayload(lastSentMessage)) return;
     await super.setLastSentMessageUserDeviceKey(

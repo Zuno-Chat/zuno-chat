@@ -116,10 +116,10 @@ Future<bool> actOnMember(
 Future<bool> _messagePerson(
   BuildContext context,
   Client client,
-  String userId,
+  UserId userId,
 ) async {
   final navigator = Navigator.of(context);
-  String? roomId;
+  RoomId? roomId;
   final started = await attempt(
     context,
     () async => roomId = await startEncryptedDirectChat(client, userId),
@@ -135,7 +135,7 @@ Future<bool> _messagePerson(
 Future<bool> reportPersonIn(
   BuildContext context,
   Room room, {
-  required String userId,
+  required UserId userId,
   required String name,
 }) {
   final l10n = context.l10n;

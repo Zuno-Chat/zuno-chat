@@ -94,7 +94,7 @@ void main() {
       HandedMessageAction((
         kind: MessageNotificationActionKind.markRead,
         roomId: room.id,
-        eventId: r'$last',
+        eventId: EventId(r'$last'),
         replyText: null,
       )),
     );

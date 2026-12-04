@@ -7,9 +7,9 @@ import '../../../helpers/call_membership.dart';
 import '../../../helpers/fake_matrix.dart';
 
 const _me = '@me:example.org';
-const _mod = '@mod:example.org';
-const _bob = '@bob:example.org';
-const _carol = '@carol:example.org';
+const _mod = UserId('@mod:example.org');
+const _bob = UserId('@bob:example.org');
+const _carol = UserId('@carol:example.org');
 
 void main() {
   late Room room;

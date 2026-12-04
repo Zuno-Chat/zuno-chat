@@ -2,7 +2,7 @@ import 'package:matrix/matrix.dart';
 
 Future<Room?> awaitRoom(
   Client client,
-  String roomId, {
+  RoomId roomId, {
   Duration timeout = const Duration(seconds: 10),
   Duration interval = const Duration(milliseconds: 250),
 }) async {

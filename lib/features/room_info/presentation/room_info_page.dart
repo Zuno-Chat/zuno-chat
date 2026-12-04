@@ -132,7 +132,7 @@ class _RoomInfoPageState extends ConsumerState<RoomInfoPage>
     if (invited != null) _listMembership(invited, Membership.invite);
   }
 
-  void _listMembership(String userId, Membership membership) {
+  void _listMembership(UserId userId, Membership membership) {
     final participants = _participants;
     if (!mounted || participants == null) return;
     setState(() {
@@ -174,7 +174,7 @@ class _RoomInfoPageState extends ConsumerState<RoomInfoPage>
     }
   }
 
-  Future<void> _unbanMember(String userId) async {
+  Future<void> _unbanMember(UserId userId) async {
     final room = widget.room;
     if (!canManageMember(room, userId)) return;
     final unbanned = await attempt(
@@ -249,7 +249,7 @@ class _RoomInfoPageState extends ConsumerState<RoomInfoPage>
         (!room.encrypted ||
             participants == null ||
             participants.any((u) => u.id != room.client.userID));
-    final banned = room.canBan ? bannedUserIds(room) : const <String>[];
+    final banned = room.canBan ? bannedUserIds(room) : const <UserId>[];
     final messenger = ScaffoldMessenger.of(context);
 
     return Scaffold(

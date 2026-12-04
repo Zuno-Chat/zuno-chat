@@ -11,20 +11,20 @@ import 'call_summary_message.dart';
 const callMuteEventType = 'im.zuno.call.mute';
 const callRemoveEventType = 'im.zuno.call.remove';
 
-bool Function(String targetId) callModerationGate(
+bool Function(UserId targetId) callModerationGate(
   Room room, {
-  String? actorId,
+  UserId? actorId,
 }) => room.isDirectChat ? (_) => false : memberRemover(room, actorId: actorId);
 
 sealed class CallModeration {
   const CallModeration({required this.callId, required this.userId});
 
   final String callId;
-  final String userId;
+  final UserId userId;
 
   static CallModeration? fromEvent(Event event) {
     final callId = event.content.tryGet<String>('call_id');
-    final userId = event.content.tryGet<String>('user_id');
+    final userId = event.content.tryGet<UserId>('user_id');
     if (callId == null || userId == null) return null;
     return switch (event.type) {
       callMuteEventType => switch (event.content['membership_created_ts']) {
@@ -65,7 +65,7 @@ class CallModerationNotSent implements Exception {
 Future<void> muteInCall(
   Room room, {
   required String callId,
-  required String userId,
+  required UserId userId,
 }) async {
   final join = _referencedJoin(room, callId, userId);
   if (join == null) return;
@@ -82,7 +82,7 @@ Future<void> muteInCall(
 Future<void> removeFromCall(
   Room room, {
   required String callId,
-  required String userId,
+  required UserId userId,
   http.Client? httpClient,
 }) async {
   if (room.canChangeStateEvent(callRemovedEventType)) {
@@ -115,7 +115,7 @@ Future<void> removeFromCall(
   );
 }
 
-CallJoin? _referencedJoin(Room room, String callId, String userId) => callJoins(
+CallJoin? _referencedJoin(Room room, String callId, UserId userId) => callJoins(
   room,
   callId,
 ).where((join) => join.userId == userId && join.eventId != null).firstOrNull;
@@ -124,7 +124,7 @@ Future<void> _tellCall(
   Room room,
   String type, {
   required String callId,
-  required String userId,
+  required UserId userId,
   required String membershipEventId,
   Map<String, Object?> extra = const {},
   String? txid,

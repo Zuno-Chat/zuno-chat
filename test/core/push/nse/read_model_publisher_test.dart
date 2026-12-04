@@ -43,7 +43,14 @@ void main() {
     final room = buildTestRoom(client, id: id);
     await syncRoom(
       room,
-      state: [User(partner, membership: 'join', displayName: name, room: room)],
+      state: [
+        User(
+          UserId(partner),
+          membership: 'join',
+          displayName: name,
+          room: room,
+        ),
+      ],
     );
     return room;
   }
@@ -120,7 +127,7 @@ void main() {
       database: db,
     );
     final room = Room(
-      id: '!dm:zuno.im',
+      id: RoomId('!dm:zuno.im'),
       client: client,
       membership: Membership.join,
     );
@@ -144,7 +151,11 @@ void main() {
     await namedRoom(client, '!a:zuno.im', 'A');
     await namedRoom(client, '!b:zuno.im', 'B');
     client.rooms.add(
-      Room(id: '!left:zuno.im', client: client, membership: Membership.leave),
+      Room(
+        id: RoomId('!left:zuno.im'),
+        client: client,
+        membership: Membership.leave,
+      ),
     );
 
     await ReadModelPublisher().start(client, _meta);

@@ -24,7 +24,7 @@ void main() {
       room,
       state: [
         User(
-          '@bob:example.org',
+          const UserId('@bob:example.org'),
           membership: membership,
           displayName: 'Bob',
           room: room,

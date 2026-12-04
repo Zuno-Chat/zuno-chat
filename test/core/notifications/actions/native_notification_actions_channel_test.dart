@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 
 import 'package:zuno/core/notifications/actions/native_notification_actions_channel.dart';
 
@@ -101,8 +102,8 @@ void main() {
         const NativeNotificationAction(
           id: 'm1',
           kind: NativeNotificationActionKind.markRead,
-          roomId: '!r:example.org',
-          eventId: r'$e',
+          roomId: RoomId('!r:example.org'),
+          eventId: EventId(r'$e'),
         ),
       );
     },

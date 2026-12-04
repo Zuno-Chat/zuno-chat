@@ -25,8 +25,8 @@ void main() {
 
   const markRead = (
     kind: MessageNotificationActionKind.markRead,
-    roomId: '!room:example.org',
-    eventId: r'$1',
+    roomId: RoomId('!room:example.org'),
+    eventId: EventId(r'$1'),
     replyText: null,
   );
 
@@ -62,7 +62,7 @@ void main() {
     LocalNotifications.instance.onMessageActionForTest(
       HandedMessageAction((
         kind: MessageNotificationActionKind.reply,
-        roomId: '!room:example.org',
+        roomId: const RoomId('!room:example.org'),
         eventId: null,
         replyText: 'on my way',
       ), txid: 'zuno-tx-9'),
@@ -80,7 +80,7 @@ void main() {
       'hear it is done', () async {
     const reply = (
       kind: MessageNotificationActionKind.reply,
-      roomId: '!room:example.org',
+      roomId: RoomId('!room:example.org'),
       eventId: null,
       replyText: 'on my way',
     );
@@ -122,8 +122,8 @@ void main() {
     LocalNotifications.instance.onMessageActionForTest(
       HandedMessageAction((
         kind: MessageNotificationActionKind.markRead,
-        roomId: '!unknown:example.org',
-        eventId: r'$1',
+        roomId: const RoomId('!unknown:example.org'),
+        eventId: const EventId(r'$1'),
         replyText: null,
       )),
     );

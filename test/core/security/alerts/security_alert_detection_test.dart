@@ -14,7 +14,7 @@ const _alice = '@alice:example.org';
 const _bob = '@bob:example.org';
 
 User _member(Room room, String id, {String membership = 'join'}) =>
-    User(id, membership: membership, room: room);
+    User(UserId(id), membership: membership, room: room);
 
 void main() {
   group('newSignInAlerts', () {

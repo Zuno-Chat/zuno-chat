@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:matrix/matrix.dart';
 
 class SendRecordingRoom extends Room {
-  SendRecordingRoom({required super.client, super.id = '!room:example.org'});
+  SendRecordingRoom({
+    required super.client,
+    super.id = const RoomId('!room:example.org'),
+  });
 
   final requests =
       <
@@ -28,14 +31,14 @@ class SendRecordingRoom extends Room {
   Completer<void>? sendGate;
 
   @override
-  Future<String?> sendEvent(
+  Future<EventId?> sendEvent(
     Map<String, dynamic> content, {
     String type = EventTypes.Message,
     String? txid,
     Event? inReplyTo,
-    String? editEventId,
-    String? threadRootEventId,
-    String? threadLastEventId,
+    EventId? editEventId,
+    EventId? threadRootEventId,
+    EventId? threadLastEventId,
     bool displayPendingEvent = true,
   }) async {
     requests.add((
@@ -48,6 +51,6 @@ class SendRecordingRoom extends Room {
     if (sendError case final error?) throw error;
     if (undelivered) return null;
     sentEvents.add(content);
-    return client.generateUniqueTransactionId();
+    return EventId(client.generateUniqueTransactionId());
   }
 }

@@ -251,7 +251,7 @@ class _JoinRequestRowState extends State<JoinRequestRow> {
   bool _busy = false;
 
   Future<void> _answer(
-    Future<void> Function(Room room, String userId) action, {
+    Future<void> Function(Room room, UserId userId) action, {
     required String failed,
   }) async {
     setState(() => _busy = true);

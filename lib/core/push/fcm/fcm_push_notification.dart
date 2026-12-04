@@ -34,7 +34,11 @@ PushNotification? pushNotificationFromFcmData(Map<String, dynamic> data) {
     );
   } catch (e, s) {
     reportCaughtType('fcm payload parse', e, s);
-    return PushNotification(eventId: eventId, roomId: roomId, counts: counts);
+    return PushNotification(
+      eventId: EventId(eventId),
+      roomId: RoomId(roomId),
+      counts: counts,
+    );
   }
 }
 

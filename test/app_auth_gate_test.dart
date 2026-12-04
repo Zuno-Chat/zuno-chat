@@ -183,7 +183,7 @@ void main() {
     connection = StreamController<ConnectionStatus>();
 
     client = _IdleSyncClient()
-      ..userID = '@me:example.org'
+      ..userID = const UserId('@me:example.org')
       ..baseUri = Uri.parse('https://example.org')
       ..bearerToken = 'test-token';
     room = buildTestRoom(client);
@@ -194,7 +194,7 @@ void main() {
           ('@bob:example.org', 'Bob'),
           ('@me:example.org', 'Me'),
         ])
-          User(id, membership: 'join', displayName: name, room: room),
+          User(UserId(id), membership: 'join', displayName: name, room: room),
       ],
     );
   });
@@ -295,7 +295,7 @@ void main() {
       tester,
     ) async {
       final invite = Room(
-        id: '!invite:example.org',
+        id: const RoomId('!invite:example.org'),
         client: client,
         membership: Membership.invite,
       );
@@ -433,10 +433,10 @@ void main() {
   });
 
   group('pending ring', () {
-    RingingCallInfo ring(String roomId) => (
+    RingingCallInfo ring(RoomId roomId) => (
       roomId: roomId,
       callId: 'call1',
-      callerId: '@bob:example.org',
+      callerId: const UserId('@bob:example.org'),
       isVideo: false,
     );
 
@@ -464,7 +464,10 @@ void main() {
 
     testWidgets('a ring for a chat the app never learns of shows the chat '
         'list once its wait runs out', (tester) async {
-      await pumpApp(tester, pendingRing: ring('!gone:example.org'));
+      await pumpApp(
+        tester,
+        pendingRing: ring(const RoomId('!gone:example.org')),
+      );
       await tester.pump(const Duration(seconds: 11));
       await settle(tester);
 
@@ -474,7 +477,10 @@ void main() {
 
     testWidgets('a ring for a chat that arrives with the first sync still '
         'shows the ring screen', (tester) async {
-      await pumpApp(tester, pendingRing: ring('!late:example.org'));
+      await pumpApp(
+        tester,
+        pendingRing: ring(const RoomId('!late:example.org')),
+      );
       await tester.pump(const Duration(milliseconds: 500));
 
       client.rooms.add(buildTestRoom(client, id: '!late:example.org'));

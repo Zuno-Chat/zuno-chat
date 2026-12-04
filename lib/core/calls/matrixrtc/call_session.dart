@@ -73,7 +73,7 @@ const _maxKeyAge = Duration(minutes: 90);
 
 class CallSession {
   final Client client;
-  final String _roomId;
+  final RoomId _roomId;
   Room _room;
   bool _roomSeen;
   final String callId;
@@ -88,7 +88,7 @@ class CallSession {
     return _room = live;
   }
 
-  String get _myUserId => client.userID!;
+  UserId get _myUserId => client.userID!;
   String get _myDeviceId => client.deviceID!;
 
   CallEngine? _engine;
@@ -110,7 +110,7 @@ class CallSession {
 
   CallEndReason? endReason;
   CallFailure? failure;
-  String? removedBy;
+  UserId? removedBy;
 
   DateTime? _activeAt;
   Timer? _aloneTimer;
@@ -263,19 +263,19 @@ class CallSession {
       _engine?.participants.where((p) => p.isLocal).firstOrNull?.audioMuted ??
       false;
 
-  String? _mutedBy;
-  String? get mutedBy => _mutedBy;
+  UserId? _mutedBy;
+  UserId? get mutedBy => _mutedBy;
 
-  Future<void> setMicrophoneMuted(bool muted, {String? by}) async {
+  Future<void> setMicrophoneMuted(bool muted, {UserId? by}) async {
     _mutedBy = muted ? by : null;
     await engine.setMicrophoneMuted(muted);
     unawaited(refreshMembership());
   }
 
-  Future<void> mute(String userId) =>
+  Future<void> mute(UserId userId) =>
       muteInCall(room, callId: callId, userId: userId);
 
-  Future<void> remove(String userId) => removeFromCall(
+  Future<void> remove(UserId userId) => removeFromCall(
     room,
     callId: callId,
     userId: userId,
@@ -835,7 +835,7 @@ class CallSession {
     }
   }
 
-  void _endAsRemoved(String by) {
+  void _endAsRemoved(UserId by) {
     removedBy = by;
     endReason = CallEndReason.removed;
     unawaited(hangUp());

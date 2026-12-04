@@ -22,14 +22,14 @@ void main() {
   setUp(() {
     client = buildTestClient(userId: '@me:example.org');
     client.rooms.addAll([
-      Room(id: '!joined:example.org', client: client),
+      Room(id: RoomId('!joined:example.org'), client: client),
       Room(
-        id: '!invited:example.org',
+        id: RoomId('!invited:example.org'),
         membership: Membership.invite,
         client: client,
       ),
       Room(
-        id: '!asked:example.org',
+        id: RoomId('!asked:example.org'),
         membership: Membership.knock,
         client: client,
       ),

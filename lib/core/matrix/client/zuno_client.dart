@@ -68,7 +68,6 @@ class ZunoClient extends Client with TypedServerAnswers {
     return refresh;
   }
 
-  // FIXME: matrix SDK adds a sync loop per mid-request abortSync() (upstream).
   @override
   set backgroundSync(bool enabled) =>
       super.backgroundSync = enabled && syncCoordinator == null;

@@ -284,7 +284,9 @@ class MessageNotificationNotifier extends Notifier<void> {
     String eventId,
   ) async {
     if (_awaitingKeys.containsKey(eventId)) return false;
-    final event = await client.getRoomById(roomId)?.getEventById(eventId);
+    final event = await client
+        .getRoomById(RoomId(roomId))
+        ?.getEventById(EventId(eventId));
     if (event == null || !ref.mounted) return false;
     _awaitingKeys[eventId] = (roomId: roomId, floorPosted: true);
     if (isUndecryptableEvent(event)) {

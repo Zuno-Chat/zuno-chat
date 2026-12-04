@@ -35,7 +35,7 @@ bool _isReplacedEdit(Event event, Timeline timeline) {
       original.getDisplayEvent(timeline).eventId != event.eventId;
 }
 
-Future<String?> resendUnsent(Event event) async {
+Future<EventId?> resendUnsent(Event event) async {
   if (event.type == EventTypes.Message && !event.hasAttachment) {
     if (isAttachmentMessageType(event.messageType) &&
         !await hasUnsentFile(event)) {

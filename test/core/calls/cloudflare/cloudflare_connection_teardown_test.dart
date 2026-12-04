@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 
 import 'package:zuno/core/calls/media/call_media_engine.dart';
 import 'package:zuno/core/calls/models/call_engine_participant.dart';
@@ -10,7 +11,10 @@ import 'cloudflare_engine_harness.dart';
 CallMediaEngine _buildEngine() => buildCloudflareEngine().engine;
 
 void main() {
-  const remoteId = VoipParticipantId(userId: '@bob:example.org', deviceId: 'B');
+  const remoteId = VoipParticipantId(
+    userId: UserId('@bob:example.org'),
+    deviceId: 'B',
+  );
   const remoteFoci = {
     'sessionId': 'remote-session',
     'tracks': {'audio': 'audio'},

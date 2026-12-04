@@ -46,7 +46,7 @@ class _PendingRingPresenter extends NoopIncomingCallPresenter {
     String? caller,
     required String callerId,
     required bool isVideo,
-    required String roomId,
+    required RoomId roomId,
     required String callId,
     bool isGroupCall = false,
     Uint8List? avatarBytes,
@@ -60,7 +60,7 @@ class _PendingRingPresenter extends NoopIncomingCallPresenter {
 
   @override
   Future<void> cancelIncoming({
-    String? roomId,
+    RoomId? roomId,
     String? callId,
     RingEnd end = RingEnd.remoteEnded,
   }) async {}
@@ -235,7 +235,7 @@ void main() {
             IncomingCall(
               room: room,
               callId: 'call1',
-              callerId: '@bob:example.org',
+              callerId: UserId('@bob:example.org'),
               kind: CallKind.voice,
             ),
           )!;
@@ -318,7 +318,7 @@ void main() {
     IncomingCall bobsCall([String callId = 'call1']) => IncomingCall(
       room: room,
       callId: callId,
-      callerId: '@bob:example.org',
+      callerId: UserId('@bob:example.org'),
       kind: CallKind.voice,
     );
 

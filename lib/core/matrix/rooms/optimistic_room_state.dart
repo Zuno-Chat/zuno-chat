@@ -25,7 +25,7 @@ Future<void> applyOptimisticRoomState(
   String type,
   Map<String, Object?> content, {
   String stateKey = '',
-  String? eventId,
+  EventId? eventId,
 }) async {
   final client = room.client;
   final senderId = client.userID;
@@ -39,7 +39,7 @@ Future<void> applyOptimisticRoomState(
           content: content,
           senderId: senderId,
           stateKey: stateKey,
-          eventId: eventId ?? client.generateUniqueTransactionId(),
+          eventId: eventId ?? EventId(client.generateUniqueTransactionId()),
           originServerTs: clock.now(),
         ),
       ],
@@ -49,7 +49,7 @@ Future<void> applyOptimisticRoomState(
 
 Future<void> applyOptimisticMembership(
   Room room,
-  String userId,
+  UserId userId,
   Membership membership,
 ) => applyOptimisticRoomState(room, EventTypes.RoomMember, {
   ...?room.getState(EventTypes.RoomMember, userId)?.content,

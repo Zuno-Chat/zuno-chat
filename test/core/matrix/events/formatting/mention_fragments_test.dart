@@ -24,7 +24,7 @@ void main() {
       room,
       state: [
         User(
-          '@alice:example.org',
+          UserId('@alice:example.org'),
           membership: 'join',
           displayName: 'Alice Smith',
           room: room,

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:zuno/core/matrix/database/ephemeral_to_device.dart';
 import 'package:zuno/core/matrix/database/send_outbox.dart';
 import 'package:zuno/core/push/nse/session_exporter.dart';
@@ -61,7 +62,7 @@ void main() {
     await database.storeFile(thumbnail('txn1'), bytes, 0);
     await database.storeFile(file('txn2'), bytes, 0);
 
-    await database.removeEvent('txn1', '!room:example.org');
+    await database.removeEvent(EventId('txn1'), RoomId('!room:example.org'));
 
     expect(database.removed, ['txn1']);
     expect(await database.getFile(file('txn1')), isNull);

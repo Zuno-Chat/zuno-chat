@@ -127,7 +127,7 @@ void main() {
     IncomingCall ringing(String callId) => IncomingCall(
       room: room,
       callId: callId,
-      callerId: '@bob:example.org',
+      callerId: UserId('@bob:example.org'),
       kind: CallKind.video,
     );
 

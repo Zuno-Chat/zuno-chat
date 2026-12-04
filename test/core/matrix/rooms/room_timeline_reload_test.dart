@@ -16,7 +16,7 @@ class _RoomStore extends StoredEventsFakeDatabaseApi {
   final idleAtDelete = <bool>[];
 
   @override
-  Future<void> deleteTimelineForRoom(String roomId) async {
+  Future<void> deleteTimelineForRoom(RoomId roomId) async {
     idleAtDelete.add(idle());
     deletes++;
     events = [];
@@ -31,7 +31,7 @@ class _RoomStore extends StoredEventsFakeDatabaseApi {
 
   @override
   Future<void> storeRoomUpdate(
-    String roomId,
+    RoomId roomId,
     SyncRoomUpdate roomUpdate,
     Event? lastEvent,
     Client client,
@@ -44,7 +44,7 @@ class _RoomStore extends StoredEventsFakeDatabaseApi {
 
   @override
   Future<void> storeEventUpdate(
-    String roomId,
+    RoomId roomId,
     StrippedStateEvent event,
     EventUpdateType type,
     Client client,
@@ -119,8 +119,11 @@ void main() {
     );
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'token';
-    room = Room(id: '!room:example.org', client: client, prev_batch: 't_stale')
-      ..partial = false;
+    room = Room(
+      id: RoomId('!room:example.org'),
+      client: client,
+      prev_batch: 't_stale',
+    )..partial = false;
     client.rooms.add(room);
     db.events = [
       buildTestEvent(

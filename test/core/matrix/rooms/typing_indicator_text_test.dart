@@ -13,7 +13,8 @@ void main() {
     room = buildTestRoom(buildTestClient());
   });
 
-  User user(String id, String name) => User(id, displayName: name, room: room);
+  User user(String id, String name) =>
+      User(UserId(id), displayName: name, room: room);
 
   test('null when nobody is typing', () {
     expect(typingIndicatorText(englishLocalizations, []), isNull);

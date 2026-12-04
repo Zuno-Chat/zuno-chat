@@ -30,9 +30,9 @@ void main() {
             '!other:example.org': JoinedRoomUpdate(
               state: [
                 MatrixEvent(
-                  eventId: r'$name',
+                  eventId: const EventId(r'$name'),
                   type: EventTypes.RoomName,
-                  senderId: '@bob:example.org',
+                  senderId: const UserId('@bob:example.org'),
                   originServerTs: DateTime(2026, 9, 20),
                   stateKey: '',
                   content: const {'name': 'Elsewhere'},
@@ -44,9 +44,9 @@ void main() {
               timeline: TimelineUpdate(
                 events: [
                   MatrixEvent(
-                    eventId: r'$m2',
+                    eventId: const EventId(r'$m2'),
                     type: EventTypes.Message,
-                    senderId: '@bob:example.org',
+                    senderId: const UserId('@bob:example.org'),
                     originServerTs: DateTime(2026, 9, 20, 12, 1),
                     content: const {'msgtype': 'm.text', 'body': 'later'},
                   ),

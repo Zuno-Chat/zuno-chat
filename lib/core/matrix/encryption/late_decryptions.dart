@@ -4,7 +4,6 @@ import 'package:clock/clock.dart';
 import 'package:matrix/matrix.dart';
 
 import '../../errors/best_effort.dart';
-import '../events/redactions.dart';
 import 'decrypt_again.dart';
 import 'undecryptable_event.dart';
 
@@ -63,7 +62,7 @@ class LateDecryptions {
   void _onTimelineEvent(Event event) {
     _timeline.add(event);
     if (event.type == EventTypes.Redaction) {
-      if (redactionTarget(event) case final target?) _forget(target);
+      if (event.redacts case final target?) _forget(target);
       return;
     }
     _lock(event, onTimeline: true);

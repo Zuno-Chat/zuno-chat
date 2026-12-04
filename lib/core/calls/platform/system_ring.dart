@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:matrix/matrix.dart' show RoomId;
 
-typedef SystemRingingCall = ({String roomId, String callId});
+typedef SystemRingingCall = ({RoomId roomId, String callId});
 
 class SystemRing {
   SystemRing._();
@@ -15,7 +16,7 @@ class SystemRing {
 
   ValueListenable<SystemRingingCall?> get ringing => _ringing;
 
-  void set({required String roomId, required String callId}) {
+  void set({required RoomId roomId, required String callId}) {
     _expiry?.cancel();
     _expiry = Timer(lifetime, () => clear(callId));
     _ringing.value = (roomId: roomId, callId: callId);

@@ -138,7 +138,7 @@ Map<String, Object?> livePositionContent({
   'ts': position.at.millisecondsSinceEpoch,
 };
 
-({String roomId, String shareId, LivePosition position})? parseLivePosition(
+({RoomId roomId, String shareId, LivePosition position})? parseLivePosition(
   Map<String, Object?> content,
 ) {
   final roomId = _id(content['room_id']);
@@ -152,7 +152,7 @@ Map<String, Object?> livePositionContent({
     return null;
   }
   return (
-    roomId: roomId,
+    roomId: RoomId(roomId),
     shareId: shareId,
     position: LivePosition(geo: geo, at: at),
   );
@@ -164,14 +164,14 @@ Map<String, Object?> liveWatchContent({
   required bool active,
 }) => {'room_id': roomId, 'share_id': shareId, 'active': active};
 
-({String roomId, String shareId, bool active})? parseLiveWatch(
+({RoomId roomId, String shareId, bool active})? parseLiveWatch(
   Map<String, Object?> content,
 ) {
   final roomId = _id(content['room_id']);
   final shareId = _id(content['share_id']);
   final active = content['active'];
   if (roomId == null || shareId == null || active is! bool) return null;
-  return (roomId: roomId, shareId: shareId, active: active);
+  return (roomId: RoomId(roomId), shareId: shareId, active: active);
 }
 
 String newLiveShareId([Random? random]) {

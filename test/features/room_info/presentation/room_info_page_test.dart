@@ -98,7 +98,7 @@ void main() {
         return notAMemberAnswer(request) ?? http.Response('{}', 200);
       }),
     );
-    client.userID = '@me:example.org';
+    client.userID = const UserId('@me:example.org');
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
     room = buildTestRoom(client);
@@ -118,7 +118,7 @@ void main() {
   });
 
   User member(String id, String name, {String membership = 'join'}) =>
-      User(id, membership: membership, displayName: name, room: room);
+      User(UserId(id), membership: membership, displayName: name, room: room);
 
   Future<void> setLevels(Map<String, int> users) =>
       setPowerLevels(room, {'users': users}, senderId: '@owner:example.org');
@@ -864,7 +864,13 @@ void main() {
 
       await syncRoom(
         room,
-        state: [User('@ann:example.org', membership: 'leave', room: room)],
+        state: [
+          User(
+            const UserId('@ann:example.org'),
+            membership: 'leave',
+            room: room,
+          ),
+        ],
       );
       await pumpPage(tester, onStartCall: (_) {});
       expect(find.byTooltip('Voice call'), findsNothing);

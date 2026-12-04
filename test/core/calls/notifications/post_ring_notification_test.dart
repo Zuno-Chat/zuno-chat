@@ -46,7 +46,7 @@ void main() {
   }) => IncomingCall(
     room: room,
     callId: callId,
-    callerId: '@bob:example.org',
+    callerId: UserId('@bob:example.org'),
     kind: kind,
   );
 
@@ -57,7 +57,7 @@ void main() {
     room,
     state: [
       User(
-        '@bob:example.org',
+        UserId('@bob:example.org'),
         membership: 'join',
         displayName: displayName,
         avatarUrl: avatarUrl,
@@ -154,7 +154,7 @@ void main() {
       IncomingCall(
         room: room,
         callId: 'call1',
-        callerId: '@bob:example.org',
+        callerId: UserId('@bob:example.org'),
         kind: CallKind.voice,
         ringFor: const Duration(seconds: 20),
       ),
@@ -364,7 +364,7 @@ class _ScriptedPresenter extends NoopIncomingCallPresenter {
     String? caller,
     required String callerId,
     required bool isVideo,
-    required String roomId,
+    required RoomId roomId,
     required String callId,
     bool isGroupCall = false,
     Uint8List? avatarBytes,
@@ -377,7 +377,7 @@ class _ScriptedPresenter extends NoopIncomingCallPresenter {
 
   @override
   Future<void> cancelIncoming({
-    String? roomId,
+    RoomId? roomId,
     String? callId,
     RingEnd end = RingEnd.remoteEnded,
   }) async => cancelled.add(callId);

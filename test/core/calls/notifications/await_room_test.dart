@@ -17,7 +17,7 @@ void main() {
 
     fakeAsync((async) {
       Room? found;
-      awaitRoom(client, '!room:example.org').then((r) => found = r);
+      awaitRoom(client, RoomId('!room:example.org')).then((r) => found = r);
       async.flushMicrotasks();
       expect(found, same(room));
     });
@@ -28,7 +28,7 @@ void main() {
       Object? found = 'unset';
       awaitRoom(
         client,
-        '!missing:example.org',
+        RoomId('!missing:example.org'),
         timeout: const Duration(seconds: 2),
       ).then((r) => found = r);
 
@@ -44,7 +44,7 @@ void main() {
       var completed = false;
       awaitRoom(
         client,
-        '!late:example.org',
+        RoomId('!late:example.org'),
         timeout: const Duration(seconds: 2),
       ).then((r) {
         found = r;

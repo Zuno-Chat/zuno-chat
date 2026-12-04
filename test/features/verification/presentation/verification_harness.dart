@@ -30,7 +30,7 @@ List<KeyVerificationEmoji> testEmojis() =>
 
 class FakeKeyVerification extends Fake implements KeyVerification {
   FakeKeyVerification({
-    this.userId = '@bob:example.org',
+    this.userId = const UserId('@bob:example.org'),
     this.state = KeyVerificationState.waitingAccept,
     this.possibleMethods = const [EventTypes.Sas],
     List<int>? qrBytes,
@@ -45,7 +45,7 @@ class FakeKeyVerification extends Fake implements KeyVerification {
   Completer<void>? sendGate;
 
   @override
-  final String userId;
+  final UserId userId;
 
   @override
   KeyVerificationState state;
@@ -148,7 +148,7 @@ class FakeDeviceKeysList extends DeviceKeysList {
 }
 
 FakeDeviceKeysList fakeDeviceKeysOf(Client client, String userId) =>
-    client.userDeviceKeys[userId] = FakeDeviceKeysList(userId, client);
+    client.userDeviceKeys[userId] = FakeDeviceKeysList(UserId(userId), client);
 
 class FakeScannerPlatform extends MobileScannerPlatform {
   final barcodes = StreamController<BarcodeCapture?>.broadcast();

@@ -103,7 +103,7 @@ class ChatRowData {
 
 ChatRowData chatRowDataFor(
   Room room, {
-  required Map<String, int> unreadCorrections,
+  required Map<RoomId, int> unreadCorrections,
   required DateTime now,
   required DateLabels labels,
 }) {

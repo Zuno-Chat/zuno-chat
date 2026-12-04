@@ -190,7 +190,7 @@ typedef PermissionGroup = ({
 RoomPermission _catalogEntry(String id) =>
     roomPermissions.firstWhere((permission) => permission.id == id);
 
-bool hasRoomPermission(Room room, String userId, String permissionId) {
+bool hasRoomPermission(Room room, UserId userId, String permissionId) {
   final content =
       room.getState(EventTypes.RoomPowerLevels)?.content ??
       const <String, Object?>{};

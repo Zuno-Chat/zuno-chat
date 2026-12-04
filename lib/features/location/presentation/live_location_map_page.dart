@@ -438,7 +438,7 @@ class _WaitingForLocation extends StatelessWidget {
 
 class _PersonMarker extends StatelessWidget {
   final Room room;
-  final String userId;
+  final UserId userId;
   final bool fresh;
   final bool refreshing;
 

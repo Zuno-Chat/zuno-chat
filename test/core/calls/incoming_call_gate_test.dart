@@ -91,7 +91,7 @@ void main() {
 
   IncomingCall callFrom(
     String callId, {
-    String callerId = '@carol:example.org',
+    UserId callerId = const UserId('@carol:example.org'),
     Room? inRoom,
   }) => IncomingCall(
     room: inRoom ?? room,
@@ -260,9 +260,9 @@ void main() {
           tester,
           container,
           IncomingCall(
-            room: Room(id: '!unknown:example.org', client: client),
+            room: Room(id: RoomId('!unknown:example.org'), client: client),
             callId: 'call2',
-            callerId: '@carol:example.org',
+            callerId: UserId('@carol:example.org'),
             kind: CallKind.voice,
             roomName: 'Book club',
             callerName: 'Carol Danvers',

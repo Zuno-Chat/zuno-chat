@@ -27,7 +27,7 @@ class ChatListView extends StatefulWidget {
   final HomeLayout layout;
   final HomeTab section;
   final bool loading;
-  final Map<String, int> unreadCorrections;
+  final Map<RoomId, int> unreadCorrections;
   final void Function(Room room) onOpen;
   final void Function(Room room) onActions;
 

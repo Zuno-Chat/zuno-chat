@@ -98,7 +98,7 @@ void main() {
       deviceId: 'PHONE',
       database: database,
     )..homeserver = Uri.parse('https://zuno.im');
-    room = Room(id: '!r:zuno.im', client: client);
+    room = Room(id: RoomId('!r:zuno.im'), client: client);
     await syncRoom(
       room,
       state: [

@@ -7,7 +7,7 @@ const mentionRuleIds = [
   '.m.rule.is_room_mention',
   '.m.rule.roomnotif',
 ];
-const _anyMember = '@zuno.any.member:invalid';
+const _anyMember = UserId('@zuno.any.member:invalid');
 
 Map<String, Object?> mentionSpecOf(
   PushRuleSet? rules, {
@@ -47,9 +47,9 @@ List<String> roomNotifiers(Room room) {
       room
           .getState(EventTypes.RoomPowerLevels)
           ?.content
-          .tryGetMap<String, Object?>('users')
+          .tryGetMap<UserId, Object?>('users')
           ?.keys ??
-      const <String>[];
+      const <UserId>[];
   return {
     ...room.creatorUserIds,
     ...listed,

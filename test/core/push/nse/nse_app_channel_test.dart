@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 
 import 'package:zuno/core/push/nse/nse_app_channel.dart';
 import 'package:zuno/core/push/nse/opaque_thread_ids.dart';
@@ -172,7 +173,10 @@ void main() {
       expect(await ids.tokenFor('!a'), 'tok-!a');
       expect(await ids.tokenFor('!a'), 'tok-!a');
       expect(await ids.tokensFor(['!a', '!b']), ['tok-!a', 'tok-!b']);
-      expect(await ids.roomFor('tok-!c', ['!a', '!b', '!c']), '!c');
+      expect(
+        await ids.roomFor('tok-!c', [RoomId('!a'), RoomId('!b'), RoomId('!c')]),
+        '!c',
+      );
       expect(asked, ['!a', '!b', '!c']);
     });
 
@@ -186,7 +190,7 @@ void main() {
         },
       );
 
-      expect(await ids.roomFor('tok-!b', rooms.map((id) => id)), '!b');
+      expect(await ids.roomFor('tok-!b', rooms.map(RoomId.new)), '!b');
     });
 
     test('an unknown token or an unanswered room maps to nothing', () async {
@@ -194,7 +198,7 @@ void main() {
 
       expect(await ids.tokenFor('!a'), isNull);
       expect(await ids.tokensFor(['!a']), isEmpty);
-      expect(await ids.roomFor('tok', ['!a']), isNull);
+      expect(await ids.roomFor('tok', [RoomId('!a')]), isNull);
     });
   });
 
@@ -205,7 +209,7 @@ void main() {
       expect(
         await roomIdToOpen(
           't:tok-!b',
-          ['!a', '!b'],
+          [RoomId('!a'), RoomId('!b')],
           opaque: true,
           threadIds: ids,
         ),
@@ -217,15 +221,30 @@ void main() {
       'a room id passes through, and a token for no room opens nothing',
       () async {
         expect(
-          await roomIdToOpen('!a', ['!a'], opaque: true, threadIds: ids),
+          await roomIdToOpen(
+            '!a',
+            [RoomId('!a')],
+            opaque: true,
+            threadIds: ids,
+          ),
           '!a',
         );
         expect(
-          await roomIdToOpen('t:tok-!z', ['!a'], opaque: true, threadIds: ids),
+          await roomIdToOpen(
+            't:tok-!z',
+            [RoomId('!a')],
+            opaque: true,
+            threadIds: ids,
+          ),
           isNull,
         );
         expect(
-          await roomIdToOpen('t:x', ['!a'], opaque: false, threadIds: ids),
+          await roomIdToOpen(
+            't:x',
+            [RoomId('!a')],
+            opaque: false,
+            threadIds: ids,
+          ),
           't:x',
         );
       },

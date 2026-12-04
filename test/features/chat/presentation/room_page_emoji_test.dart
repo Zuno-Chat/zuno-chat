@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:zuno/core/navigation/chat_route.dart';
 import 'package:zuno/core/platform/platform_capabilities.dart';
 import 'package:zuno/features/chat/presentation/message_composer.dart';
@@ -464,7 +465,9 @@ void main() {
         navigator.push(
           MaterialPageRoute<void>(
             builder: (_) => RoomPage(
-              room: harness.client.getRoomById('!other:example.org')!,
+              room: harness.client.getRoomById(
+                const RoomId('!other:example.org'),
+              )!,
             ),
           ),
         ),

@@ -38,13 +38,14 @@ Future<_MessageClient> _messageClient({
   String? avatarUrl,
   http.Client? httpClient,
 }) async {
-  final client = _MessageClient(httpClient: httpClient)..userID = '@me:x';
+  final client = _MessageClient(httpClient: httpClient)
+    ..userID = UserId('@me:x');
   final room = client.room = buildTestRoom(client);
   await syncRoom(
     room,
     state: [
       User(
-        '@a:x',
+        UserId('@a:x'),
         membership: 'join',
         displayName: 'Alice',
         avatarUrl: avatarUrl,
@@ -77,15 +78,17 @@ PushTestClient _lockedClient({
   String userId = '@me:x',
   String senderId = '@a:x',
 }) {
-  final client = _SyncingClient()..userID = userId;
+  final client = _SyncingClient()..userID = UserId(userId);
   final room = buildTestRoom(client);
   client.pushedEvent = (notification) =>
       lockedTestEvent(room, eventId: notification.eventId!, senderId: senderId);
   return client;
 }
 
-PushNotification _push({String eventId = '\$abc'}) =>
-    PushNotification(eventId: eventId, roomId: '!room:example.org');
+PushNotification _push({String eventId = '\$abc'}) => PushNotification(
+  eventId: EventId(eventId),
+  roomId: RoomId('!room:example.org'),
+);
 
 HeadlessPushRunner _recordingRunner(
   List<PushTestClient> built, {

@@ -481,7 +481,7 @@ void main() {
             type: EventTypes.Redaction,
             originServerTs: DateTime(2026, 9, 20, 12, 7),
             content: {'redacts': r'$mine'},
-          )..redacts = r'$mine',
+          )..redacts = const EventId(r'$mine'),
         );
         await harness.settle(tester);
         await comeBackOnline(tester);

@@ -184,7 +184,7 @@ class _RoomListPageState extends ConsumerState<RoomListPage> {
   }
 
   Future<void> _createAndOpen(
-    Future<String> Function() action, {
+    Future<RoomId> Function() action, {
     @displayText required String failed,
   }) async {
     final messenger = ScaffoldMessenger.of(context);

@@ -117,9 +117,9 @@ void main() {
 
     test('null for redacted, edits and unsent media', () {
       final redacted = Event(
-        eventId: r'$gone',
+        eventId: EventId(r'$gone'),
         type: EventTypes.Message,
-        senderId: '@a:example.org',
+        senderId: UserId('@a:example.org'),
         originServerTs: clock.now(),
         content: {},
         room: room,
@@ -449,9 +449,9 @@ void main() {
     test('drops a redacted item', () async {
       client.onTimelineEvent.add(
         Event(
-          eventId: r'$r',
+          eventId: EventId(r'$r'),
           type: EventTypes.Redaction,
-          senderId: '@a:example.org',
+          senderId: UserId('@a:example.org'),
           originServerTs: clock.now(),
           content: {'redacts': r'$old'},
           room: room,
@@ -468,9 +468,9 @@ void main() {
 
       client.onTimelineEvent.add(
         Event(
-          eventId: r'$r',
+          eventId: EventId(r'$r'),
           type: EventTypes.Redaction,
-          senderId: '@a:example.org',
+          senderId: UserId('@a:example.org'),
           originServerTs: clock.now(),
           content: {'redacts': r'$elsewhere'},
           room: room,
@@ -485,7 +485,8 @@ void main() {
 
     test('a photo whose key arrives late joins in date order', () async {
       final decryption = FakeRoomDecryption();
-      client = DecryptingTestClient(decryption)..userID = '@me:example.org';
+      client = DecryptingTestClient(decryption)
+        ..userID = UserId('@me:example.org');
       room = buildTestRoom(client);
       final late = RoomMediaFeed(
         room,

@@ -12,7 +12,7 @@ import '../reply_target_cache.dart';
 
 class ReplyQuote extends StatefulWidget {
   final Timeline timeline;
-  final String eventId;
+  final EventId eventId;
   final Event? target;
   final ReplyTargetCache cache;
   final bool own;

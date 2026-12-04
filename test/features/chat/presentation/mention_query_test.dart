@@ -62,18 +62,18 @@ void main() {
     final room = buildTestRoom(client);
     final members = [
       User(
-        '@bob:example.org',
+        const UserId('@bob:example.org'),
         membership: 'join',
         displayName: 'Bobby',
         room: room,
       ),
       User(
-        '@alice:example.org',
+        const UserId('@alice:example.org'),
         membership: 'join',
         displayName: 'Alice',
         room: room,
       ),
-      User('@carol:example.org', membership: 'join', room: room),
+      User(const UserId('@carol:example.org'), membership: 'join', room: room),
     ];
 
     test('an empty query lists everyone by name', () {
@@ -100,7 +100,7 @@ void main() {
       final many = [
         for (var i = 0; i < 40; i++)
           User(
-            '@u$i:example.org',
+            UserId('@u$i:example.org'),
             membership: 'join',
             displayName: 'User $i',
             room: room,
@@ -151,7 +151,7 @@ void main() {
       expect(
         mentionInsertText(
           User(
-            '@alice:example.org',
+            const UserId('@alice:example.org'),
             membership: 'join',
             displayName: 'Alice',
             room: room,
@@ -162,7 +162,7 @@ void main() {
       expect(
         mentionInsertText(
           User(
-            '@alice:example.org',
+            const UserId('@alice:example.org'),
             membership: 'join',
             displayName: 'Alice Smith',
             room: room,
@@ -175,7 +175,11 @@ void main() {
     test('falls back to the username without a display name', () {
       expect(
         mentionInsertText(
-          User('@alice:example.org', membership: 'join', room: room),
+          User(
+            const UserId('@alice:example.org'),
+            membership: 'join',
+            room: room,
+          ),
         ),
         '@alice',
       );

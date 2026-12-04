@@ -61,7 +61,7 @@ void main() {
     String membership = 'join',
   }) async {
     final user = User(
-      id,
+      UserId(id),
       membership: membership,
       displayName: name,
       room: room,

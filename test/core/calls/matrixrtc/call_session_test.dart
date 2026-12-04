@@ -44,10 +44,10 @@ import '../../../helpers/platform_capabilities.dart';
 import '../../../helpers/send_recording_room.dart';
 import '../../../helpers/to_device_recording_client.dart';
 
-const _me = '@me:example.org';
-const _bob = '@bob:example.org';
-const _carol = '@carol:example.org';
-const _caller = '@caller:example.org';
+const _me = UserId('@me:example.org');
+const _bob = UserId('@bob:example.org');
+const _carol = UserId('@carol:example.org');
+const _caller = UserId('@caller:example.org');
 const _mallory = '@mallory:example.org';
 const _encryptedFoci = {'encrypted': true};
 const _callerDevice = VoipParticipantId(userId: _caller, deviceId: 'CALLERDEV');
@@ -71,7 +71,7 @@ class _PublishCountingClient extends Client {
   Object? refusal;
 
   @override
-  String? get deviceID => 'TESTDEVICE';
+  DeviceId? get deviceID => const DeviceId('TESTDEVICE');
 
   @override
   Future<String> setRoomStateWithKey(
@@ -219,7 +219,9 @@ void main() {
 
   Future<void> joinMembers(Room r, List<String> userIds) => syncRoom(
     r,
-    state: [for (final id in userIds) User(id, membership: 'join', room: r)],
+    state: [
+      for (final id in userIds) User(UserId(id), membership: 'join', room: r),
+    ],
   );
 
   Event declineFrom(Room r, String senderId, String callId) => buildTestEvent(
@@ -264,7 +266,7 @@ void main() {
     String callId = 'call1',
     SenderKey? key,
   }) => ToDeviceEvent(
-    sender: sender,
+    sender: UserId(sender),
     type: callSenderKeyEventType,
     content: buildSenderKeyContent(
       callId: callId,
@@ -278,7 +280,7 @@ void main() {
     String deviceId, {
     bool encrypted = true,
   }) => ToDeviceEvent(
-    sender: sender,
+    sender: UserId(sender),
     type: EventTypes.Dummy,
     content: const {},
     encryptedContent: encrypted

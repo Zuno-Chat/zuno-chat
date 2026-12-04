@@ -1,4 +1,5 @@
 import 'package:matrix/encryption/utils/stored_inbound_group_session.dart';
+import 'package:matrix/matrix.dart' show RoomId;
 import 'package:zuno/core/push/nse/session_exporter.dart';
 
 import 'fake_matrix.dart';
@@ -16,7 +17,7 @@ class SessionStoreFakeDatabaseApi extends FakeDatabaseApi {
     String senderKey = 'curve-a',
     String content = '{}',
   }) => sessions[sessionId] = StoredInboundGroupSession(
-    roomId: roomId,
+    roomId: RoomId(roomId),
     sessionId: sessionId,
     pickle: 'pickle-$sessionId',
     content: content,
@@ -28,7 +29,7 @@ class SessionStoreFakeDatabaseApi extends FakeDatabaseApi {
 
   @override
   Future<StoredInboundGroupSession?> getInboundGroupSession(
-    String roomId,
+    RoomId roomId,
     String sessionId,
   ) async {
     if (failReads) throw StateError('unreadable');
@@ -42,7 +43,7 @@ class SessionStoreFakeDatabaseApi extends FakeDatabaseApi {
 
   @override
   Future<void> storeInboundGroupSession(
-    String roomId,
+    RoomId roomId,
     String sessionId,
     String pickle,
     String content,
@@ -64,7 +65,7 @@ class SessionStoreFakeDatabaseApi extends FakeDatabaseApi {
   @override
   Future<void> updateInboundGroupSessionIndexes(
     String indexes,
-    String roomId,
+    RoomId roomId,
     String sessionId,
   ) async {
     if (failWrites) throw StateError('disk full');

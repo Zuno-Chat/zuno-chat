@@ -51,7 +51,7 @@ void main() {
       name: 'Bob',
       callerId: '@bob:example.org',
       isVideo: false,
-      roomId: '!room:example.org',
+      roomId: RoomId('!room:example.org'),
       callId: callId,
     );
   }
@@ -161,7 +161,10 @@ void main() {
     expect(LocalNotifications.instance.stillHoldsDeclinePort(), isTrue);
 
     LocalNotifications.instance.onHeadlessDeclineForTest(
-      const HeadlessCallDecline(roomId: '!room:example.org', callId: 'call1'),
+      const HeadlessCallDecline(
+        roomId: RoomId('!room:example.org'),
+        callId: 'call1',
+      ),
     );
     await time.settle();
 
@@ -233,7 +236,7 @@ void main() {
     sender.listen(replies.add);
     LocalNotifications.instance.onHeadlessDeclineForTest(
       HeadlessCallDecline(
-        roomId: '!room:example.org',
+        roomId: RoomId('!room:example.org'),
         callId: 'call1',
         route: LiveRouteMessage.from({'replyTo': sender.sendPort}),
       ),
@@ -254,7 +257,10 @@ void main() {
       callStyle.ringing = null;
       await meanwhile?.call();
       LocalNotifications.instance.onHeadlessDeclineForTest(
-        HeadlessCallDecline(roomId: '!room:example.org', callId: callId),
+        HeadlessCallDecline(
+          roomId: RoomId('!room:example.org'),
+          callId: callId,
+        ),
       );
       await hold.timeout(const Duration(seconds: 3));
     }
@@ -342,9 +348,9 @@ void main() {
 }
 
 const RingingCallInfo _bobRinging = (
-  roomId: '!room:example.org',
+  roomId: RoomId('!room:example.org'),
   callId: 'call1',
-  callerId: '@bob:example.org',
+  callerId: UserId('@bob:example.org'),
   isVideo: false,
 );
 
@@ -361,7 +367,7 @@ class _ScriptedPresenter extends NoopIncomingCallPresenter {
     String? caller,
     required String callerId,
     required bool isVideo,
-    required String roomId,
+    required RoomId roomId,
     required String callId,
     bool isGroupCall = false,
     Uint8List? avatarBytes,
@@ -371,7 +377,7 @@ class _ScriptedPresenter extends NoopIncomingCallPresenter {
     ringing = (
       roomId: roomId,
       callId: callId,
-      callerId: callerId,
+      callerId: UserId(callerId),
       isVideo: isVideo,
     );
     return RingOutcome.shown;
@@ -379,7 +385,7 @@ class _ScriptedPresenter extends NoopIncomingCallPresenter {
 
   @override
   Future<void> cancelIncoming({
-    String? roomId,
+    RoomId? roomId,
     String? callId,
     RingEnd end = RingEnd.remoteEnded,
   }) async {

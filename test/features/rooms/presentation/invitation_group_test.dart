@@ -39,7 +39,7 @@ void main() {
         return http.Response('{"room_id":"!room:example.org"}', 200);
       }),
     );
-    client.userID = '@me:example.org';
+    client.userID = const UserId('@me:example.org');
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
   });
@@ -58,19 +58,24 @@ void main() {
         if (inviter != null) ...[
           StrippedStateEvent(
             type: EventTypes.RoomMember,
-            senderId: inviter,
+            senderId: UserId(inviter),
             stateKey: '@me:example.org',
             content: {
               'membership': 'invite',
               'is_direct': ?(direct ? true : null),
             },
           ),
-          User(inviter, membership: 'join', displayName: 'Bob', room: room),
+          User(
+            UserId(inviter),
+            membership: 'join',
+            displayName: 'Bob',
+            room: room,
+          ),
         ],
         if (name != null)
           StrippedStateEvent(
             type: EventTypes.RoomName,
-            senderId: inviter ?? '@x:example.org',
+            senderId: UserId(inviter ?? '@x:example.org'),
             stateKey: '',
             content: {'name': name},
           ),
@@ -151,7 +156,7 @@ void main() {
       state: [
         StrippedStateEvent(
           type: EventTypes.RoomCreate,
-          senderId: '@bob:example.org',
+          senderId: const UserId('@bob:example.org'),
           stateKey: '',
           content: {'type': 'm.space'},
         ),
@@ -217,7 +222,7 @@ void main() {
       state: [
         StrippedStateEvent(
           type: EventTypes.RoomName,
-          senderId: '@bob:example.org',
+          senderId: const UserId('@bob:example.org'),
           stateKey: '',
           content: {'name': 'Reading circle'},
         ),

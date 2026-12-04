@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' show KeyDerivationAlgorithm;
+import 'package:matrix/matrix.dart';
 import 'package:zuno/core/calls/media/call_encryption.dart';
 import 'package:zuno/core/calls/models/voip_participant_id.dart';
 
@@ -11,8 +12,11 @@ import '../../../helpers/fake_webrtc.dart';
 void main() {
   final key = Uint8List.fromList(List.filled(16, 7));
   final otherKey = Uint8List.fromList(List.filled(16, 9));
-  const bob = VoipParticipantId(userId: '@bob:hs', deviceId: 'BOB');
-  const carol = VoipParticipantId(userId: '@carol:hs', deviceId: 'CAROL');
+  const bob = VoipParticipantId(userId: UserId('@bob:hs'), deviceId: 'BOB');
+  const carol = VoipParticipantId(
+    userId: UserId('@carol:hs'),
+    deviceId: 'CAROL',
+  );
   late List<String> journal;
   late FakeFrameCryptorFactory factory;
   late CallEncryption encryption;

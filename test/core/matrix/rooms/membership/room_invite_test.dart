@@ -17,6 +17,10 @@ class _MemberDatabase extends TimelineCapableFakeDatabaseApi {
       members[userId]?.call(room);
 }
 
+const _bob = UserId('@bob:example.org');
+
+const _me = UserId('@me:example.org');
+
 void main() {
   late Client client;
   late Room room;
@@ -55,7 +59,7 @@ void main() {
       await syncRoom(
         room,
         state: [
-          User('@me:example.org', membership: 'join', room: room),
+          User(_me, membership: 'join', room: room),
           invite(
             '@bob:example.org',
             displayName: 'Bob Bobson',
@@ -109,13 +113,8 @@ void main() {
     await syncRoom(
       room,
       state: [
-        User('@me:example.org', membership: 'join', room: room),
-        User(
-          '@bob:example.org',
-          membership: 'join',
-          displayName: 'Bob',
-          room: room,
-        ),
+        User(_me, membership: 'join', room: room),
+        User(_bob, membership: 'join', displayName: 'Bob', room: room),
       ],
     );
 
@@ -130,13 +129,8 @@ void main() {
     await syncRoom(
       room,
       state: [
-        User('@me:example.org', membership: 'join', room: room),
-        User(
-          '@bob:example.org',
-          membership: 'join',
-          displayName: 'Bob',
-          room: room,
-        ),
+        User(_me, membership: 'join', room: room),
+        User(_bob, membership: 'join', displayName: 'Bob', room: room),
         invite('@carol:example.org'),
       ],
     );
@@ -147,7 +141,7 @@ void main() {
   test('an ordinary chat with nobody invited is not pending', () async {
     await syncRoom(
       room,
-      state: [User('@me:example.org', membership: 'join', room: room)],
+      state: [User(_me, membership: 'join', room: room)],
     );
 
     expect(isAwaitingInviteAcceptance(room), isFalse);
@@ -166,7 +160,7 @@ void main() {
         state: [
           invite('@me:example.org', senderId: '@alice:example.org'),
           User(
-            '@alice:example.org',
+            UserId('@alice:example.org'),
             membership: 'join',
             displayName: 'Alice',
             room: room,
@@ -227,7 +221,7 @@ void main() {
   group('restored from disk, with no member state loaded', () {
     setUp(() {
       room = Room(
-        id: '!room:example.org',
+        id: RoomId('!room:example.org'),
         client: client,
         membership: Membership.invite,
         summary: RoomSummary.fromJson({
@@ -242,10 +236,16 @@ void main() {
       expect(inviterId(room), '@alice:example.org');
     });
 
+    test('skips us among the summary heroes', () {
+      room.summary.mHeroes = ['@me:example.org', '@alice:example.org'];
+
+      expect(inviterId(room), '@alice:example.org');
+    });
+
     test('reads a profile-substituted member event as not loaded', () async {
       await syncRoom(
         room,
-        state: [User('@me:example.org', membership: 'invite', room: room)],
+        state: [User(_me, membership: 'invite', room: room)],
       );
 
       expect(ownInviteMember(room), isNull);
@@ -259,13 +259,13 @@ void main() {
         client.database = _MemberDatabase({
           '@me:example.org': (r) => User.fromState(
             stateKey: '@me:example.org',
-            senderId: '@alice:example.org',
+            senderId: UserId('@alice:example.org'),
             typeKey: EventTypes.RoomMember,
             content: {'membership': 'invite', 'is_direct': true},
             room: r,
           ),
           '@alice:example.org': (r) =>
-              User('@alice:example.org', displayName: 'Alice', room: r),
+              User(UserId('@alice:example.org'), displayName: 'Alice', room: r),
         });
 
         await loadInviteMembers(room);
@@ -274,7 +274,7 @@ void main() {
         expect(isDirectInvite(room), isTrue);
         expect(
           room
-              .unsafeGetUserFromMemoryOrFallback('@alice:example.org')
+              .unsafeGetUserFromMemoryOrFallback(UserId('@alice:example.org'))
               .displayName,
           'Alice',
         );
@@ -294,7 +294,7 @@ void main() {
   group("the sender's pending indicator, restored from disk", () {
     setUp(() {
       room = Room(
-        id: '!room:example.org',
+        id: RoomId('!room:example.org'),
         client: client,
         summary: RoomSummary.fromJson({
           'm.heroes': ['@bob:example.org'],
@@ -345,7 +345,7 @@ void main() {
         database: _MemberDatabase(members),
         httpClient: httpClient,
       )
-      ..userID = '@me:example.org'
+      ..userID = _me
       ..homeserver = Uri.parse('https://example.org')
       ..accessToken = 'test-token';
   }
@@ -369,12 +369,12 @@ void main() {
             as String?;
 
     test('sends an invitation to someone not in the room', () async {
-      expect(await inviteToRoom(room, '@bob:example.org'), InviteOutcome.sent);
+      expect(await inviteToRoom(room, _bob), InviteOutcome.sent);
       expect(requests.where((r) => r.endsWith('/invite')), hasLength(1));
     });
 
     test('shows the person as invited at once', () async {
-      await inviteToRoom(room, '@bob:example.org');
+      await inviteToRoom(room, _bob);
 
       expect(membershipOf('@bob:example.org'), 'invite');
     });
@@ -382,32 +382,26 @@ void main() {
     test('invites someone who left again', () async {
       await syncRoom(
         room,
-        state: [User('@bob:example.org', membership: 'leave', room: room)],
+        state: [User(_bob, membership: 'leave', room: room)],
       );
 
-      expect(await inviteToRoom(room, '@bob:example.org'), InviteOutcome.sent);
+      expect(await inviteToRoom(room, _bob), InviteOutcome.sent);
     });
 
     test('sends nothing to someone already in the room', () async {
       await syncRoom(
         room,
-        state: [User('@bob:example.org', membership: 'join', room: room)],
+        state: [User(_bob, membership: 'join', room: room)],
       );
 
-      expect(
-        await inviteToRoom(room, '@bob:example.org'),
-        InviteOutcome.alreadyMember,
-      );
+      expect(await inviteToRoom(room, _bob), InviteOutcome.alreadyMember);
       expect(requests, isEmpty);
     });
 
     test('sends nothing to someone already invited', () async {
       await syncRoom(room, state: [invite('@bob:example.org')]);
 
-      expect(
-        await inviteToRoom(room, '@bob:example.org'),
-        InviteOutcome.alreadyInvited,
-      );
+      expect(await inviteToRoom(room, _bob), InviteOutcome.alreadyInvited);
       expect(requests, isEmpty);
     });
 
@@ -418,7 +412,7 @@ void main() {
       );
 
       await expectLater(
-        inviteToRoom(room, '@bob:example.org'),
+        inviteToRoom(room, _bob),
         throwsA(isA<MatrixException>()),
       );
       expect(membershipOf('@bob:example.org'), isNull);
@@ -431,7 +425,7 @@ void main() {
       );
 
       await expectLater(
-        inviteToRoom(room, '@nobody:example.org'),
+        inviteToRoom(room, UserId('@nobody:example.org')),
         throwsA(isA<MatrixException>()),
       );
     });
@@ -449,7 +443,7 @@ void main() {
         members: {
           '@me:example.org': (r) => User.fromState(
             stateKey: '@me:example.org',
-            senderId: '@bob:example.org',
+            senderId: _bob,
             typeKey: EventTypes.RoomMember,
             content: const {'membership': 'invite'},
             room: r,
@@ -523,7 +517,7 @@ void main() {
         members: {
           '@me:example.org': (r) => User.fromState(
             stateKey: '@me:example.org',
-            senderId: '@bob:example.org',
+            senderId: _bob,
             typeKey: EventTypes.RoomMember,
             content: const {'membership': 'invite', 'is_direct': true},
             room: r,

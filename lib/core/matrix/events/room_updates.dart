@@ -82,16 +82,17 @@ List<String> describeRoomUpdates(AppLocalizations l10n, List<Event> burst) {
     for (final event in burst)
       if (event.type == EventTypes.RoomCreate) event.senderId,
   };
-  final names = <String, String>{};
-  final ownActs = <String, List<(int, _Own)>>{};
-  final acts = <(_Act, String, bool), _Line>{};
-  final roles = <String, (int, RoomRole, String)>{};
+  final names = <UserId, String>{};
+  final ownActs = <UserId, List<(int, _Own)>>{};
+  final acts = <(_Act, UserId, bool), _Line>{};
+  final roles = <UserId, (int, RoomRole, UserId)>{};
   final details = <String, (int, Event)>{};
 
   for (final (index, event) in burst.indexed) {
     if (event.type == EventTypes.RoomMember) {
-      final target = event.stateKey!;
-      names[target] = event.asUser.calcDisplayname();
+      final member = event.asUser;
+      final target = member.id;
+      names[target] = member.calcDisplayname();
       void own(_Own kind) =>
           ownActs.putIfAbsent(target, () => []).add((index, kind));
       void act(_Act kind) {
@@ -136,7 +137,7 @@ List<String> describeRoomUpdates(AppLocalizations l10n, List<Event> burst) {
     }
   }
 
-  String nameOf(String userId) =>
+  String nameOf(UserId userId) =>
       names[userId] ??
       room.unsafeGetUserFromMemoryOrFallback(userId).calcDisplayname();
 
@@ -152,7 +153,7 @@ List<String> describeRoomUpdates(AppLocalizations l10n, List<Event> burst) {
         .add(person);
   }
 
-  final roleLines = <(RoomRole, String?), _Line>{};
+  final roleLines = <(RoomRole, UserId?), _Line>{};
   for (final MapEntry(key: person, value: (index, role, actor))
       in roles.entries) {
     roleLines
@@ -164,7 +165,7 @@ List<String> describeRoomUpdates(AppLocalizations l10n, List<Event> burst) {
   String people(_Line line) =>
       _people(l10n, [for (final id in line.people) nameOf(id)]);
 
-  String actLine(_Act kind, String actor, bool aboutMe, _Line line) {
+  String actLine(_Act kind, UserId actor, bool aboutMe, _Line line) {
     if (aboutMe) return _actOnYou(l10n, kind, nameOf(actor));
     if (actor == me) {
       return _actByYou(l10n, kind, people(line), line.people.length);
@@ -172,7 +173,7 @@ List<String> describeRoomUpdates(AppLocalizations l10n, List<Event> burst) {
     return _act(l10n, kind, nameOf(actor), people(line), line.people.length);
   }
 
-  String roleLine(RoomRole role, String? actor, _Line line) {
+  String roleLine(RoomRole role, UserId? actor, _Line line) {
     if (actor == null) return _roleYou(l10n, role);
     if (actor == me) {
       return _roleByYou(l10n, role, people(line), line.people.length);
@@ -205,12 +206,12 @@ enum _Act { invited, removed, banned, unbanned, withdrew }
 
 class _Line {
   final int index;
-  final people = <String>{};
+  final people = <UserId>{};
 
   _Line(this.index);
 }
 
-Map<String, RoomRole> _roleChanges(Event event) {
+Map<UserId, RoomRole> _roleChanges(Event event) {
   final before = event.prevContent;
   if (before == null) return const {};
   final after = event.content;
@@ -221,8 +222,8 @@ Map<String, RoomRole> _roleChanges(Event event) {
             0,
       );
   final users = {
-    ...?before.tryGetMap<String, Object?>('users')?.keys,
-    ...?after.tryGetMap<String, Object?>('users')?.keys,
+    ...?before.tryGetMap<UserId, Object?>('users')?.keys,
+    ...?after.tryGetMap<UserId, Object?>('users')?.keys,
   };
   return {
     for (final user in users)

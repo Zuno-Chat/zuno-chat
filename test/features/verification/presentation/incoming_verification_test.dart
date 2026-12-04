@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zuno/core/l10n/l10n.dart';
 import 'package:zuno/core/matrix/client/matrix_client_provider.dart';
@@ -131,7 +132,9 @@ void main() {
     tester,
   ) async {
     await pumpHome(tester);
-    final request = FakeKeyVerification(userId: '@me:example.org');
+    final request = FakeKeyVerification(
+      userId: const UserId('@me:example.org'),
+    );
 
     await arrive(tester, request, isOwnDevice: true);
     await tester.tap(find.text('Accept'));
@@ -162,7 +165,9 @@ void main() {
     tester,
   ) async {
     await pumpHome(tester);
-    final request = FakeKeyVerification(userId: '@me:example.org');
+    final request = FakeKeyVerification(
+      userId: const UserId('@me:example.org'),
+    );
 
     await arrive(tester, request, isOwnDevice: true);
     request.stopWith('m.accepted');

@@ -34,7 +34,11 @@ void main() {
   test('asks the server to join through the given servers', () async {
     client.rooms.add(buildTestRoom(client, id: '!garden:example.org'));
 
-    await joinAndAwaitRoom(client, '!garden:example.org', via: ['zuno.chat']);
+    await joinAndAwaitRoom(
+      client,
+      RoomId('!garden:example.org'),
+      via: ['zuno.chat'],
+    );
 
     final join = requests.single;
     expect(
@@ -52,7 +56,7 @@ void main() {
   });
 
   test('otherwise waits for the sync that brings the room', () async {
-    final joined = joinAndAwaitRoom(client, '!garden:example.org');
+    final joined = joinAndAwaitRoom(client, RoomId('!garden:example.org'));
     var done = false;
     joined.whenComplete(() => done = true);
     await Future<void>.delayed(Duration.zero);
@@ -86,7 +90,7 @@ void main() {
     client.bearerToken = 'test-token';
 
     await expectLater(
-      joinAndAwaitRoom(client, '!garden:example.org'),
+      joinAndAwaitRoom(client, RoomId('!garden:example.org')),
       throwsA(isA<MatrixException>()),
     );
   });

@@ -179,7 +179,11 @@ void main() {
     final client = buildTestClient(userId: '@me:example.org');
     client.rooms.add(buildTestRoom(client, id: '!a:example.org'));
     client.rooms.add(
-      Room(id: '!c:example.org', client: client, membership: Membership.leave),
+      Room(
+        id: const RoomId('!c:example.org'),
+        client: client,
+        membership: Membership.leave,
+      ),
     );
     await _open(
       tester,

@@ -403,7 +403,10 @@ void main() {
     );
 
     test('a direct chat is encrypted and readable from the invite', () async {
-      final roomId = await startEncryptedDirectChat(client, '@bob:example.org');
+      final roomId = await startEncryptedDirectChat(
+        client,
+        UserId('@bob:example.org'),
+      );
 
       expect(roomId, '!new:example.org');
       final create = jsonDecode(requests.first.body) as Map<String, Object?>;

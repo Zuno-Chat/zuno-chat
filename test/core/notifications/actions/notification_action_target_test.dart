@@ -31,12 +31,12 @@ void main() {
         'that second, without asking the server', () async {
       final picked = await resolveMarkReadEvent(
         eventSeconds: 1790000000,
-        lastEvent: (id: r'$later', ts: 1790000005000),
+        lastEvent: (id: const EventId(r'$later'), ts: 1790000005000),
         local: local([
-          (id: r'$at', ts: 1790000000500),
-          (id: r'$before', ts: 1789999999000),
+          (id: const EventId(r'$at'), ts: 1790000000500),
+          (id: const EventId(r'$before'), ts: 1789999999000),
         ]),
-        remote: remote((id: r'$server', ts: 1790000000400)),
+        remote: remote((id: const EventId(r'$server'), ts: 1790000000400)),
       );
       expect(picked, r'$at');
       expect(asked, isEmpty);
@@ -46,9 +46,9 @@ void main() {
         'end of the notified second', () async {
       final picked = await resolveMarkReadEvent(
         eventSeconds: 1790000000,
-        lastEvent: (id: r'$old', ts: 1789990000000),
-        local: local([(id: r'$older', ts: 1789980000000)]),
-        remote: remote((id: r'$notified', ts: 1790000000250)),
+        lastEvent: (id: const EventId(r'$old'), ts: 1789990000000),
+        local: local([(id: const EventId(r'$older'), ts: 1789980000000)]),
+        remote: remote((id: const EventId(r'$notified'), ts: 1790000000250)),
       );
       expect(picked, r'$notified');
       expect(asked, [1790000000999]);
@@ -59,12 +59,12 @@ void main() {
       () async {
         final picked = await resolveMarkReadEvent(
           eventSeconds: 1790000000,
-          lastEvent: (id: r'$newest', ts: 1790000090000),
+          lastEvent: (id: const EventId(r'$newest'), ts: 1790000090000),
           local: local([
             for (var i = 0; i < 30; i++)
-              (id: '\$n$i', ts: 1790000060000 + i * 1000),
+              (id: EventId('\$n$i'), ts: 1790000060000 + i * 1000),
           ]),
-          remote: remote((id: r'$notified', ts: 1790000000250)),
+          remote: remote((id: const EventId(r'$notified'), ts: 1790000000250)),
         );
         expect(picked, r'$notified');
         expect(asked, hasLength(1));
@@ -75,12 +75,12 @@ void main() {
         'an older stored event', () async {
       final picked = await resolveMarkReadEvent(
         eventSeconds: 1790000000,
-        lastEvent: (id: r'$after', ts: 1790000300000),
+        lastEvent: (id: const EventId(r'$after'), ts: 1790000300000),
         local: local([
-          (id: r'$after', ts: 1790000300000),
-          (id: r'$before', ts: 1789999000000),
+          (id: const EventId(r'$after'), ts: 1790000300000),
+          (id: const EventId(r'$before'), ts: 1789999000000),
         ]),
-        remote: remote((id: r'$notified', ts: 1790000000250)),
+        remote: remote((id: const EventId(r'$notified'), ts: 1790000000250)),
       );
       expect(picked, r'$notified');
       expect(asked, hasLength(1));
@@ -90,7 +90,7 @@ void main() {
         'notification is marked', () async {
       final picked = await resolveMarkReadEvent(
         eventSeconds: 1790000000,
-        lastEvent: (id: r'$old', ts: 1789990000000),
+        lastEvent: (id: const EventId(r'$old'), ts: 1789990000000),
         local: local(const []),
         remote: (bound) async => throw Exception('offline'),
       );
@@ -100,9 +100,9 @@ void main() {
     test('a server answer past the notified second is not used', () async {
       final picked = await resolveMarkReadEvent(
         eventSeconds: 1790000000,
-        lastEvent: (id: r'$old', ts: 1789990000000),
+        lastEvent: (id: const EventId(r'$old'), ts: 1789990000000),
         local: local(const []),
-        remote: remote((id: r'$later', ts: 1790000001000)),
+        remote: remote((id: const EventId(r'$later'), ts: 1790000001000)),
       );
       expect(picked, r'$old');
     });
@@ -112,7 +112,7 @@ void main() {
         eventSeconds: 1790000000,
         lastEvent: null,
         local: () async => throw Exception('locked'),
-        remote: remote((id: r'$notified', ts: 1790000000000)),
+        remote: remote((id: const EventId(r'$notified'), ts: 1790000000000)),
       );
       expect(picked, r'$notified');
     });
@@ -169,7 +169,11 @@ void main() {
       final room = buildTestRoom(buildTestClient(userId: '@me:example.org'));
 
       expect(
-        await markReadEventIn(room, eventId: r'$e', eventSeconds: 1790000000),
+        await markReadEventIn(
+          room,
+          eventId: const EventId(r'$e'),
+          eventSeconds: 1790000000,
+        ),
         r'$e',
       );
     });

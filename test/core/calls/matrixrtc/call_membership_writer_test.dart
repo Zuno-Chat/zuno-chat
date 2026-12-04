@@ -19,7 +19,7 @@ typedef _Write = ({
 
 class _StateClient extends Client {
   _StateClient() : super('test', database: FakeDatabaseApi()) {
-    userID = '@me:example.org';
+    userID = UserId('@me:example.org');
   }
 
   final writes = <_Write>[];

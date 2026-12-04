@@ -27,7 +27,10 @@ Future<void> _shareRoom(Client client, List<String> members) {
   final room = buildTestRoom(client);
   return syncRoom(
     room,
-    state: [for (final id in members) User(id, membership: 'join', room: room)],
+    state: [
+      for (final id in members)
+        User(UserId(id), membership: 'join', room: room),
+    ],
   );
 }
 

@@ -2,18 +2,19 @@ import 'dart:convert';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
+import 'package:matrix/matrix.dart' show RoomId, UserId;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zuno/core/calls/matrixrtc/resolved_call_ids_store.dart';
 import 'package:zuno/core/calls/notifications/call_notification_service.dart'
-    show RingingCallInfo;
+    show RingingCallInfo, ringingCallFrom;
 import 'package:zuno/core/calls/notifications/ringing_call_store.dart';
 
 import 'native_method_calls.dart';
 
-const testRingingCall = (
-  roomId: '!room:example.org',
+const RingingCallInfo testRingingCall = (
+  roomId: RoomId('!room:example.org'),
   callId: 'call1',
-  callerId: '@bob:example.org',
+  callerId: UserId('@bob:example.org'),
   isVideo: true,
 );
 
@@ -56,12 +57,7 @@ class FakeNativeRing extends RecordedMethodCalls {
             when !await isCallResolved(other.callId)) {
           return 'busy';
         }
-        await ringNatively((
-          roomId: args['roomId'] as String,
-          callId: callId,
-          callerId: args['callerId'] as String? ?? '',
-          isVideo: args['isVideo'] == true,
-        ));
+        await ringNatively(ringingCallFrom(args)!);
         return 'shown';
       case 'cancelIncomingCallStyle':
         if (callId == null || ringing?.callId == callId) ringing = null;

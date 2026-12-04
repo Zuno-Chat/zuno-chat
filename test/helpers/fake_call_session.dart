@@ -53,9 +53,9 @@ class FakeCallSession implements CallSession {
   @override
   CallFailure? failure;
   @override
-  String? removedBy;
+  UserId? removedBy;
   @override
-  String? mutedBy;
+  UserId? mutedBy;
 
   final mutedPeople = <String>[];
   final removedPeople = <String>[];
@@ -93,7 +93,7 @@ class FakeCallSession implements CallSession {
   Future<void> refreshMembership() async => membershipRefreshes++;
 
   @override
-  Future<void> setMicrophoneMuted(bool muted, {String? by}) async {
+  Future<void> setMicrophoneMuted(bool muted, {UserId? by}) async {
     mutedBy = muted ? by : null;
     await engine.setMicrophoneMuted(muted);
     membershipRefreshes++;
@@ -156,7 +156,7 @@ CallEngineParticipant localParticipant({
   bool muted = false,
   bool camera = false,
 }) => CallEngineParticipant(
-  id: const VoipParticipantId(userId: 'local', deviceId: 'local'),
+  id: const VoipParticipantId(userId: UserId('local'), deviceId: 'local'),
   isLocal: true,
   audioMuted: muted,
   videoEnabled: camera,
@@ -171,7 +171,7 @@ CallEngineParticipant remoteParticipant({
   bool muted = false,
   bool sendingMedia = true,
 }) => CallEngineParticipant(
-  id: VoipParticipantId(userId: userId, deviceId: 'ANN'),
+  id: VoipParticipantId(userId: UserId(userId), deviceId: 'ANN'),
   isLocal: false,
   audioMuted: muted,
   videoEnabled: camera,
@@ -190,7 +190,7 @@ Future<Room> buildCallRoom() async {
         ('@me:example.org', 'Me'),
         ('@ann:example.org', 'Ann'),
       ])
-        User(userId, membership: 'join', displayName: name, room: room),
+        User(UserId(userId), membership: 'join', displayName: name, room: room),
     ],
   );
   return room;

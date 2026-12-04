@@ -15,7 +15,7 @@ class _StoredMembers extends FakeDatabaseApi {
   final users = <String, String>{};
 
   @override
-  Future<User?> getUser(String userId, Room room) async {
+  Future<User?> getUser(UserId userId, Room room) async {
     final membership = users[userId];
     return membership == null
         ? null
@@ -40,6 +40,8 @@ Future<void> setCreate(
     ),
   ],
 );
+
+const _bob = UserId('@bob:example.org');
 
 void main() {
   Future<Room> roomAs(String me, Map<String, int> users) async {
@@ -68,7 +70,7 @@ void main() {
         '@bob:example.org': 0,
       });
       expect(
-        assignableRolesFor(room, targetUserId: '@bob:example.org'),
+        assignableRolesFor(room, targetUserId: _bob),
         containsAll(RoomRole.values),
       );
     });
@@ -81,7 +83,7 @@ void main() {
           '@bob:example.org': 0,
         });
         expect(
-          assignableRolesFor(room, targetUserId: '@bob:example.org'),
+          assignableRolesFor(room, targetUserId: _bob),
           unorderedEquals([RoomRole.readOnly, RoomRole.member]),
         );
       },
@@ -101,10 +103,7 @@ void main() {
             ...levels,
             'users': {'@mod:example.org': 50, '@bob:example.org': 0},
           });
-          expect(
-            assignableRolesFor(room, targetUserId: '@bob:example.org'),
-            isEmpty,
-          );
+          expect(assignableRolesFor(room, targetUserId: _bob), isEmpty);
         }
       },
     );
@@ -116,7 +115,7 @@ void main() {
         'users': {'@admin:example.org': 100, '@bob:example.org': 0},
       });
       expect(
-        assignableRolesFor(room, targetUserId: '@bob:example.org'),
+        assignableRolesFor(room, targetUserId: _bob),
         containsAll(RoomRole.values),
       );
     });
@@ -127,7 +126,7 @@ void main() {
         '@ro:example.org': -1,
       });
       expect(
-        assignableRolesFor(room, targetUserId: '@ro:example.org'),
+        assignableRolesFor(room, targetUserId: UserId('@ro:example.org')),
         isEmpty,
       );
     });
@@ -137,7 +136,7 @@ void main() {
         '@admin:example.org': 100,
       });
       expect(
-        assignableRolesFor(room, targetUserId: '@admin:example.org'),
+        assignableRolesFor(room, targetUserId: UserId('@admin:example.org')),
         isEmpty,
       );
     });
@@ -167,7 +166,7 @@ void main() {
     Future<void> setMembership(Room room, String userId, String membership) =>
         syncRoom(
           room,
-          state: [User(userId, membership: membership, room: room)],
+          state: [User(UserId(userId), membership: membership, room: room)],
         );
 
     test('the only admin among other members is the last one', () async {
@@ -219,7 +218,7 @@ void main() {
         '@admin:example.org': 100,
         '@bob:example.org': 0,
       });
-      expect(canManageMember(room, '@bob:example.org'), isTrue);
+      expect(canManageMember(room, _bob), isTrue);
     });
 
     test('a peer or superior target is not manageable', () async {
@@ -228,15 +227,15 @@ void main() {
         '@othermod:example.org': 50,
         '@admin:example.org': 100,
       });
-      expect(canManageMember(room, '@othermod:example.org'), isFalse);
-      expect(canManageMember(room, '@admin:example.org'), isFalse);
+      expect(canManageMember(room, UserId('@othermod:example.org')), isFalse);
+      expect(canManageMember(room, UserId('@admin:example.org')), isFalse);
     });
 
     test('you can never manage yourself', () async {
       final room = await roomAs('@admin:example.org', {
         '@admin:example.org': 100,
       });
-      expect(canManageMember(room, '@admin:example.org'), isFalse);
+      expect(canManageMember(room, UserId('@admin:example.org')), isFalse);
     });
 
     test('ranks anyone else the same way when named', () async {
@@ -245,15 +244,17 @@ void main() {
         '@bob:example.org': 0,
       });
       expect(
-        memberManager(room, actorId: '@mod:example.org')('@bob:example.org'),
+        memberManager(room, actorId: UserId('@mod:example.org'))(_bob),
         isTrue,
       );
       expect(
-        memberManager(room, actorId: '@bob:example.org')('@mod:example.org'),
+        memberManager(room, actorId: _bob)(UserId('@mod:example.org')),
         isFalse,
       );
       expect(
-        memberManager(room, actorId: '@mod:example.org')('@mod:example.org'),
+        memberManager(room, actorId: UserId('@mod:example.org'))(
+          UserId('@mod:example.org'),
+        ),
         isFalse,
       );
     });
@@ -275,7 +276,7 @@ void main() {
     });
 
     bool can(String actor, String target) =>
-        memberRemover(room, actorId: actor)(target);
+        memberRemover(room, actorId: UserId(actor))(UserId(target));
 
     test('anyone who can remove people acts on those ranked below them', () {
       expect(can('@mod:example.org', '@bob:example.org'), isTrue);
@@ -318,15 +319,15 @@ void main() {
         '@mod:example.org': 50,
         '@othermod:example.org': 50,
       });
-      expect(canRemoveMember(room, '@bob:example.org'), isTrue);
-      expect(canRemoveMember(room, '@othermod:example.org'), isFalse);
+      expect(canRemoveMember(room, _bob), isTrue);
+      expect(canRemoveMember(room, UserId('@othermod:example.org')), isFalse);
     });
 
     test('nobody below the remove level removes anyone', () async {
       final room = await roomAs('@member:example.org', {
         '@member:example.org': 10,
       });
-      expect(canRemoveMember(room, '@bob:example.org'), isFalse);
+      expect(canRemoveMember(room, _bob), isFalse);
     });
   });
 
@@ -346,7 +347,7 @@ void main() {
       await syncRoom(
         room,
         state: [
-          User('@alice:example.org', membership: 'join', room: room),
+          User(UserId('@alice:example.org'), membership: 'join', room: room),
           member(room, '@bob:example.org', 'ban'),
           member(room, '@carol:example.org', 'invite'),
           member(room, '@dave:example.org', 'ban'),
@@ -402,9 +403,9 @@ void main() {
       () async {
         final room = await roomSeenBy('@me:example.org', level: 0);
         final users = [
-          User('@bob:example.org', membership: 'join', room: room),
-          User('@owner:example.org', membership: 'join', room: room),
-          User('@alice:example.org', membership: 'join', room: room),
+          User(_bob, membership: 'join', room: room),
+          User(UserId('@owner:example.org'), membership: 'join', room: room),
+          User(UserId('@alice:example.org'), membership: 'join', room: room),
         ];
 
         expect(membersOwnerFirst(room, users).map((u) => u.id), [
@@ -439,7 +440,7 @@ void main() {
 
   group('memberBadge', () {
     User member(Room room, String id, {String membership = 'join'}) =>
-        User(id, membership: membership, room: room);
+        User(UserId(id), membership: membership, room: room);
 
     String? badge(Room room, User user) =>
         memberBadge(room, user, englishLocalizations);
@@ -513,7 +514,7 @@ void main() {
     });
 
     test('sends the power levels with only that user changed', () async {
-      await setUserRoomRole(room, '@bob:example.org', RoomRole.moderator);
+      await setUserRoomRole(room, _bob, RoomRole.moderator);
 
       final request = requests.single;
       expect(request.method, 'PUT');
@@ -525,15 +526,15 @@ void main() {
     });
 
     test('shows the new role before the server echoes it back', () async {
-      await setUserRoomRole(room, '@bob:example.org', RoomRole.readOnly);
+      await setUserRoomRole(room, _bob, RoomRole.readOnly);
 
-      expect(roomRoleOfUser(room, '@bob:example.org'), RoomRole.readOnly);
+      expect(roomRoleOfUser(room, _bob), RoomRole.readOnly);
     });
 
     test('a room without power levels gets a users map', () async {
       final bare = buildTestRoom(room.client, id: '!bare:example.org');
 
-      await setUserRoomRole(bare, '@bob:example.org', RoomRole.admin);
+      await setUserRoomRole(bare, _bob, RoomRole.admin);
 
       expect(jsonDecode(requests.single.body), {
         'users': {'@bob:example.org': 100},
@@ -547,10 +548,10 @@ void main() {
       );
 
       await expectLater(
-        setUserRoomRole(room, '@bob:example.org', RoomRole.admin),
+        setUserRoomRole(room, _bob, RoomRole.admin),
         throwsA(isA<MatrixException>()),
       );
-      expect(roomRoleOfUser(room, '@bob:example.org'), RoomRole.member);
+      expect(roomRoleOfUser(room, _bob), RoomRole.member);
     });
   });
 }

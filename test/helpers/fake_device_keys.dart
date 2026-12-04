@@ -84,7 +84,7 @@ class OwnerSignedTestDeviceKeys extends DeviceKeys {
 }
 
 DeviceKeysList _keysOf(Client client, String userId) =>
-    client.userDeviceKeys[userId] ??= DeviceKeysList(userId, client);
+    client.userDeviceKeys[userId] ??= DeviceKeysList(UserId(userId), client);
 
 DeviceKeysList setTestDevices(
   Client client,

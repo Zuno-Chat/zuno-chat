@@ -11,13 +11,13 @@ import '../../matrix/events/event_display.dart';
 import 'call_summary_message.dart';
 
 final callUnreadCorrectionProvider =
-    NotifierProvider<CallUnreadCorrectionNotifier, Map<String, int>>(
+    NotifierProvider<CallUnreadCorrectionNotifier, Map<RoomId, int>>(
       CallUnreadCorrectionNotifier.new,
     );
 
-class CallUnreadCorrectionNotifier extends Notifier<Map<String, int>> {
+class CallUnreadCorrectionNotifier extends Notifier<Map<RoomId, int>> {
   @override
-  Map<String, int> build() {
+  Map<RoomId, int> build() {
     final client = ref.watch(matrixClientProvider);
     final events = LateDecryptions.of(client).timeline.listen(_handleEvent);
     final syncs = client.onSync.stream.listen((_) => _keepWithinCount(client));
@@ -29,7 +29,7 @@ class CallUnreadCorrectionNotifier extends Notifier<Map<String, int>> {
   }
 
   void _keepWithinCount(Client client) {
-    final kept = <String, int>{};
+    final kept = <RoomId, int>{};
     for (final MapEntry(key: roomId, value: correction) in state.entries) {
       final counted = client.getRoomById(roomId)?.notificationCount ?? 0;
       if (counted > 0) kept[roomId] = min(correction, counted);
@@ -52,13 +52,13 @@ class CallUnreadCorrectionNotifier extends Notifier<Map<String, int>> {
     state = {...state, roomId: (state[roomId] ?? 0) + 1};
   }
 
-  void clearFor(String roomId) {
+  void clearFor(RoomId roomId) {
     if (!state.containsKey(roomId)) return;
     state = {...state}..remove(roomId);
   }
 }
 
-int displayedUnreadCount(Map<String, int> corrections, Room room) {
+int displayedUnreadCount(Map<RoomId, int> corrections, Room room) {
   final corrected = room.notificationCount - (corrections[room.id] ?? 0);
   return corrected < 0 ? 0 : corrected;
 }

@@ -59,12 +59,17 @@ void main() {
         });
     addTearDown(OpaqueThreadIds.instance.reset);
     addTearDown(() => inFront(true));
-    client = NotifyingClient()..userID = '@me:x';
+    client = NotifyingClient()..userID = const UserId('@me:x');
     room = buildTestRoom(client);
     await syncRoom(
       room,
       state: [
-        User('@a:x', membership: 'join', displayName: 'Alice', room: room),
+        User(
+          const UserId('@a:x'),
+          membership: 'join',
+          displayName: 'Alice',
+          room: room,
+        ),
       ],
     );
     container = await containerWithPreferences(
@@ -93,10 +98,10 @@ void main() {
   Future<void> deliverInvite() async {
     client.onNotification.add(
       Event(
-        eventId: 'invite_for_${room.id}',
+        eventId: EventId('invite_for_${room.id}'),
         type: EventTypes.RoomMember,
         stateKey: '@me:x',
-        senderId: '@a:x',
+        senderId: const UserId('@a:x'),
         originServerTs: clock.now(),
         content: {'membership': 'invite'},
         room: room,

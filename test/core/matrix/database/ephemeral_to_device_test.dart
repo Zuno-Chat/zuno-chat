@@ -20,8 +20,8 @@ class _RecordingDatabase extends MatrixSdkDatabase {
   @override
   Future<void> setLastSentMessageUserDeviceKey(
     String lastSentMessage,
-    String userId,
-    String deviceId,
+    UserId userId,
+    DeviceId deviceId,
   ) async => lastSent.add(lastSentMessage);
 
   @override
@@ -76,13 +76,13 @@ void main() {
   test('a position or watch is never kept for replay', () async {
     await database.setLastSentMessageUserDeviceKey(
       payload(liveLocationPositionType),
-      '@a:x',
-      'D',
+      UserId('@a:x'),
+      DeviceId('D'),
     );
     await database.setLastSentMessageUserDeviceKey(
       payload(liveLocationWatchType),
-      '@a:x',
-      'D',
+      UserId('@a:x'),
+      DeviceId('D'),
     );
 
     expect(database.lastSent, isEmpty);
@@ -91,8 +91,8 @@ void main() {
   test('a sender key is never kept for replay', () async {
     await database.setLastSentMessageUserDeviceKey(
       payload(callSenderKeyEventType),
-      '@a:x',
-      'D',
+      UserId('@a:x'),
+      DeviceId('D'),
     );
 
     expect(database.lastSent, isEmpty);
@@ -140,10 +140,14 @@ void main() {
   test('room keys and other messages are still kept for replay', () async {
     await database.setLastSentMessageUserDeviceKey(
       payload(EventTypes.RoomKey),
-      '@a:x',
-      'D',
+      UserId('@a:x'),
+      DeviceId('D'),
     );
-    await database.setLastSentMessageUserDeviceKey('not json', '@a:x', 'D');
+    await database.setLastSentMessageUserDeviceKey(
+      'not json',
+      UserId('@a:x'),
+      DeviceId('D'),
+    );
 
     expect(database.lastSent, hasLength(2));
   });

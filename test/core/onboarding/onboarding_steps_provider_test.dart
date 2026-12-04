@@ -22,11 +22,11 @@ const _userId = '@alex:example.org';
 class _SessionClient extends Client {
   _SessionClient() : super('test', database: FakeDatabaseApi());
 
-  String? user;
+  UserId? user;
   String? syncToken;
 
   @override
-  String? get userID => user;
+  UserId? get userID => user;
 
   @override
   String? get prevBatch => syncToken;
@@ -130,7 +130,7 @@ void main() {
     test('signing out and in again in one process onboards the next '
         'account', () async {
       final client = _SessionClient()
-        ..user = '@first:example.org'
+        ..user = UserId('@first:example.org')
         ..syncToken = 's1'
         ..accessToken = 'a1';
       final container = await containerFor(
@@ -155,7 +155,7 @@ void main() {
       firstRoomList.close();
 
       client
-        ..user = '@next:example.org'
+        ..user = UserId('@next:example.org')
         ..accessToken = 'a2';
       client.onLoginStateChanged.add(LoginState.loggedIn);
       await pumpEventQueue();

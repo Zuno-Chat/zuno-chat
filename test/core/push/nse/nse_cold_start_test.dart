@@ -24,9 +24,9 @@ import '../../../helpers/platform_capabilities.dart';
 
 class _AskedToJoin extends JoinRequestsNotifier {
   @override
-  Set<String> build() => {};
+  Set<RoomId> build() => {};
 
-  void asked(Set<String> roomIds) => state = roomIds;
+  void asked(Set<RoomId> roomIds) => state = roomIds;
 }
 
 void main() {
@@ -77,7 +77,7 @@ void main() {
           )
           ..accessToken = 'syt_token'
           ..homeserver = Uri.parse('https://zuno.im');
-    final room = Room(id: '!r:zuno.im', client: client);
+    final room = Room(id: RoomId('!r:zuno.im'), client: client);
     await syncRoom(
       room,
       state: [
@@ -124,7 +124,7 @@ void main() {
     calls.clear();
 
     (container.read(joinRequestsProvider.notifier) as _AskedToJoin).asked({
-      '!knock:zuno.im',
+      RoomId('!knock:zuno.im'),
     });
     await pumpEventQueue(times: 50);
 

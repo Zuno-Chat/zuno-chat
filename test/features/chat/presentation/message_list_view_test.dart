@@ -21,8 +21,8 @@ import 'package:zuno/features/chat/presentation/swipe_to_reply.dart';
 
 import '../../../helpers/fake_matrix.dart';
 
-const me = '@me:example.org';
-const bob = '@bob:example.org';
+const me = UserId('@me:example.org');
+const bob = UserId('@bob:example.org');
 
 void main() {
   late Room room;
@@ -362,7 +362,7 @@ void main() {
       room,
       state: [
         User(
-          '@sam:example.org',
+          const UserId('@sam:example.org'),
           membership: 'join',
           displayName: 'Sam',
           room: room,

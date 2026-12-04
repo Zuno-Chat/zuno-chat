@@ -45,7 +45,11 @@ class RoomAccessLabel extends StatelessWidget {
     Key? key,
   }) => RoomAccessLabel._(
     access: listedRoomAccess(room.joinRule),
-    community: _communityName(client, room.allowedRoomIds ?? const [], l10n),
+    community: _communityName(
+      client,
+      room.allowedRoomIds?.map(RoomId.new) ?? const [],
+      l10n,
+    ),
     inCommunity: true,
     l10n: l10n,
     key: key,
@@ -66,7 +70,7 @@ class RoomAccessLabel extends StatelessWidget {
 
 String? _communityName(
   Client client,
-  Iterable<String> allowed,
+  Iterable<RoomId> allowed,
   AppLocalizations l10n,
 ) {
   for (final id in allowed) {

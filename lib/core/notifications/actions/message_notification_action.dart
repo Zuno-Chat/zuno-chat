@@ -17,8 +17,8 @@ enum MessageNotificationActionKind { reply, markRead }
 
 typedef MessageNotificationAction = ({
   MessageNotificationActionKind kind,
-  String roomId,
-  String? eventId,
+  RoomId roomId,
+  EventId? eventId,
   String? replyText,
 });
 
@@ -46,8 +46,8 @@ MessageNotificationAction? messageNotificationActionFrom({
   final eventId = decoded['eventId'];
   return (
     kind: kind,
-    roomId: roomId,
-    eventId: eventId is String ? eventId : null,
+    roomId: RoomId(roomId),
+    eventId: eventId is String ? EventId(eventId) : null,
     replyText: kind == MessageNotificationActionKind.reply ? input : null,
   );
 }
@@ -68,7 +68,7 @@ String notificationActionTxid() =>
 Future<void> replyToRoom(
   Room room,
   String text, {
-  String? readEventId,
+  EventId? readEventId,
   String? txid,
 }) async {
   final sent = await room.sendTextEvent(
@@ -260,8 +260,8 @@ MessageNotificationAction? decodeMessageAction(Object? message) {
   final replyText = message['replyText'];
   return (
     kind: kind,
-    roomId: roomId,
-    eventId: eventId is String ? eventId : null,
+    roomId: RoomId(roomId),
+    eventId: eventId is String ? EventId(eventId) : null,
     replyText: replyText is String ? replyText : null,
   );
 }

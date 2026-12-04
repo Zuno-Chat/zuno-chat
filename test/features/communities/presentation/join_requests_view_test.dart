@@ -12,7 +12,7 @@ import '../../../helpers/fake_http.dart';
 import '../../../helpers/fake_matrix.dart';
 import '../../../helpers/layout_matrix.dart';
 
-const _me = '@me:example.org';
+const _me = UserId('@me:example.org');
 
 class _CountingDatabase extends FakeDatabaseApi {
   int memberReads = 0;
@@ -63,7 +63,9 @@ void main() {
 
   Future<void> asking(String userId, String name) => syncRoom(
     room,
-    state: [User(userId, membership: 'knock', displayName: name, room: room)],
+    state: [
+      User(UserId(userId), membership: 'knock', displayName: name, room: room),
+    ],
   );
 
   Future<void> pump(WidgetTester tester, Widget child) async {

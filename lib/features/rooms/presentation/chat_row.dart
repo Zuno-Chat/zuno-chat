@@ -14,7 +14,7 @@ import 'room_kind_avatar.dart';
 Widget roomChatRow(
   RowMemo<ChatRowData> memo,
   Room room, {
-  required Map<String, int> unreadCorrections,
+  required Map<RoomId, int> unreadCorrections,
   required DateTime now,
   required DateLabels labels,
   required void Function(Room room) onOpen,

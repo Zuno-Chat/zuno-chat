@@ -6,6 +6,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:zuno/core/calls/notifications/call_notification_service.dart';
@@ -23,6 +24,8 @@ import '../../../helpers/fake_local_notifications.dart';
 import '../../../helpers/fixtures.dart';
 import '../../../helpers/native_method_calls.dart';
 import '../../../helpers/platform_capabilities.dart';
+
+const _room = RoomId('!room:example.org');
 
 void main() {
   late RecordedNotifications notifications;
@@ -46,7 +49,7 @@ void main() {
     caller: caller,
     callerId: '@bob:example.org',
     isVideo: true,
-    roomId: '!room:example.org',
+    roomId: _room,
     callId: 'call1',
     isGroupCall: true,
     avatarBytes: Uint8List.fromList([1, 2, 3]),
@@ -125,7 +128,7 @@ void main() {
           name: 'Bob',
           callerId: '@bob:example.org',
           isVideo: false,
-          roomId: '!room:example.org',
+          roomId: _room,
           callId: callId,
           isGroupCall: isGroupCall,
         );
@@ -281,10 +284,7 @@ void main() {
 
       await ring(presenter);
       await pumpEventQueue();
-      await presenter.cancelIncoming(
-        roomId: '!room:example.org',
-        callId: 'call1',
-      );
+      await presenter.cancelIncoming(roomId: _room, callId: 'call1');
       await pumpEventQueue();
 
       expect(dartSound, isEmpty);
@@ -294,10 +294,7 @@ void main() {
         'means', () async {
       await ring(presenter);
 
-      await presenter.cancelIncoming(
-        roomId: '!room:example.org',
-        callId: 'call1',
-      );
+      await presenter.cancelIncoming(roomId: _room, callId: 'call1');
       await presenter.cancelIncoming();
 
       expect(
@@ -320,10 +317,7 @@ void main() {
             (call) async => null,
           );
 
-      await presenter.cancelIncoming(
-        roomId: '!room:example.org',
-        callId: 'call1',
-      );
+      await presenter.cancelIncoming(roomId: _room, callId: 'call1');
 
       expect((await remembered())?.callId, 'call1');
     });
@@ -386,18 +380,12 @@ void main() {
     test('cancelling the ringing call lets go of the ring it holds, and '
         'cancelling another call keeps it', () async {
       await ring(presenter);
-      SystemRing.instance.set(roomId: '!room:example.org', callId: 'call1');
+      SystemRing.instance.set(roomId: _room, callId: 'call1');
 
-      await presenter.cancelIncoming(
-        roomId: '!room:example.org',
-        callId: 'call2',
-      );
+      await presenter.cancelIncoming(roomId: _room, callId: 'call2');
       expect(SystemRing.instance.ringing.value?.callId, 'call1');
 
-      await presenter.cancelIncoming(
-        roomId: '!room:example.org',
-        callId: 'call1',
-      );
+      await presenter.cancelIncoming(roomId: _room, callId: 'call1');
       expect(SystemRing.instance.ringing.value, isNull);
     });
 
@@ -409,13 +397,13 @@ void main() {
         name: 'Weekend hike',
         callerId: '@bob:example.org',
         isVideo: false,
-        roomId: '!room:example.org',
+        roomId: _room,
         callId: 'call1',
         isGroupCall: true,
       );
       expect(SystemRing.instance.ringing.value, isNull);
       await presenter.cancelIncoming(
-        roomId: '!room:example.org',
+        roomId: _room,
         callId: 'call1',
         end: RingEnd.answeredElsewhere,
       );
@@ -491,9 +479,9 @@ void main() {
 
     test('never rings over another call that still rings', () async {
       await callStyle.ringNatively((
-        roomId: '!other:example.org',
+        roomId: RoomId('!other:example.org'),
         callId: 'call0',
-        callerId: '@ann:example.org',
+        callerId: UserId('@ann:example.org'),
         isVideo: false,
       ));
 
@@ -503,10 +491,7 @@ void main() {
 
     test('rings again once its ring was cancelled', () async {
       await ring(presenter);
-      await presenter.cancelIncoming(
-        roomId: '!room:example.org',
-        callId: 'call1',
-      );
+      await presenter.cancelIncoming(roomId: _room, callId: 'call1');
 
       expect(await ring(presenter), RingOutcome.shown);
       expect(posts(), hasLength(2));
@@ -519,7 +504,7 @@ void main() {
         name: 'Carol',
         callerId: '@carol:example.org',
         isVideo: false,
-        roomId: '!room:example.org',
+        roomId: _room,
         callId: 'call2',
       );
 
@@ -544,7 +529,7 @@ void main() {
       final shown = ring(presenter);
       await pumpEventQueue();
       final cancelled = presenter.cancelIncoming(
-        roomId: '!room:example.org',
+        roomId: _room,
         callId: 'call1',
       );
       await pumpEventQueue();
@@ -598,7 +583,7 @@ void main() {
 
   group('the CallKit presenter', () {
     const presenter = CallKitIncomingCallPresenter();
-    const roomId = '!room:example.org';
+    const roomId = _room;
     const ringing = (roomId: roomId, callId: 'call1');
     late RecordedMethodCalls native;
     late Future<Object?> Function() report;

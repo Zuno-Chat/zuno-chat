@@ -122,7 +122,7 @@ void main() {
 
   IncomingCall call({
     String callId = 'call1',
-    String callerId = '@bob:example.org',
+    UserId callerId = const UserId('@bob:example.org'),
     CallKind kind = CallKind.voice,
   }) =>
       IncomingCall(room: room, callId: callId, callerId: callerId, kind: kind);
@@ -628,7 +628,7 @@ void main() {
         'name once it lands', (tester) async {
       markDirect();
       db.partialRoomProfiles['@bob:example.org'] = User(
-        '@bob:example.org',
+        UserId('@bob:example.org'),
         displayName: 'Bob Resolved',
         room: room,
       );
@@ -658,7 +658,7 @@ void main() {
         'device knows under it', (tester) async {
       await nameRoom();
       db.partialRoomProfiles['@bob:example.org'] = User(
-        '@bob:example.org',
+        UserId('@bob:example.org'),
         displayName: 'Bob Resolved',
         room: room,
       );

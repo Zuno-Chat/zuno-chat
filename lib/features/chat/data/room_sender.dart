@@ -595,7 +595,7 @@ class RoomSender extends ChangeNotifier {
   Future<bool> _sendThenDropIfDiscarded({
     required String txid,
     required String? galleryId,
-    required Future<String?> Function() send,
+    required Future<EventId?> Function() send,
     void Function(double fraction)? onUploadProgress,
     void Function(Object error)? onUndelivered,
   }) async {
@@ -639,9 +639,9 @@ class RoomSender extends ChangeNotifier {
   Future<bool> _sendUnlessDiscarded(
     String txid,
     String? galleryId,
-    Future<String?> Function() send,
+    Future<EventId?> Function() send,
   ) async {
-    String? eventId;
+    EventId? eventId;
     try {
       eventId = await send();
     } catch (_) {

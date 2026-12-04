@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:matrix/matrix.dart' show RoomId;
 
 import '../../async/serial_lock.dart';
 import '../../errors/caught_errors.dart';
@@ -25,7 +26,7 @@ abstract interface class IncomingCallPresenter {
     String? caller,
     required String callerId,
     required bool isVideo,
-    required String roomId,
+    required RoomId roomId,
     required String callId,
     bool isGroupCall = false,
     Uint8List? avatarBytes,
@@ -36,7 +37,7 @@ abstract interface class IncomingCallPresenter {
   Future<void> ringAloud(String callId);
 
   Future<void> cancelIncoming({
-    String? roomId,
+    RoomId? roomId,
     String? callId,
     RingEnd end = RingEnd.remoteEnded,
   });
@@ -72,7 +73,7 @@ class AndroidIncomingCallPresenter implements IncomingCallPresenter {
     String? caller,
     required String callerId,
     required bool isVideo,
-    required String roomId,
+    required RoomId roomId,
     required String callId,
     bool isGroupCall = false,
     Uint8List? avatarBytes,
@@ -133,7 +134,7 @@ class AndroidIncomingCallPresenter implements IncomingCallPresenter {
 
   @override
   Future<void> cancelIncoming({
-    String? roomId,
+    RoomId? roomId,
     String? callId,
     RingEnd end = RingEnd.remoteEnded,
   }) {
@@ -174,7 +175,7 @@ class NoopIncomingCallPresenter implements IncomingCallPresenter {
     String? caller,
     required String callerId,
     required bool isVideo,
-    required String roomId,
+    required RoomId roomId,
     required String callId,
     bool isGroupCall = false,
     Uint8List? avatarBytes,
@@ -187,7 +188,7 @@ class NoopIncomingCallPresenter implements IncomingCallPresenter {
 
   @override
   Future<void> cancelIncoming({
-    String? roomId,
+    RoomId? roomId,
     String? callId,
     RingEnd end = RingEnd.remoteEnded,
   }) async {}
@@ -205,7 +206,7 @@ class CallKitIncomingCallPresenter implements IncomingCallPresenter {
     String? caller,
     required String callerId,
     required bool isVideo,
-    required String roomId,
+    required RoomId roomId,
     required String callId,
     bool isGroupCall = false,
     Uint8List? avatarBytes,
@@ -247,7 +248,7 @@ class CallKitIncomingCallPresenter implements IncomingCallPresenter {
 
   @override
   Future<void> cancelIncoming({
-    String? roomId,
+    RoomId? roomId,
     String? callId,
     RingEnd end = RingEnd.remoteEnded,
   }) async {

@@ -72,7 +72,11 @@ void main() {
       .map((r) => Uri.decodeComponent(r.url.pathSegments[4]));
 
   test('stores the person in the blocked list on the server', () async {
-    await blockOnServer(client, '@ann:example.org', endCallsIn: endCallsIn);
+    await blockOnServer(
+      client,
+      const UserId('@ann:example.org'),
+      endCallsIn: endCallsIn,
+    );
 
     final stored = requests.singleWhere(
       (r) => r.url.path.endsWith('/account_data/m.ignored_user_list'),
@@ -87,7 +91,11 @@ void main() {
     refuseAccountData = true;
 
     await expectLater(
-      blockOnServer(client, '@ann:example.org', endCallsIn: endCallsIn),
+      blockOnServer(
+        client,
+        const UserId('@ann:example.org'),
+        endCallsIn: endCallsIn,
+      ),
       throwsA(isA<MatrixException>()),
     );
   });
@@ -111,7 +119,11 @@ void main() {
     );
     addRoom('!shared:example.org', Membership.join);
 
-    await blockOnServer(client, '@ann:example.org', endCallsIn: endCallsIn);
+    await blockOnServer(
+      client,
+      const UserId('@ann:example.org'),
+      endCallsIn: endCallsIn,
+    );
 
     expect(
       leftRooms(),
@@ -132,7 +144,7 @@ void main() {
 
     await blockOnServer(
       client,
-      '@ann:example.org',
+      const UserId('@ann:example.org'),
       endCallsIn: (roomIds) async {
         ended.addAll(roomIds);
         leftWhenEnding.addAll(leftRooms());

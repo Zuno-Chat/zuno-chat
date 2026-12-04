@@ -19,12 +19,12 @@ class LiveShareSweep {
   });
 
   final Client _client;
-  final bool Function(String roomId) _isActive;
-  final Future<String> Function(String roomId, Map<String, Object?> content)
+  final bool Function(RoomId roomId) _isActive;
+  final Future<EventId> Function(RoomId roomId, Map<String, Object?> content)
   _writeState;
   final Future<void> Function(
     Room room,
-    String eventId,
+    EventId eventId,
     Map<String, Object?> content,
   )
   _echoState;

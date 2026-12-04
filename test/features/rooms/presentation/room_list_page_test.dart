@@ -59,7 +59,7 @@ void main() {
         return http.Response('{}', 200);
       }),
     );
-    client.userID = '@me:example.org';
+    client.userID = const UserId('@me:example.org');
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
     room = buildTestRoom(client, notificationCount: 2);
@@ -68,7 +68,7 @@ void main() {
       state: [
         StrippedStateEvent(
           type: EventTypes.RoomName,
-          senderId: '@bob:example.org',
+          senderId: const UserId('@bob:example.org'),
           stateKey: '',
           content: {'name': 'Book club'},
         ),
@@ -346,13 +346,13 @@ void main() {
         state: [
           StrippedStateEvent(
             type: EventTypes.RoomCreate,
-            senderId: '@me:example.org',
+            senderId: const UserId('@me:example.org'),
             stateKey: '',
             content: {'type': 'm.space'},
           ),
           StrippedStateEvent(
             type: EventTypes.RoomName,
-            senderId: '@me:example.org',
+            senderId: const UserId('@me:example.org'),
             stateKey: '',
             content: {'name': 'Climbing club'},
           ),

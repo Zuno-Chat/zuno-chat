@@ -4,7 +4,7 @@ import '../../errors/caught_errors.dart';
 import '../../matrix/events/read_receipts.dart';
 import '../../push/nse/opaque_thread_ids.dart';
 
-typedef TimedEvent = ({String id, int ts});
+typedef TimedEvent = ({EventId id, int ts});
 
 TimedEvent? _newest(Iterable<TimedEvent> events, int boundMs) {
   TimedEvent? newest;
@@ -15,7 +15,7 @@ TimedEvent? _newest(Iterable<TimedEvent> events, int boundMs) {
   return newest;
 }
 
-Future<String?> resolveMarkReadEvent({
+Future<EventId?> resolveMarkReadEvent({
   required int eventSeconds,
   required TimedEvent? lastEvent,
   required Future<List<TimedEvent>> Function() local,
@@ -43,9 +43,9 @@ Future<String?> resolveMarkReadEvent({
   return _newest([?localPick, ?found], bound)?.id;
 }
 
-Future<String?> markReadEventIn(
+Future<EventId?> markReadEventIn(
   Room room, {
-  String? eventId,
+  EventId? eventId,
   int? eventSeconds,
 }) async {
   if (eventId != null) return eventId;
@@ -63,7 +63,7 @@ Future<String?> markReadEventIn(
         bound,
         Direction.b,
       );
-      return (id: found.eventId, ts: found.originServerTs);
+      return (id: EventId(found.eventId), ts: found.originServerTs);
     },
   );
 }

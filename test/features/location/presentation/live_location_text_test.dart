@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart' show UserId;
 
 import 'package:zuno/core/l10n/l10n.dart';
 import 'package:zuno/core/location/geo_uri.dart';
@@ -18,7 +19,7 @@ void main() {
     bool fromThisDevice = false,
     DateTime? refreshingSince,
   }) => LiveShareView(
-    userId: '@alex:x',
+    userId: UserId('@alex:x'),
     shareId: 's',
     deviceId: 'PHONE',
     endsAt: DateTime(2026, 10, 7, 15, 30),

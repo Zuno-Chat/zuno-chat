@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:matrix/matrix.dart' show UserId;
 
 import '../../../core/l10n/l10n.dart';
 import '../../../core/matrix/client/matrix_client_provider.dart';
@@ -21,7 +22,7 @@ class BlockedPeoplePage extends ConsumerStatefulWidget {
 }
 
 class _BlockedPeoplePageState extends ConsumerState<BlockedPeoplePage> {
-  final _unblocked = <String>{};
+  final _unblocked = <UserId>{};
   bool _busy = false;
   StreamSubscription<void>? _blockedListSub;
 
@@ -50,7 +51,7 @@ class _BlockedPeoplePageState extends ConsumerState<BlockedPeoplePage> {
     super.dispose();
   }
 
-  Future<void> _unblock(String userId) async {
+  Future<void> _unblock(UserId userId) async {
     setState(() => _busy = true);
     final unblocked = await unblockPerson(
       context,

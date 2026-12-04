@@ -14,7 +14,7 @@ bool isIncomingInvite(Room room) => room.membership == Membership.invite;
 
 enum InviteOutcome { sent, alreadyMember, alreadyInvited }
 
-Future<String?> inviteFromDialog(
+Future<UserId?> inviteFromDialog(
   BuildContext context,
   Room room, {
   required String title,
@@ -43,7 +43,7 @@ Future<String?> inviteFromDialog(
   }
 }
 
-Future<InviteOutcome> inviteToRoom(Room room, String userId) async {
+Future<InviteOutcome> inviteToRoom(Room room, UserId userId) async {
   final member = await room.requestUser(userId, requestProfile: false);
   if (member?.membership == Membership.join) {
     return InviteOutcome.alreadyMember;
@@ -63,15 +63,14 @@ String _inviteOutcomeText(AppLocalizations l10n, InviteOutcome outcome) =>
       InviteOutcome.alreadyInvited => l10n.commonInvitationAlreadySent,
     };
 
-String? inviterId(Room room) {
+UserId? inviterId(Room room) {
   final ownMember = ownInviteMember(room);
   if (ownMember != null) return ownMember.senderId;
   final ownId = room.client.userID;
-  final hero = (room.summary.mHeroes ?? []).firstWhere(
-    (id) => id != ownId,
-    orElse: () => '',
-  );
-  return hero.isEmpty ? null : hero;
+  return room.summary.mHeroes
+      ?.map(UserId.new)
+      .where((id) => id != ownId)
+      .firstOrNull;
 }
 
 StrippedStateEvent? ownInviteMember(Room room) {
@@ -97,7 +96,7 @@ Future<void> loadInviteMembers(Room room) async {
   }
 }
 
-Future<StrippedStateEvent?> _restoreMember(Room room, String userId) async {
+Future<StrippedStateEvent?> _restoreMember(Room room, UserId userId) async {
   try {
     return await room.requestUser(
       userId,
@@ -177,7 +176,7 @@ RoomInviteDisplay roomInviteDisplay(Room room, AppLocalizations l10n) {
 }
 
 typedef IncomingInviteView = ({
-  String? inviterId,
+  UserId? inviterId,
   String inviterName,
   bool inviterNamed,
   String name,

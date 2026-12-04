@@ -1,11 +1,12 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:zuno/core/calls/matrixrtc/call_peer_keys.dart';
 import 'package:zuno/core/calls/matrixrtc/call_sender_key_event.dart';
 import 'package:zuno/core/calls/models/voip_participant_id.dart';
 
-const _bob = VoipParticipantId(userId: '@bob:hs', deviceId: 'BOB');
+const _bob = VoipParticipantId(userId: UserId('@bob:hs'), deviceId: 'BOB');
 
 SenderKey _key(int epoch, int gen) =>
     (epoch: epoch, gen: gen, key: Uint8List(32));
@@ -66,7 +67,7 @@ void main() {
   test('at most eight devices are held for, and a new one pushes out the '
       'longest held', () {
     VoipParticipantId device(int i) =>
-        VoipParticipantId(userId: '@u$i:hs', deviceId: 'D$i');
+        VoipParticipantId(userId: UserId('@u$i:hs'), deviceId: 'D$i');
     for (var i = 0; i < 9; i++) {
       keys.receive(device(i), _key(1, 1), epoch: null);
     }
@@ -79,7 +80,7 @@ void main() {
 
   test('a device that sends again is held as the newest', () {
     VoipParticipantId device(int i) =>
-        VoipParticipantId(userId: '@u$i:hs', deviceId: 'D$i');
+        VoipParticipantId(userId: UserId('@u$i:hs'), deviceId: 'D$i');
     for (var i = 0; i < 8; i++) {
       keys.receive(device(i), _key(1, 1), epoch: null);
     }
@@ -93,7 +94,10 @@ void main() {
 
   test('a removed user\'s held and applied keys are dropped, and the devices '
       'whose applied keys went are named', () {
-    const carol = VoipParticipantId(userId: '@carol:hs', deviceId: 'CAROL');
+    const carol = VoipParticipantId(
+      userId: UserId('@carol:hs'),
+      deviceId: 'CAROL',
+    );
     keys.receive(_bob, _key(5, 1), epoch: 5);
     keys.receive(carol, _key(5, 1), epoch: null);
 

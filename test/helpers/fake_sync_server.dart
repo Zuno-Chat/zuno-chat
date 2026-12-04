@@ -94,7 +94,7 @@ T signInForSync<T extends Client>(T client) {
   client
     ..homeserver = Uri.parse('https://example.org')
     ..accessToken = 'token'
-    ..userID = '@me:example.org'
+    ..userID = UserId('@me:example.org')
     ..syncErrorTimeoutSec = 0;
   return client;
 }

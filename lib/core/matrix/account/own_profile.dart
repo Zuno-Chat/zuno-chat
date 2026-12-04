@@ -17,7 +17,7 @@ OwnProfile ownProfileFromMemory(Client client) {
   if (userId == null) return (name: '', avatar: null);
   final room = roomWithOwnMember(client);
   if (room == null) {
-    return (name: userId.localpart ?? userId, avatar: null);
+    return (name: userId.localpart, avatar: null);
   }
   final user = room.unsafeGetUserFromMemoryOrFallback(userId);
   return (name: user.calcDisplayname(), avatar: user.avatarUrl);

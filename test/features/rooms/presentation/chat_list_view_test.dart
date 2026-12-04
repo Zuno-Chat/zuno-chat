@@ -27,7 +27,7 @@ void main() {
       database: TimelineCapableFakeDatabaseApi(),
       httpClient: FakeHttpClient((_) async => http.Response('{}', 200)),
     );
-    client.userID = '@me:example.org';
+    client.userID = const UserId('@me:example.org');
   });
 
   Future<Room> joined(

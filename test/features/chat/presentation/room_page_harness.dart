@@ -107,7 +107,7 @@ class RoomPageHarness {
     client.baseUri = Uri.parse('https://example.org');
     client.bearerToken = 'test-token';
     room = Room(
-      id: '!room:example.org',
+      id: const RoomId('!room:example.org'),
       client: client,
       prev_batch: prevBatch,
       membership: membership,
@@ -141,13 +141,13 @@ class RoomPageHarness {
       room,
       state: [
         User(
-          '@bob:example.org',
+          const UserId('@bob:example.org'),
           membership: 'join',
           displayName: 'Bob',
           room: room,
         ),
         User(
-          '@me:example.org',
+          const UserId('@me:example.org'),
           membership: 'join',
           displayName: 'Me',
           room: room,

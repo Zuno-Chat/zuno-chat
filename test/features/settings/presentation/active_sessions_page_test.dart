@@ -29,8 +29,8 @@ import '../../../helpers/security_facts.dart';
 import '../../../helpers/uia_challenge.dart';
 import '../../verification/presentation/verification_harness.dart';
 
-const _me = '@alice:example.org';
-const _here = 'HERE';
+const _me = UserId('@alice:example.org');
+const _here = DeviceId('HERE');
 
 class _Keys extends DeviceKeys {
   _Keys(Client client, String deviceId, {this.approved = false})
@@ -53,7 +53,7 @@ class _DevicesClient extends Client {
   }
 
   @override
-  String? get deviceID => _here;
+  DeviceId? get deviceID => _here;
 
   List<Device> devices = [];
   Object? devicesError;

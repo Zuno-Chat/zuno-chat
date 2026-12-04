@@ -33,7 +33,7 @@ class _PushersClient extends Client {
   }
 
   @override
-  String? get deviceID => 'HERE';
+  DeviceId? get deviceID => const DeviceId('HERE');
 
   @override
   bool isLogged() => true;

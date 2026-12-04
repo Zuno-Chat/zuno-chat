@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:zuno/core/calls/matrixrtc/call_key_courier.dart';
 import 'package:zuno/core/calls/matrixrtc/call_sender_key_event.dart';
 import 'package:zuno/core/calls/models/voip_participant_id.dart';
@@ -10,8 +11,8 @@ import 'package:zuno/core/calls/models/voip_participant_id.dart';
 import '../../../helpers/fake_device_keys.dart';
 import '../../../helpers/to_device_recording_client.dart';
 
-const _bob = '@bob:example.org';
-const _carol = '@carol:example.org';
+const _bob = UserId('@bob:example.org');
+const _carol = UserId('@carol:example.org');
 const _bobId = VoipParticipantId(userId: _bob, deviceId: 'BOB');
 const _carolId = VoipParticipantId(userId: _carol, deviceId: 'CAROL');
 

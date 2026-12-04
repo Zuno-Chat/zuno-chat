@@ -122,7 +122,7 @@ void main() {
         room,
         state: [
           User(
-            '@alex:example.org',
+            UserId('@alex:example.org'),
             membership: 'join',
             displayName: 'Alex',
             avatarUrl: 'mxc://example.org/me',
@@ -149,7 +149,7 @@ void main() {
       invite,
       state: [
         User(
-          '@alex:example.org',
+          UserId('@alex:example.org'),
           membership: 'invite',
           displayName: 'Wrong',
           room: invite,

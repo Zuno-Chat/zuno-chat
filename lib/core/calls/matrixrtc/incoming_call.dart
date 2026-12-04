@@ -5,7 +5,7 @@ import '../models/call_kind.dart';
 class IncomingCall {
   final Room room;
   final String callId;
-  final String callerId;
+  final UserId callerId;
   final CallKind kind;
   final Duration? ringFor;
   final String? roomName;

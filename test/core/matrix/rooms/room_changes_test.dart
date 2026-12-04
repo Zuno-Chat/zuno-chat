@@ -18,18 +18,18 @@ SyncUpdate joined(String id, JoinedRoomUpdate update) => SyncUpdate(
 );
 
 MatrixEvent stateEvent(String type) => MatrixEvent(
-  eventId: r'$state',
+  eventId: EventId(r'$state'),
   type: type,
-  senderId: '@bob:example.org',
+  senderId: UserId('@bob:example.org'),
   originServerTs: DateTime(2026),
   stateKey: '',
   content: const {},
 );
 
 MatrixEvent message() => MatrixEvent(
-  eventId: r'$message',
+  eventId: EventId(r'$message'),
   type: EventTypes.Message,
-  senderId: '@bob:example.org',
+  senderId: UserId('@bob:example.org'),
   originServerTs: DateTime(2026),
   content: const {'msgtype': 'm.text', 'body': 'hi'},
 );

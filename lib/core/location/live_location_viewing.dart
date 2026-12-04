@@ -25,7 +25,7 @@ enum LiveShareStatus { waiting, live, notUpdating }
 
 @immutable
 class LiveShareView {
-  final String userId;
+  final UserId userId;
   final String shareId;
   final String deviceId;
   final DateTime endsAt;
@@ -120,8 +120,8 @@ class LiveLocationWatch {
 typedef _Held = ({String shareId, String deviceId, LivePosition position});
 
 typedef _Candidate = ({
-  String roomId,
-  String userId,
+  RoomId roomId,
+  UserId userId,
   String deviceId,
   String shareId,
   LivePosition position,
@@ -129,8 +129,8 @@ typedef _Candidate = ({
 });
 
 typedef _WatchTarget = ({
-  String roomId,
-  String userId,
+  RoomId roomId,
+  UserId userId,
   String deviceId,
   String shareId,
 });
@@ -151,10 +151,10 @@ class LiveLocationViewing {
   final Client _client;
   final bool Function() _isOffline;
   final _subscriptions = <StreamSubscription<Object?>>[];
-  final _positions = <String, Map<String, _Held>>{};
+  final _positions = <RoomId, Map<UserId, _Held>>{};
   final _held = <String, _Candidate>{};
   final _changes = StreamController<String>.broadcast();
-  final _watchedRooms = <String, int>{};
+  final _watchedRooms = <RoomId, int>{};
   final _signaled = <String, _WatchTarget>{};
   final _keysQueriedAt = <String, DateTime>{};
   final _membersRequested = <String>{};
@@ -173,7 +173,9 @@ class LiveLocationViewing {
     final ignored = _client.ignoredUsers.toSet();
     final views = <LiveShareView>[];
     DateTime? earliest;
-    for (final userId in [...?room.states[liveLocationStateType]?.keys]) {
+    for (final userId in [
+      ...?room.states[liveLocationStateType]?.keys.map(UserId.new),
+    ]) {
       final state = _liveState(room, userId, now, ignored);
       if (state == null) continue;
       final held = _positions[room.id]?[userId];
@@ -208,7 +210,7 @@ class LiveLocationViewing {
     return views;
   }
 
-  LiveLocationWatch watch(String roomId) {
+  LiveLocationWatch watch(RoomId roomId) {
     _watchedRooms.update(roomId, (count) => count + 1, ifAbsent: () => 1);
     _refreshWatches();
     return LiveLocationWatch._(() {
@@ -239,7 +241,7 @@ class LiveLocationViewing {
 
   LiveShareState? _liveState(
     Room room,
-    String userId,
+    UserId userId,
     DateTime now,
     Set<String> ignored,
   ) {
@@ -251,7 +253,7 @@ class LiveLocationViewing {
     return state;
   }
 
-  bool _isJoined(Room room, String userId) {
+  bool _isJoined(Room room, UserId userId) {
     final member = room.getState(EventTypes.RoomMember, userId);
     if (member != null) {
       return member.content['membership'] == Membership.join.name;
@@ -261,7 +263,7 @@ class LiveLocationViewing {
     return false;
   }
 
-  Future<void> _loadMember(Room room, String userId) async {
+  Future<void> _loadMember(Room room, UserId userId) async {
     try {
       await room.requestUser(userId, ignoreErrors: true);
     } catch (error, stack) {
@@ -573,7 +575,7 @@ final liveLocationViewingProvider = Provider<LiveLocationViewing>((ref) {
 });
 
 final liveSharesProvider = Provider.autoDispose
-    .family<List<LiveShareView>, String>((ref, roomId) {
+    .family<List<LiveShareView>, RoomId>((ref, roomId) {
       final client = ref.watch(matrixClientProvider);
       final viewing = ref.watch(liveLocationViewingProvider);
       final sharing = ref.watch(liveLocationSharingProvider);

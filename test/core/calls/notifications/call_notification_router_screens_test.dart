@@ -124,14 +124,14 @@ void main() {
   CallNotificationResponse response(
     CallNotificationAction action, {
     String callId = 'call1',
-    String? roomId,
+    RoomId? roomId,
     bool isVideo = false,
   }) => CallNotificationResponse(
     action: action,
     call: (
       roomId: roomId ?? room.id,
       callId: callId,
-      callerId: '@bob:example.org',
+      callerId: UserId('@bob:example.org'),
       isVideo: isVideo,
     ),
   );
@@ -143,7 +143,7 @@ void main() {
     await callStyle.ringNatively((
       roomId: room.id,
       callId: callId,
-      callerId: '@bob:example.org',
+      callerId: UserId('@bob:example.org'),
       isVideo: isVideo,
     ));
   }
@@ -162,7 +162,7 @@ void main() {
         IncomingCall(
           room: room,
           callId: 'call1',
-          callerId: '@bob:example.org',
+          callerId: UserId('@bob:example.org'),
           kind: CallKind.voice,
         ),
       );
@@ -317,7 +317,10 @@ void main() {
       final container = await pumpApp(tester);
 
       final handling = router(container).handle(
-        response(CallNotificationAction.accept, roomId: '!gone:example.org'),
+        response(
+          CallNotificationAction.accept,
+          roomId: RoomId('!gone:example.org'),
+        ),
       );
       await tester.pump(const Duration(seconds: 11));
       await handling;

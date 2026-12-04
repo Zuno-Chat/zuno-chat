@@ -33,7 +33,7 @@ void main() {
   }
 
   User member(Room room, String id, {String membership = 'join'}) =>
-      User(id, membership: membership, room: room);
+      User(UserId(id), membership: membership, room: room);
 
   group('memberActionsFor', () {
     test('an admin can do everything to a member of a room', () async {

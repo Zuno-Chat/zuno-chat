@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart'
     show NotificationResponse;
 
+import 'package:matrix/matrix.dart' show RoomId, UserId;
+
 import '../../errors/caught_errors.dart';
 import '../../notifications/local_notifications.dart';
 import '../../platform/platform_capabilities.dart';
@@ -23,9 +25,9 @@ class CallNotificationResponse {
 }
 
 typedef RingingCallInfo = ({
-  String roomId,
+  RoomId roomId,
   String callId,
-  String callerId,
+  UserId callerId,
   bool isVideo,
 });
 
@@ -49,9 +51,9 @@ RingingCallInfo? ringingCallFrom(Object? value) {
   if (roomId is! String || callId is! String) return null;
   final callerId = value['callerId'];
   return (
-    roomId: roomId,
+    roomId: RoomId(roomId),
     callId: callId,
-    callerId: callerId is String ? callerId : '',
+    callerId: UserId(callerId is String ? callerId : ''),
     isVideo: value['isVideo'] == true,
   );
 }

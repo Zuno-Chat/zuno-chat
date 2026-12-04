@@ -12,7 +12,6 @@ import '../l10n/l10n.dart';
 import '../matrix/client/matrix_client_provider.dart';
 import '../matrix/database/ephemeral_to_device.dart';
 import '../matrix/encryption/olm_sender.dart';
-import '../matrix/events/redactions.dart';
 import '../matrix/rooms/optimistic_room_state.dart';
 import '../matrix/sync/connectivity_provider.dart';
 import '../notifications/settings/notification_preview.dart';
@@ -33,7 +32,7 @@ const _ignoredUserList = 'm.ignored_user_list';
 
 @immutable
 class OwnLiveShare {
-  final String roomId;
+  final RoomId roomId;
   final String shareId;
   final DateTime endsAt;
 
@@ -82,7 +81,7 @@ class _ActiveShare {
     required this.endsAt,
   });
 
-  final String roomId;
+  final RoomId roomId;
   final String shareId;
   final DateTime endsAt;
   final watchers = <String, _Watcher>{};
@@ -90,7 +89,7 @@ class _ActiveShare {
   final watcherSentAt = <String, DateTime>{};
   final startEventIds = <String>{};
   bool published = false;
-  String? stateEventId;
+  EventId? stateEventId;
   Timer? endTimer;
   LiveSendRecord? lastToEveryone;
   LiveSendRecord? lastToWatchers;
@@ -135,8 +134,8 @@ class LiveLocationSharing {
   final NotificationPreview Function() _previewLevel;
   final Future<List<DeviceKeys>> Function(Room room) _recipients;
   final _subscriptions = <StreamSubscription<Object?>>[];
-  final _active = <String, _ActiveShare>{};
-  final _stateWrites = <String, Future<void>>{};
+  final _active = <RoomId, _ActiveShare>{};
+  final _stateWrites = <RoomId, Future<void>>{};
   late final _sweep = LiveShareSweep(
     client: _client,
     isActive: _active.containsKey,
@@ -165,7 +164,7 @@ class LiveLocationSharing {
 
   Stream<LiveCaptureFailure> get captureLost => _captureLost.stream;
 
-  bool isSharingIn(String roomId) => _active.containsKey(roomId);
+  bool isSharingIn(RoomId roomId) => _active.containsKey(roomId);
 
   Future<void> start(
     Room room,
@@ -235,7 +234,7 @@ class LiveLocationSharing {
     unawaited(_evaluate(share));
   }
 
-  Future<void> stop(String roomId) async {
+  Future<void> stop(RoomId roomId) async {
     final share = _active.remove(roomId);
     if (share == null) return;
     share.endTimer?.cancel();
@@ -252,7 +251,7 @@ class LiveLocationSharing {
     }
   }
 
-  Future<void> stopIn(String roomId) async {
+  Future<void> stopIn(RoomId roomId) async {
     if (_active.containsKey(roomId)) return stop(roomId);
     await _clearState(roomId);
   }
@@ -385,18 +384,15 @@ class LiveLocationSharing {
   void _stopUnwatched(Future<void> Function() stopping) =>
       unawaited(runBestEffort(stopping, label: 'live location stop'));
 
-  Future<String> _writeState(String roomId, Map<String, Object?> content) {
+  Future<EventId> _writeState(RoomId roomId, Map<String, Object?> content) {
     final userId = _client.userID;
     if (userId == null) return Future.error(StateError('signed out'));
     final previous = _stateWrites[roomId] ?? Future<void>.value();
     final write = previous.then(
       (_) => retryWithBackoff(
-        () => _client.setRoomStateWithKey(
-          roomId,
-          liveLocationStateType,
-          userId,
-          content,
-        ),
+        () => _client
+            .setRoomStateWithKey(roomId, liveLocationStateType, userId, content)
+            .then(EventId.new),
         label: 'live location state',
         retryIf: (error) => error is! MatrixException,
       ),
@@ -407,7 +403,7 @@ class LiveLocationSharing {
 
   Future<void> _echoState(
     Room room,
-    String eventId,
+    EventId eventId,
     Map<String, Object?> content,
   ) => runBestEffort(() async {
     final userId = _client.userID;
@@ -421,7 +417,7 @@ class LiveLocationSharing {
     );
   }, label: 'echo live location state');
 
-  Future<void> _clearState(String roomId) async {
+  Future<void> _clearState(RoomId roomId) async {
     final eventId = await _writeState(roomId, const {});
     final room = _client.getRoomById(roomId);
     if (room != null && !_active.containsKey(roomId)) {
@@ -722,7 +718,7 @@ class LiveLocationSharing {
       if (events.any(
         (event) =>
             event.type == EventTypes.Redaction &&
-            share.startEventIds.contains(redactionTarget(event)),
+            share.startEventIds.contains(event.redacts),
       )) {
         _stopUnwatched(() => stop(share.roomId));
         continue;

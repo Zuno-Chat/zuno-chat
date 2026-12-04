@@ -18,7 +18,9 @@ void main() {
     room = buildTestRoom(client);
     await syncRoom(
       room,
-      state: [User('@bob:example.org', membership: 'join', room: room)],
+      state: [
+        User(const UserId('@bob:example.org'), membership: 'join', room: room),
+      ],
     );
   });
 

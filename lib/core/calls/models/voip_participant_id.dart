@@ -1,5 +1,7 @@
+import 'package:matrix/matrix.dart';
+
 class VoipParticipantId {
-  final String userId;
+  final UserId userId;
   final String deviceId;
 
   const VoipParticipantId({required this.userId, required this.deviceId});

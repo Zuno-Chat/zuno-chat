@@ -151,7 +151,7 @@ void main() {
     });
 
     test('starting a call takes down the system ring for that call', () async {
-      SystemRing.instance.set(roomId: _roomId, callId: _callId);
+      SystemRing.instance.set(roomId: RoomId(_roomId), callId: _callId);
       final container = syncing(iosCapabilities);
 
       await start(container);

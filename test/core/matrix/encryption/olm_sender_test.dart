@@ -16,7 +16,7 @@ void main() {
   });
 
   ToDeviceEvent fromAlex({String? senderKey}) => ToDeviceEvent(
-    sender: '@alex:x',
+    sender: UserId('@alex:x'),
     type: 'im.zuno.test',
     content: const {},
     encryptedContent: senderKey == null

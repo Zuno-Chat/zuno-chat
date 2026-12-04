@@ -39,14 +39,15 @@ class RoomListingRefused implements Exception {
 
 RoomAccess roomAccessOf(Room room) => _accessFor(room.joinRules);
 
-List<String> allowedRoomIdsOf(Room room) => [
+List<RoomId> allowedRoomIdsOf(Room room) => [
   for (final rule
       in room
               .getState(EventTypes.RoomJoinRules)
               ?.content
               .tryGetList<Object?>('allow') ??
           const <Object?>[])
-    if (rule case {'type': 'm.room_membership', 'room_id': final String id}) id,
+    if (rule case {'type': 'm.room_membership', 'room_id': final String id})
+      RoomId(id),
 ];
 
 RoomAccess listedRoomAccess(String? joinRule) => _accessFor(
@@ -65,7 +66,7 @@ RoomAccess _accessFor(JoinRules? rule) => switch (rule) {
 bool canChangeRoomAccess(Room room) =>
     !room.isDirectChat && ownRoomRole(room) == RoomRole.admin;
 
-Future<String> createGroupRoom(
+Future<RoomId> createGroupRoom(
   Client client, {
   required String name,
   required RoomAccess access,
@@ -88,7 +89,7 @@ Future<String> createGroupRoom(
   }
 }
 
-Future<String> startEncryptedDirectChat(Client client, String userId) =>
+Future<RoomId> startEncryptedDirectChat(Client client, UserId userId) =>
     client.startDirectChat(
       userId,
       enableEncryption: true,

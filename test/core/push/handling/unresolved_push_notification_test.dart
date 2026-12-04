@@ -13,7 +13,10 @@ void main() {
       expect(
         unresolvedPushNotification(
           client,
-          const PushNotification(roomId: '!room:example.org', eventId: r'$e'),
+          const PushNotification(
+            roomId: RoomId('!room:example.org'),
+            eventId: EventId(r'$e'),
+          ),
         ),
         const MessageNotificationContent(
           roomId: '!room:example.org',
@@ -30,7 +33,7 @@ void main() {
         unresolvedPushNotification(
           client,
           const PushNotification(
-            roomId: '!room:example.org',
+            roomId: RoomId('!room:example.org'),
             roomName: 'Weeknight plans',
           ),
         )?.title,
@@ -43,7 +46,7 @@ void main() {
         unresolvedPushNotification(
           client,
           const PushNotification(
-            roomId: '!room:example.org',
+            roomId: RoomId('!room:example.org'),
             senderDisplayName: 'Ada',
           ),
         )?.title,
@@ -77,7 +80,10 @@ void main() {
 
       final content = unresolvedPushNotification(
         local,
-        const PushNotification(roomId: '!known:example.org', eventId: r'$e'),
+        const PushNotification(
+          roomId: RoomId('!known:example.org'),
+          eventId: EventId(r'$e'),
+        ),
       );
 
       expect(content?.title, 'Team');

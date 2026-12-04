@@ -103,7 +103,7 @@ void main() {
   group('the database hooks', () {
     Future<void> storeSession(_HookedDatabase database) =>
         database.storeInboundGroupSession(
-          '!r',
+          RoomId('!r'),
           's1',
           'p',
           _forwarded,
@@ -121,7 +121,7 @@ void main() {
         await storeSession(database);
         await database.updateInboundGroupSessionIndexes(
           _indexes({0: 1}),
-          '!r',
+          RoomId('!r'),
           's1',
         );
 
@@ -144,7 +144,7 @@ void main() {
       await storeSession(database);
       await database.updateInboundGroupSessionIndexes(
         _indexes({0: 1}),
-        '!r',
+        RoomId('!r'),
         's1',
       );
 
@@ -438,8 +438,8 @@ void main() {
           Event(
             type: EventTypes.Message,
             content: {'body': 'old'},
-            senderId: '@a:zuno.im',
-            eventId: r'$old',
+            senderId: UserId('@a:zuno.im'),
+            eventId: EventId(r'$old'),
             originServerTs: now.subtract(const Duration(days: 31)),
             room: room,
           ),

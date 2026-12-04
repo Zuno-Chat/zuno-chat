@@ -15,7 +15,7 @@ class _PlaceholderDatabase extends FakeDatabaseApi with RecordsRemovedEvents {
   Object? lookupError;
 
   @override
-  Future<Event?> getEventById(String eventId, Room room) async {
+  Future<Event?> getEventById(EventId eventId, Room room) async {
     if (lookupError case final error?) throw error;
     return stored?.eventId == eventId ? stored : null;
   }
@@ -26,9 +26,9 @@ void main() {
   final room = buildTestRoom(client);
 
   Event withStatus(EventStatus status) => Event(
-    eventId: 'txid-1',
+    eventId: EventId('txid-1'),
     type: EventTypes.Message,
-    senderId: '@me:example.org',
+    senderId: UserId('@me:example.org'),
     originServerTs: clock.now(),
     content: const {'msgtype': 'm.video', 'body': 'video.mp4'},
     status: status,
@@ -86,9 +86,9 @@ void main() {
     });
 
     Event stored(EventStatus status) => db.stored = Event(
-      eventId: 'txid-1',
+      eventId: EventId('txid-1'),
       type: EventTypes.Message,
-      senderId: '@me:example.org',
+      senderId: UserId('@me:example.org'),
       originServerTs: clock.now(),
       content: const {'msgtype': 'm.video', 'body': 'video.mp4'},
       status: status,

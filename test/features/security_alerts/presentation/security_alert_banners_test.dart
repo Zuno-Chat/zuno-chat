@@ -46,7 +46,7 @@ void main() {
           (_bob, 'join'),
           (_carol, 'invite'),
         ])
-          User(id, membership: membership, room: room),
+          User(UserId(id), membership: membership, room: room),
       ],
     );
   });

@@ -30,7 +30,7 @@ Future<Client> _client() async {
     room,
     state: [
       User(
-        '@alex:example.org',
+        const UserId('@alex:example.org'),
         membership: 'join',
         displayName: 'Alex Doe',
         room: room,
@@ -143,7 +143,7 @@ void main() {
       room,
       state: [
         User(
-          '@alex:example.org',
+          const UserId('@alex:example.org'),
           membership: 'join',
           displayName: 'Alexandra',
           room: room,
@@ -164,7 +164,7 @@ void main() {
     final room = buildTestRoom(client, partial: true);
     client.rooms.add(room);
     db.ownMember = User(
-      '@alex:example.org',
+      const UserId('@alex:example.org'),
       membership: 'join',
       displayName: 'Alex From Disk',
       room: room,

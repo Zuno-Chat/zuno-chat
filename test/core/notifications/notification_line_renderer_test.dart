@@ -50,6 +50,32 @@ void main() {
     expect(line.stored.eventId, r'$1');
   });
 
+  test('a stored sender that is not a user ID is never looked up', () async {
+    db.events.add(
+      buildTestEvent(
+        room,
+        eventId: r'$1',
+        senderId: '@a:x',
+        content: {'msgtype': MessageTypes.Text, 'body': 'see you at noon'},
+      ),
+    );
+
+    for (final senderId in ['@nobody', '!room:x']) {
+      final line = await renderer.line(
+        room.id,
+        StoredNotificationLine(
+          eventId: r'$1',
+          senderId: senderId,
+          kind: NotificationLineKind.message,
+          timestamp: DateTime.utc(2031),
+        ),
+      );
+
+      expect(line.text, 'see you at noon', reason: senderId);
+    }
+    expect(db.lookups, isEmpty);
+  });
+
   test('a notice line is rebuilt by its own wording', () async {
     db.events.add(
       buildTestEvent(

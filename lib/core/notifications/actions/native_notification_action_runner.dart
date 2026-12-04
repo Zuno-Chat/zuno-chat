@@ -15,7 +15,7 @@ typedef MessageActionPerformer = Future<void> Function(
   String txid,
 );
 
-typedef MarkReadEventFinder = Future<String?> Function(
+typedef MarkReadEventFinder = Future<EventId?> Function(
   Room room,
   NativeNotificationAction action,
 );
@@ -159,7 +159,7 @@ class NativeNotificationActionRunner {
   }
 }
 
-Future<String?> _markReadEventIn(Room room, NativeNotificationAction action) =>
+Future<EventId?> _markReadEventIn(Room room, NativeNotificationAction action) =>
     markReadEventIn(
       room,
       eventId: action.eventId,

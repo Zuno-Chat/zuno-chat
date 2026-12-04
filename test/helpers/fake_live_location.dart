@@ -89,7 +89,7 @@ class LiveLocationTestClient extends Client {
         database: FakeDatabaseApi(),
         importantStateEvents: {...zunoImportantStateEvents},
       ) {
-    userID = '@me:x';
+    userID = const UserId('@me:x');
   }
 
   final stateWrites = <LiveStateWrite>[];
@@ -107,7 +107,7 @@ class LiveLocationTestClient extends Client {
   var _events = 0;
 
   @override
-  String? get deviceID => 'MINE';
+  DeviceId? get deviceID => const DeviceId('MINE');
 
   @override
   bool get encryptionEnabled => true;
@@ -116,7 +116,7 @@ class LiveLocationTestClient extends Client {
   Encryption? get encryption => _encryption;
 
   @override
-  List<String> get ignoredUsers => List.of(ignored);
+  List<UserId> get ignoredUsers => [...ignored.map(UserId.new)];
 
   @override
   Future<String> setRoomStateWithKey(
@@ -205,24 +205,24 @@ class LiveLocationTestRoom extends Room {
   ]) => title;
 
   @override
-  Future<String?> sendEvent(
+  Future<EventId?> sendEvent(
     Map<String, dynamic> content, {
     String type = EventTypes.Message,
     String? txid,
     Event? inReplyTo,
-    String? editEventId,
-    String? threadRootEventId,
-    String? threadLastEventId,
+    EventId? editEventId,
+    EventId? threadRootEventId,
+    EventId? threadLastEventId,
     bool displayPendingEvent = true,
   }) async {
     sent.add(content);
-    return sendFails ? null : '\$start-$id';
+    return sendFails ? null : EventId('\$start-$id');
   }
 }
 
 class LiveLocationHarness {
   LiveLocationHarness._() {
-    room = LiveLocationTestRoom(id: '!family:x', client: client)
+    room = LiveLocationTestRoom(id: const RoomId('!family:x'), client: client)
       ..partial = false;
   }
 
@@ -273,7 +273,9 @@ class LiveLocationHarness {
 
   Future<void> member(String userId, String name) => syncRoom(
     room,
-    state: [User(userId, membership: 'join', displayName: name, room: room)],
+    state: [
+      User(UserId(userId), membership: 'join', displayName: name, room: room),
+    ],
   );
 
   Future<void> shareFrom(
@@ -289,8 +291,8 @@ class LiveLocationHarness {
         Event(
           type: liveLocationStateType,
           stateKey: userId,
-          senderId: userId,
-          eventId: '\$state-$userId-$shareId',
+          senderId: UserId(userId),
+          eventId: EventId('\$state-$userId-$shareId'),
           originServerTs: now,
           content: LiveShareState(
             shareId: shareId,
@@ -317,7 +319,7 @@ class LiveLocationHarness {
     _viewing ??= _startViewing();
     client.onToDeviceEvent.add(
       ToDeviceEvent(
-        sender: userId,
+        sender: UserId(userId),
         type: liveLocationPositionType,
         content: livePositionContent(
           roomId: room.id,
@@ -331,8 +333,8 @@ class LiveLocationHarness {
 
   Event startMessage(String senderId, {String shareId = 'share1'}) => Event(
     type: EventTypes.Message,
-    senderId: senderId,
-    eventId: '\$start-$senderId',
+    senderId: UserId(senderId),
+    eventId: EventId('\$start-$senderId'),
     originServerTs: clock.now(),
     content: liveLocationStartContent(
       shareId: shareId,

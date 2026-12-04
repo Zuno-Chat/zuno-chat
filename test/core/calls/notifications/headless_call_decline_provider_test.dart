@@ -54,7 +54,10 @@ void main() {
   test('a decline for a room this device does not know still stops the '
       'ring, and sends nothing', () async {
     LocalNotifications.instance.onHeadlessDeclineForTest(
-      const HeadlessCallDecline(roomId: '!unknown:example.org', callId: 'c1'),
+      const HeadlessCallDecline(
+        roomId: RoomId('!unknown:example.org'),
+        callId: 'c1',
+      ),
     );
     await pumpEventQueue();
 

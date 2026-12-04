@@ -21,10 +21,14 @@ void main() {
   setUp(() {
     client = buildTestClient(userId: '@me:example.org');
     room = buildTestRoom(client);
-    bob = User('@bob:example.org', membership: 'invite', room: room);
+    bob = User(
+      const UserId('@bob:example.org'),
+      membership: 'invite',
+      room: room,
+    );
   });
 
-  User member(String id) => User(id, membership: 'join', room: room);
+  User member(String id) => User(UserId(id), membership: 'join', room: room);
 
   Future<void> setMemberCounts({required int joined, int invited = 0}) =>
       syncRoom(
@@ -105,7 +109,11 @@ void main() {
       tester,
       participants: [
         bob,
-        User('@cat:example.org', membership: 'invite', room: room),
+        User(
+          const UserId('@cat:example.org'),
+          membership: 'invite',
+          room: room,
+        ),
       ],
     );
 

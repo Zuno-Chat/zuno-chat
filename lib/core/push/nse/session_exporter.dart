@@ -35,7 +35,7 @@ mixin InboundSessionHooks on DatabaseApi {
 
   @override
   Future<void> storeInboundGroupSession(
-    String roomId,
+    RoomId roomId,
     String sessionId,
     String pickle,
     String content,
@@ -68,7 +68,7 @@ mixin InboundSessionHooks on DatabaseApi {
   @override
   Future<void> updateInboundGroupSessionIndexes(
     String indexes,
-    String roomId,
+    RoomId roomId,
     String sessionId,
   ) async {
     final before = await getInboundGroupSession(roomId, sessionId);

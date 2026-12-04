@@ -45,7 +45,7 @@ void main() {
         database: TimelineCapableFakeDatabaseApi(),
         httpClient: httpClient,
       )
-      ..userID = '@me:example.org'
+      ..userID = UserId('@me:example.org')
       ..homeserver = Uri.parse('https://example.org')
       ..accessToken = 'test-token';
   }

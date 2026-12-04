@@ -11,6 +11,7 @@ import '../../../core/errors/best_effort.dart';
 import '../../../core/errors/caught_errors.dart';
 import '../../../core/format/date_labels.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/matrix/account/server_name.dart';
 import '../../../core/matrix/rooms/communities.dart';
 import '../../../core/matrix/rooms/joinable_rooms_feed.dart';
 import '../../../core/matrix/rooms/membership/join_requests.dart';
@@ -89,7 +90,7 @@ class CommunityPage extends ConsumerStatefulWidget {
 class _CommunityPageState extends ConsumerState<CommunityPage>
     with RouteSettled {
   final _memo = RowMemo<ChatRowData>();
-  final _joining = <String>{};
+  final _joining = <RoomId>{};
   late final _more = JoinableRoomsFeed(_community, loadPage: widget.loadRooms);
   bool _loadingMembers = false;
 
@@ -141,11 +142,10 @@ class _CommunityPageState extends ConsumerState<CommunityPage>
     for (final child in _community.spaceChildren) {
       if (child.roomId == roomId) return child.via;
     }
-    return [_client.userID!.domain!];
+    return [ownServerName(_client)!];
   }
 
-  Future<void> _join(SpaceRoomsChunk$2 chunk) async {
-    final id = chunk.roomId;
+  Future<void> _join(RoomId id) async {
     setState(() => _joining.add(id));
     Room? room;
     await attempt(
@@ -160,7 +160,7 @@ class _CommunityPageState extends ConsumerState<CommunityPage>
     if (joined != null) widget.openRoom(context, joined);
   }
 
-  Widget _joinable(SpaceRoomsChunk$2 chunk, Set<String> asked) {
+  Widget _joinable(SpaceRoomsChunk$2 chunk, Set<RoomId> asked) {
     final id = chunk.roomId;
     return JoinableRoomRow(
       key: ValueKey(id),
@@ -184,9 +184,9 @@ class _CommunityPageState extends ConsumerState<CommunityPage>
   }
 
   Future<void> _act(SpaceRoomsChunk$2 chunk) {
-    final id = chunk.roomId;
+    final id = RoomId(chunk.roomId);
     return switch (joinEntryFor(chunk, ref.read(joinRequestsProvider))) {
-      JoinEntry.join => _join(chunk),
+      JoinEntry.join => _join(id),
       JoinEntry.ask => _answer(
         id,
         () => ref.read(joinRequestsProvider.notifier).ask(id, via: _viaFor(id)),
@@ -196,7 +196,7 @@ class _CommunityPageState extends ConsumerState<CommunityPage>
     };
   }
 
-  Future<void> _withdraw(String roomId) async {
+  Future<void> _withdraw(RoomId roomId) async {
     final l10n = context.l10n;
     final confirmed = await confirm(
       context,
@@ -213,7 +213,7 @@ class _CommunityPageState extends ConsumerState<CommunityPage>
   }
 
   Future<void> _answer(
-    String roomId,
+    RoomId roomId,
     Future<void> Function() action, {
     required String failed,
   }) async {
@@ -234,7 +234,7 @@ class _CommunityPageState extends ConsumerState<CommunityPage>
     final newRoom = await showNewRoomDialog(context, community: name);
     if (newRoom == null || newRoom.name.isEmpty || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    String roomId;
+    RoomId roomId;
     try {
       roomId = await createCommunityRoom(
         _community,
@@ -276,7 +276,7 @@ class _CommunityPageState extends ConsumerState<CommunityPage>
 
   Widget _roomRow(
     Room room,
-    Map<String, int> corrections,
+    Map<RoomId, int> corrections,
     DateTime now,
     DateLabels labels,
   ) {
@@ -337,8 +337,8 @@ class _CommunityPageState extends ConsumerState<CommunityPage>
 
   Widget _page(
     BuildContext context,
-    Map<String, int> corrections,
-    Set<String> asked,
+    Map<RoomId, int> corrections,
+    Set<RoomId> asked,
   ) {
     final community = _community;
     final rooms = communityRooms(community);

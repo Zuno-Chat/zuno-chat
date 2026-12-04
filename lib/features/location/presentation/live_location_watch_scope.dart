@@ -1,11 +1,12 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:matrix/matrix.dart' show RoomId;
 
 import '../../../core/location/live_location_viewing.dart';
 import '../../../core/ui/visible_in_front.dart';
 
 class LiveLocationWatchScope extends ConsumerStatefulWidget {
-  final String roomId;
+  final RoomId roomId;
   final Widget child;
 
   const LiveLocationWatchScope({

@@ -52,7 +52,12 @@ void main() {
     await syncRoom(
       room,
       state: [
-        User(userId, membership: 'leave', displayName: displayName, room: room),
+        User(
+          UserId(userId),
+          membership: 'leave',
+          displayName: displayName,
+          room: room,
+        ),
       ],
     );
     await setSummary(joined: 1);
@@ -72,7 +77,7 @@ void main() {
         room,
         state: [
           User(
-            '@bob:example.org',
+            UserId('@bob:example.org'),
             membership: 'join',
             displayName: 'Bob',
             room: room,
@@ -107,9 +112,9 @@ void main() {
       await syncRoom(
         room,
         state: [
-          User('@me:example.org', membership: 'join', room: room),
+          User(UserId('@me:example.org'), membership: 'join', room: room),
           User(
-            '@bob:example.org',
+            UserId('@bob:example.org'),
             membership: 'invite',
             displayName: 'Bob Bobson',
             room: room,
@@ -124,9 +129,9 @@ void main() {
       await syncRoom(
         room,
         state: [
-          User('@me:example.org', membership: 'join', room: room),
-          User('@bob:example.org', membership: 'invite', room: room),
-          User('@carol:example.org', membership: 'invite', room: room),
+          User(UserId('@me:example.org'), membership: 'join', room: room),
+          User(UserId('@bob:example.org'), membership: 'invite', room: room),
+          User(UserId('@carol:example.org'), membership: 'invite', room: room),
         ],
       );
 
@@ -137,9 +142,9 @@ void main() {
       await syncRoom(
         room,
         state: [
-          User('@me:example.org', membership: 'join', room: room),
+          User(UserId('@me:example.org'), membership: 'join', room: room),
           User(
-            '@bob:example.org',
+            UserId('@bob:example.org'),
             membership: 'invite',
             displayName: 'Bob Bobson',
             room: room,
@@ -155,9 +160,9 @@ void main() {
       await syncRoom(
         room,
         state: [
-          User('@me:example.org', membership: 'join', room: room),
+          User(UserId('@me:example.org'), membership: 'join', room: room),
           User(
-            '@bob:example.org',
+            UserId('@bob:example.org'),
             membership: 'invite',
             displayName: 'Bob Bobson',
             room: room,
@@ -218,7 +223,7 @@ void main() {
       expect(db.lookups, ['@test2:example.org']);
       expect(
         room
-            .unsafeGetUserFromMemoryOrFallback('@test2:example.org')
+            .unsafeGetUserFromMemoryOrFallback(UserId('@test2:example.org'))
             .calcDisplayname(),
         'George',
       );
@@ -237,7 +242,7 @@ void main() {
       await setSummary(heroes: ['@me:example.org', '@ann:example.org']);
       db.displayNames['@ann:example.org'] = 'Ann Lee';
       await room.requestUser(
-        '@ann:example.org',
+        UserId('@ann:example.org'),
         requestState: false,
         requestProfile: false,
       );
@@ -283,7 +288,7 @@ void main() {
         room,
         state: [
           User(
-            '@bob:example.org',
+            UserId('@bob:example.org'),
             membership: 'join',
             displayName: 'Bob',
             room: room,

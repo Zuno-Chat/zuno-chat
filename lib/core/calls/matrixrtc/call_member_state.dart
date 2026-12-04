@@ -68,7 +68,11 @@ class RtcMembership {
   };
 }
 
-typedef CallJoin = ({String userId, String? eventId, RtcMembership membership});
+typedef CallJoin = ({
+  UserId userId,
+  EventId? eventId,
+  RtcMembership membership,
+});
 
 Iterable<CallJoin> callJoins(Room room, String callId) sync* {
   final states = room.states[callMemberEventType] ?? const {};
@@ -83,7 +87,7 @@ Iterable<CallJoin> callJoins(Room room, String callId) sync* {
       }
     }
     for (final membership in byDevice.values) {
-      yield (userId: userId, eventId: eventId, membership: membership);
+      yield (userId: UserId(userId), eventId: eventId, membership: membership);
     }
   }
 }
@@ -95,7 +99,7 @@ Map<String, Object?> leavingCallMembership(String callId) => {
   _leftCallIdKey: callId,
 };
 
-bool hasLeftCall(Room room, String userId, String callId) =>
+bool hasLeftCall(Room room, UserId userId, String callId) =>
     room.getState(callMemberEventType, userId)?.content[_leftCallIdKey] ==
     callId;
 

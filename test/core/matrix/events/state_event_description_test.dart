@@ -14,8 +14,8 @@ void main() {
     await syncRoom(
       room,
       state: [
-        User('@alice:example.org', displayName: 'Alice', room: room),
-        User('@bob:example.org', displayName: 'Bob', room: room),
+        User(UserId('@alice:example.org'), displayName: 'Alice', room: room),
+        User(UserId('@bob:example.org'), displayName: 'Bob', room: room),
       ],
     );
   });

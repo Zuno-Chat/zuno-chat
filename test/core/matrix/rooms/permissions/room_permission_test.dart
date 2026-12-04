@@ -250,8 +250,14 @@ void main() {
         'users': {'@mod:example.org': 50, '@admin:example.org': 100},
       });
 
-      expect(hasRoomPermission(room, '@mod:example.org', 'kick'), isTrue);
-      expect(hasRoomPermission(room, '@admin:example.org', 'kick'), isTrue);
+      expect(
+        hasRoomPermission(room, UserId('@mod:example.org'), 'kick'),
+        isTrue,
+      );
+      expect(
+        hasRoomPermission(room, UserId('@admin:example.org'), 'kick'),
+        isTrue,
+      );
     });
 
     test('anyone below the level does not', () async {
@@ -260,8 +266,14 @@ void main() {
         'users': {'@mod:example.org': 50},
       });
 
-      expect(hasRoomPermission(room, '@mod:example.org', 'kick'), isFalse);
-      expect(hasRoomPermission(room, '@member:example.org', 'kick'), isFalse);
+      expect(
+        hasRoomPermission(room, UserId('@mod:example.org'), 'kick'),
+        isFalse,
+      );
+      expect(
+        hasRoomPermission(room, UserId('@member:example.org'), 'kick'),
+        isFalse,
+      );
     });
 
     test('a missing level reads as the catalog fallback', () async {
@@ -269,8 +281,14 @@ void main() {
         'users': {'@mod:example.org': 50},
       });
 
-      expect(hasRoomPermission(room, '@mod:example.org', 'kick'), isTrue);
-      expect(hasRoomPermission(room, '@member:example.org', 'kick'), isFalse);
+      expect(
+        hasRoomPermission(room, UserId('@mod:example.org'), 'kick'),
+        isTrue,
+      );
+      expect(
+        hasRoomPermission(room, UserId('@member:example.org'), 'kick'),
+        isFalse,
+      );
     });
   });
 

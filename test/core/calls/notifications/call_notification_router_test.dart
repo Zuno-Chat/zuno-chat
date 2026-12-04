@@ -115,13 +115,13 @@ void main() {
     'isVideo': false,
   };
 
-  CallNotificationResponse accept({String? roomId, String callId = 'call1'}) =>
+  CallNotificationResponse accept({RoomId? roomId, String callId = 'call1'}) =>
       CallNotificationResponse(
         action: CallNotificationAction.accept,
         call: (
           roomId: roomId ?? room.id,
           callId: callId,
-          callerId: '@bob:example.org',
+          callerId: UserId('@bob:example.org'),
           isVideo: false,
         ),
       );
@@ -224,7 +224,7 @@ void main() {
         call: (
           roomId: room.id,
           callId: 'call1',
-          callerId: '@bob:example.org',
+          callerId: UserId('@bob:example.org'),
           isVideo: false,
         ),
       ),
@@ -497,7 +497,9 @@ void main() {
       });
 
       testWidgets('as failed when the room never arrives', (tester) async {
-        final handling = router().handle(accept(roomId: '!gone:example.org'));
+        final handling = router().handle(
+          accept(roomId: RoomId('!gone:example.org')),
+        );
         await tester.pump(const Duration(seconds: 11));
         await handling;
 
@@ -526,7 +528,9 @@ void main() {
       });
 
       testWidgets('when the room never arrives', (tester) async {
-        final handling = router().handle(accept(roomId: '!gone:example.org'));
+        final handling = router().handle(
+          accept(roomId: RoomId('!gone:example.org')),
+        );
         await tester.pump(const Duration(seconds: 11));
         await handling;
 

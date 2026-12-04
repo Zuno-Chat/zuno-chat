@@ -12,7 +12,7 @@ import '../platform/incoming_call_presenter.dart';
 const callDeclineWakeLock = HeadlessWakeLock(tag: 'call_decline');
 
 Future<void> runHeadlessCallDecline({
-  required String roomId,
+  required RoomId roomId,
   required String callId,
   required Future<bool> Function() handOff,
   required Future<Client> Function() clientBuilder,

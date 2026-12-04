@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:matrix/matrix.dart' show UserId;
 
 import '../../errors/best_effort.dart';
 import '../../errors/caught_errors.dart';
@@ -99,7 +100,10 @@ class CallMediaEngine implements CallEngine {
   PlatformCapabilities get _capabilities =>
       _injectedCapabilities ?? ambientCapabilities;
 
-  static const _localId = VoipParticipantId(userId: 'local', deviceId: 'local');
+  static const _localId = VoipParticipantId(
+    userId: UserId('local'),
+    deviceId: 'local',
+  );
 
   void _onOpened(CallConnection connection) {
     if (_left) {

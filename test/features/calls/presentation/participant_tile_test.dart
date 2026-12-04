@@ -12,7 +12,10 @@ import 'package:zuno/features/calls/presentation/participant_tile.dart';
 import '../../../helpers/fake_matrix.dart';
 
 void main() {
-  const id = VoipParticipantId(userId: '@bob:example.org', deviceId: 'B');
+  const id = VoipParticipantId(
+    userId: UserId('@bob:example.org'),
+    deviceId: 'B',
+  );
 
   Widget wrap(Widget child) => MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -287,7 +290,7 @@ void main() {
       room,
       state: [
         User(
-          '@bob:example.org',
+          UserId('@bob:example.org'),
           membership: 'join',
           displayName: 'Bob',
           room: room,
@@ -299,7 +302,9 @@ void main() {
         ParticipantTile(
           participant: const CallEngineParticipant(id: id, isLocal: false),
           renderer: null,
-          user: room.unsafeGetUserFromMemoryOrFallback('@bob:example.org'),
+          user: room.unsafeGetUserFromMemoryOrFallback(
+            UserId('@bob:example.org'),
+          ),
         ),
       ),
     );

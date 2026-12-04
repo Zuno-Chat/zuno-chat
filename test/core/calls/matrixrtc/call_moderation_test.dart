@@ -14,7 +14,7 @@ import '../../../helpers/send_recording_room.dart';
 
 const _me = '@me:example.org';
 const _mod = '@mod:example.org';
-const _bob = '@bob:example.org';
+const _bob = UserId('@bob:example.org');
 
 Client _moduleClient({http.Client? httpClient}) =>
     buildTestClient(userId: _me, deviceId: 'MEDEV', httpClient: httpClient)

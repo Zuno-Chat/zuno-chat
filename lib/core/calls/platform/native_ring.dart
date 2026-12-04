@@ -1,3 +1,5 @@
+import 'package:matrix/matrix.dart' show RoomId;
+
 enum NativeRingSource { sync, push, generic, bfu }
 
 class NativeRing {
@@ -5,16 +7,12 @@ class NativeRing {
     required this.uuid,
     required this.roomId,
     required this.callId,
-    required this.callerId,
-    required this.video,
     required this.source,
   });
 
   final String uuid;
-  final String? roomId;
+  final RoomId? roomId;
   final String? callId;
-  final String callerId;
-  final bool video;
   final NativeRingSource source;
 
   static NativeRing? tryParse(Object? arguments) {
@@ -24,13 +22,10 @@ class NativeRing {
     if (uuid is! String || uuid.isEmpty || source == null) return null;
     final roomId = arguments['roomId'];
     final callId = arguments['callId'];
-    final callerId = arguments['callerId'];
     return NativeRing(
       uuid: uuid,
-      roomId: roomId is String && roomId.isNotEmpty ? roomId : null,
+      roomId: roomId is String && roomId.isNotEmpty ? RoomId(roomId) : null,
       callId: callId is String && callId.isNotEmpty ? callId : null,
-      callerId: callerId is String ? callerId : '',
-      video: arguments['video'] == true,
       source: source,
     );
   }

@@ -43,9 +43,9 @@ void main() {
       MatrixEvent(
         type: type,
         content: const {},
-        senderId: '@a:x',
+        senderId: const UserId('@a:x'),
         stateKey: stateKey,
-        eventId: r'$e',
+        eventId: const EventId(r'$e'),
         originServerTs: DateTime.utc(2031),
       );
 

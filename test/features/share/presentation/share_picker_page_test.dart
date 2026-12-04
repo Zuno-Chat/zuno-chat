@@ -92,7 +92,11 @@ void main() {
         left,
         state: [
           roomState(left, EventTypes.RoomName, {'name': 'Bob'}),
-          User('@bob:example.org', membership: 'leave', room: left),
+          User(
+            const UserId('@bob:example.org'),
+            membership: 'leave',
+            room: left,
+          ),
         ],
         summary: RoomSummary.fromJson({
           'm.joined_member_count': 1,
@@ -185,7 +189,11 @@ void main() {
       await syncRoom(
         waiting,
         state: [
-          User('@me:example.org', membership: 'join', room: waiting),
+          User(
+            const UserId('@me:example.org'),
+            membership: 'join',
+            room: waiting,
+          ),
           roomState(waiting, EventTypes.RoomMember, {
             'membership': 'invite',
             'displayname': 'Zed Smith',

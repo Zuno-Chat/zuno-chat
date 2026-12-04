@@ -170,8 +170,8 @@ void main() {
 
     const markRead = (
       kind: MessageNotificationActionKind.markRead,
-      roomId: '!room:example.org',
-      eventId: r'$1',
+      roomId: RoomId('!room:example.org'),
+      eventId: EventId(r'$1'),
       replyText: null,
     );
 
@@ -393,7 +393,7 @@ void main() {
         'posted twice', () async {
       const reply = (
         kind: MessageNotificationActionKind.reply,
-        roomId: '!room:example.org',
+        roomId: RoomId('!room:example.org'),
         eventId: null,
         replyText: 'on my way',
       );
@@ -419,7 +419,7 @@ void main() {
       failures = 1;
       const reply = (
         kind: MessageNotificationActionKind.reply,
-        roomId: '!room:example.org',
+        roomId: RoomId('!room:example.org'),
         eventId: null,
         replyText: 'on my way',
       );
@@ -441,10 +441,10 @@ void main() {
       final client = clientWithRoom(sendable: true);
 
       await performMessageNotificationAction(
-        client.getRoomById('!room:example.org')!,
+        client.getRoomById(const RoomId('!room:example.org'))!,
         (
           kind: MessageNotificationActionKind.reply,
-          roomId: '!room:example.org',
+          roomId: const RoomId('!room:example.org'),
           eventId: null,
           replyText: 'on my way',
         ),
@@ -481,8 +481,8 @@ void main() {
     test('a transaction id travels with the action', () {
       const markRead = (
         kind: MessageNotificationActionKind.markRead,
-        roomId: '!room:example.org',
-        eventId: r'$1',
+        roomId: RoomId('!room:example.org'),
+        eventId: EventId(r'$1'),
         replyText: null,
       );
 
@@ -496,13 +496,13 @@ void main() {
     test('an action survives the trip between isolates', () {
       const reply = (
         kind: MessageNotificationActionKind.reply,
-        roomId: '!room:example.org',
-        eventId: r'$1',
+        roomId: RoomId('!room:example.org'),
+        eventId: EventId(r'$1'),
         replyText: 'on my way',
       );
       const markRead = (
         kind: MessageNotificationActionKind.markRead,
-        roomId: '!room:example.org',
+        roomId: RoomId('!room:example.org'),
         eventId: null,
         replyText: null,
       );

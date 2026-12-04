@@ -161,7 +161,7 @@ class ReadModelPublisher {
     final roomIds = [..._pending];
     _pending.clear();
     for (final roomId in roomIds) {
-      final room = client.getRoomById(roomId);
+      final room = client.getRoomById(RoomId(roomId));
       if (room == null || !_publishes(room)) {
         _published.remove(roomId);
         await _channel.deleteRoom(roomId);

@@ -467,7 +467,14 @@ void main() {
     room = buildTestRoom(client);
     await syncRoom(
       room,
-      state: [User('@a:x', membership: 'join', displayName: 'Ada', room: room)],
+      state: [
+        User(
+          UserId('@a:x'),
+          membership: 'join',
+          displayName: 'Ada',
+          room: room,
+        ),
+      ],
     );
   });
 

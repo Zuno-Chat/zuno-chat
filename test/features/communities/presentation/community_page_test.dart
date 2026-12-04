@@ -258,7 +258,7 @@ void main() {
         if (path.contains('/join/')) {
           await holdJoin?.future;
           final id = path.split('/join/').last;
-          if (client.getRoomById(id) case final room?) {
+          if (client.getRoomById(RoomId(id)) case final room?) {
             await syncRoom(room, membership: Membership.join);
           }
           return http.Response(jsonEncode({'room_id': id}), 200);
@@ -1119,7 +1119,12 @@ void main() {
         syncRoom(
           club,
           state: [
-            User(id, membership: membership, displayName: name, room: club),
+            User(
+              UserId(id),
+              membership: membership,
+              displayName: name,
+              room: club,
+            ),
           ],
         );
 

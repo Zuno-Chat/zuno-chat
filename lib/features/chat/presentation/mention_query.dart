@@ -43,7 +43,7 @@ List<MentionCandidate> mentionCandidates(Iterable<User> users) => [
     (
       user: user,
       name: user.calcDisplayname().toLowerCase(),
-      username: (user.id.localpart ?? '').toLowerCase(),
+      username: user.id.localpart.toLowerCase(),
     ),
 ]..sort((a, b) => a.name.compareTo(b.name));
 
@@ -66,9 +66,7 @@ List<User> mentionMatches(
 
 String mentionInsertText(User user) {
   final fragments = user.mentionFragments;
-  return fragments.isEmpty
-      ? '@${user.id.localpart ?? user.id}'
-      : fragments.first;
+  return fragments.isEmpty ? '@${user.id.localpart}' : fragments.first;
 }
 
 ({String text, int cursor}) applyMention(

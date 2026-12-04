@@ -49,7 +49,7 @@ FreshCall? newestFreshCall(
   FreshCall? newest;
   for (final room in client.rooms) {
     if (room.membership != Membership.join) continue;
-    final starts = <String, ({int at, String callerId, CallKind kind})>{};
+    final starts = <String, ({int at, UserId callerId, CallKind kind})>{};
     final mine = <String>{};
     final states = room.states[callMemberEventType] ?? const {};
     for (final MapEntry(key: userId, value: state) in states.entries) {
@@ -65,7 +65,7 @@ FreshCall? newestFreshCall(
         if (known == null || membership.createdAtMs < known.at) {
           starts[membership.callId] = (
             at: membership.createdAtMs,
-            callerId: userId,
+            callerId: UserId(userId),
             kind:
                 CallKind.values.asNameMap()[membership.kind] ?? CallKind.voice,
           );

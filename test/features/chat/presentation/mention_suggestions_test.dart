@@ -13,7 +13,7 @@ void main() {
   var fetched = <User>[];
 
   User member(String id, [String? name]) =>
-      User(id, membership: 'join', displayName: name, room: room);
+      User(UserId(id), membership: 'join', displayName: name, room: room);
 
   Future<void> join(String id, [String? name]) =>
       syncRoom(room, state: [member(id, name)]);
@@ -47,7 +47,7 @@ void main() {
         member('@alice:example.org', 'Alice'),
         member('@bob:example.org', 'Bob'),
         User(
-          '@new:example.org',
+          const UserId('@new:example.org'),
           membership: 'invite',
           displayName: 'New',
           room: room,
@@ -127,7 +127,7 @@ void main() {
       );
       fetched = [
         User(
-          '@zed:example.org',
+          const UserId('@zed:example.org'),
           membership: 'join',
           displayName: 'Zed',
           room: room,
@@ -198,7 +198,13 @@ void main() {
 
     await syncRoom(
       room,
-      state: [User('@alice:example.org', membership: 'leave', room: room)],
+      state: [
+        User(
+          const UserId('@alice:example.org'),
+          membership: 'leave',
+          room: room,
+        ),
+      ],
     );
     type('@ali');
     await tester.pump();

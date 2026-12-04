@@ -60,7 +60,7 @@ Future<Room> addSpace(
     ],
   );
   for (final child in children) {
-    final listed = client.getRoomById(child);
+    final listed = client.getRoomById(RoomId(child));
     if (named && listed != null) await nameParent(listed, id);
   }
   return room;

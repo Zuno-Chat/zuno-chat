@@ -245,8 +245,8 @@ void main() {
       await sdk.storeClient(
         homeserverUrl: 'https://example.org',
         token: 'token',
-        userId: '@me:example.org',
-        deviceId: 'DEVICE',
+        userId: UserId('@me:example.org'),
+        deviceId: DeviceId('DEVICE'),
         deviceName: 'Phone',
         prevBatch: 'prev-batch',
         olmAccount: 'olm-account',

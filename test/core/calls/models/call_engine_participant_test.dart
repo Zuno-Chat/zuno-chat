@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:matrix/matrix.dart';
 
 import 'package:zuno/core/calls/models/call_engine_participant.dart';
 import 'package:zuno/core/calls/models/voip_participant_id.dart';
@@ -12,7 +13,10 @@ class _FakeStream extends MediaStream {
 }
 
 void main() {
-  const id = VoipParticipantId(userId: '@bob:example.org', deviceId: 'B');
+  const id = VoipParticipantId(
+    userId: UserId('@bob:example.org'),
+    deviceId: 'B',
+  );
 
   test('streams compare by id, not identity', () {
     final a = CallEngineParticipant(

@@ -7,9 +7,9 @@ import 'package:zuno/features/chat/presentation/message_meta.dart';
 import '../../../helpers/date_labels.dart';
 import '../../../helpers/fake_matrix.dart';
 
-const me = '@me:example.org';
-const bob = '@bob:example.org';
-const cat = '@cat:example.org';
+const me = UserId('@me:example.org');
+const bob = UserId('@bob:example.org');
+const cat = UserId('@cat:example.org');
 
 void main() {
   late Room room;

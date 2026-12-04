@@ -49,7 +49,7 @@ XFile _video(String name) =>
 class _StoringDatabase extends SendingFakeDatabaseApi {
   @override
   Future<void> storeEventUpdate(
-    String roomId,
+    RoomId roomId,
     StrippedStateEvent event,
     EventUpdateType type,
     Client client,
@@ -1790,7 +1790,13 @@ void main() {
         tester,
         prepare: (room) => syncRoom(
           room,
-          state: [User('@bob:example.org', membership: 'leave', room: room)],
+          state: [
+            User(
+              const UserId('@bob:example.org'),
+              membership: 'leave',
+              room: room,
+            ),
+          ],
         ),
       );
 

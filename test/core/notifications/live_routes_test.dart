@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:clock/clock.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:zuno/core/async/live_isolate_route.dart';
@@ -19,8 +20,8 @@ void main() {
 
   const markRead = (
     kind: MessageNotificationActionKind.markRead,
-    roomId: '!room:example.org',
-    eventId: r'$1',
+    roomId: RoomId('!room:example.org'),
+    eventId: EventId(r'$1'),
     replyText: null,
   );
 

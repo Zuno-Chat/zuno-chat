@@ -260,9 +260,6 @@ What the push teardown does is in `notifications.md`.
   carrying only its code, because the SDK ends the session on any Matrix
   error but a rate limit, and a transient server fault must never wipe the
   device's keys.
-- **The SDK keeps the old token's expiry after `clear()` but runs the
-  handler only for a signed-in client**, so nothing in the app checks for a
-  signed-out client before a session check.
 - **One refresh runs at a time per process, and a client first takes a
   newer saved token with more than a minute left instead of refreshing.**
   The app's client and a push client share one refresh token that the

@@ -1,5 +1,6 @@
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zuno/core/calls/notifications/call_notification_service.dart';
 import 'package:zuno/core/calls/notifications/ringing_call_store.dart';
@@ -10,9 +11,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const call = (
-    roomId: '!room:example.org',
+    roomId: RoomId('!room:example.org'),
     callId: 'c1',
-    callerId: '@alice:example.org',
+    callerId: UserId('@alice:example.org'),
     isVideo: true,
   );
 

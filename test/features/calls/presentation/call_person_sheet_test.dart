@@ -10,8 +10,8 @@ import '../../../helpers/fake_matrix.dart';
 import 'call_page_harness.dart';
 
 const _me = '@me:example.org';
-const _ann = '@ann:example.org';
-const _bob = '@bob:example.org';
+const _ann = UserId('@ann:example.org');
+const _bob = UserId('@bob:example.org');
 
 Future<Room> _groupRoom({required int myLevel}) async {
   final room = await buildCallRoom();

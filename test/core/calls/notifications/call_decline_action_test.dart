@@ -19,7 +19,7 @@ import '../../../helpers/recording_incoming_call_presenter.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const wakeLock = MethodChannel('zuno/wake_lock');
-  const roomId = '!room:example.org';
+  const roomId = RoomId('!room:example.org');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late List<String> steps;

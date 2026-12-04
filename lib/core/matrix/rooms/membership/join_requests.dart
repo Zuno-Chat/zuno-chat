@@ -11,24 +11,25 @@ import '../optimistic_room_state.dart';
 import 'room_invite.dart';
 
 final joinRequestsProvider =
-    NotifierProvider<JoinRequestsNotifier, Set<String>>(
+    NotifierProvider<JoinRequestsNotifier, Set<RoomId>>(
       JoinRequestsNotifier.new,
     );
 
 String _askedKey(String? userId) => 'communities.asked.$userId';
 
-Set<String> askedToJoin(SharedPreferences prefs, String? userId) => {
-  if (userId != null) ...?prefs.getStringList(_askedKey(userId)),
+Set<RoomId> askedToJoin(SharedPreferences prefs, String? userId) => {
+  if (userId != null)
+    ...?prefs.getStringList(_askedKey(userId))?.map(RoomId.new),
 };
 
-class JoinRequestsNotifier extends Notifier<Set<String>> {
+class JoinRequestsNotifier extends Notifier<Set<RoomId>> {
   late Client _client;
   late SharedPreferences _prefs;
   late String _key;
-  final _joining = <String>{};
+  final _joining = <RoomId>{};
 
   @override
-  Set<String> build() {
+  Set<RoomId> build() {
     _client = ref.watch(matrixClientProvider);
     _prefs = ref.watch(sharedPreferencesProvider);
     _key = _askedKey(_client.userID);
@@ -44,12 +45,12 @@ class JoinRequestsNotifier extends Notifier<Set<String>> {
     return askedToJoin(_prefs, _client.userID);
   }
 
-  Future<void> ask(String roomId, {List<String>? via}) async {
+  Future<void> ask(RoomId roomId, {List<String>? via}) async {
     await _client.knockRoom(roomId, via: via);
     _save({...state, roomId});
   }
 
-  Future<void> withdraw(String roomId) async {
+  Future<void> withdraw(RoomId roomId) async {
     await _client.leaveRoom(roomId);
     _save({...state}..remove(roomId));
   }
@@ -76,7 +77,7 @@ class JoinRequestsNotifier extends Notifier<Set<String>> {
     if (ref.mounted) _save({...state}..remove(room.id));
   }
 
-  void _save(Set<String> ids) {
+  void _save(Set<RoomId> ids) {
     state = ids;
     unawaited(_prefs.setStringList(_key, ids.toList()));
   }
@@ -90,9 +91,9 @@ List<User> pendingJoinRequests(Room room) => room
 bool canAnswerJoinRequests(Room room) =>
     room.membership == Membership.join && room.canInvite && room.canKick;
 
-Future<void> letIn(Room room, String userId) => inviteToRoom(room, userId);
+Future<void> letIn(Room room, UserId userId) => inviteToRoom(room, userId);
 
-Future<void> declineJoinRequest(Room room, String userId) async {
+Future<void> declineJoinRequest(Room room, UserId userId) async {
   await room.kick(userId);
   await applyOptimisticMembership(room, userId, Membership.leave);
 }

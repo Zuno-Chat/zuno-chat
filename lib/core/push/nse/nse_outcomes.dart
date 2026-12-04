@@ -80,7 +80,7 @@ class NseOutcomeReader {
   }
 }
 
-List<String> badgeRoomIds(Client client, Map<String, int> corrections) => [
+List<String> badgeRoomIds(Client client, Map<RoomId, int> corrections) => [
   for (final room in client.rooms)
     if (room.membership == Membership.invite ||
         (room.membership == Membership.join &&

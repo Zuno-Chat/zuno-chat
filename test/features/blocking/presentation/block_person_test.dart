@@ -34,7 +34,7 @@ void main() {
                 await confirmAndBlockPerson(
                   context,
                   client: client,
-                  userId: '@ann:example.org',
+                  userId: const UserId('@ann:example.org'),
                   name: 'Ann',
                   block: block ?? (userId) async => blocked.add(userId),
                   endCallsIn: (_) async {},
@@ -226,7 +226,7 @@ void main() {
                   await confirmAndUnblockPerson(
                     context,
                     client: client,
-                    userId: '@ann:example.org',
+                    userId: const UserId('@ann:example.org'),
                     name: 'Ann',
                     unblock: unblock ?? (userId) async => unblocked.add(userId),
                   ),

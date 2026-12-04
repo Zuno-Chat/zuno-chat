@@ -35,7 +35,7 @@ mixin SendOutbox on DatabaseApi {
       : super.deleteFile(mxcUri);
 
   @override
-  Future<void> removeEvent(String eventId, String roomId) async {
+  Future<void> removeEvent(EventId eventId, RoomId roomId) async {
     await super.removeEvent(eventId, roomId);
     for (final kind in _kinds) {
       _unsent.remove(_unsentUri(kind, eventId));

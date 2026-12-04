@@ -19,7 +19,7 @@ import '../../../helpers/native_method_calls.dart';
 
 class _SigningOutClient extends Client {
   _SigningOutClient() : super('test', database: FakeDatabaseApi()) {
-    userID = '@alex:example.org';
+    userID = const UserId('@alex:example.org');
   }
 
   final journal = <String>[];

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 
 import 'package:zuno/core/calls/call_picture_in_picture.dart';
 import 'package:zuno/core/calls/models/call_engine_participant.dart';
@@ -6,19 +7,19 @@ import 'package:zuno/core/calls/models/voip_participant_id.dart';
 
 void main() {
   const local = CallEngineParticipant(
-    id: VoipParticipantId(userId: 'local', deviceId: 'local'),
+    id: VoipParticipantId(userId: UserId('local'), deviceId: 'local'),
     isLocal: true,
     videoEnabled: true,
   );
   const remoteA = CallEngineParticipant(
-    id: VoipParticipantId(userId: '@a:x', deviceId: 'A'),
+    id: VoipParticipantId(userId: UserId('@a:x'), deviceId: 'A'),
     isLocal: false,
   );
 
   group('pictureInPictureRemote', () {
     test('picks the remote whose camera is on', () {
       const on = CallEngineParticipant(
-        id: VoipParticipantId(userId: '@a:x', deviceId: 'A'),
+        id: VoipParticipantId(userId: UserId('@a:x'), deviceId: 'A'),
         isLocal: false,
         videoEnabled: true,
       );
@@ -31,7 +32,7 @@ void main() {
 
     test('skips a camera-off remote in favour of a later one with video', () {
       const on = CallEngineParticipant(
-        id: VoipParticipantId(userId: '@b:x', deviceId: 'B'),
+        id: VoipParticipantId(userId: UserId('@b:x'), deviceId: 'B'),
         isLocal: false,
         videoEnabled: true,
       );

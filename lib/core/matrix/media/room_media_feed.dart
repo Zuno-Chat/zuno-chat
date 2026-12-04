@@ -6,7 +6,6 @@ import 'package:matrix/matrix.dart';
 
 import '../encryption/late_decryptions.dart';
 import '../events/event_display.dart';
-import '../events/redactions.dart';
 import 'attachments/attachment_actions.dart';
 import 'media_gallery_group.dart';
 
@@ -172,7 +171,7 @@ class RoomMediaFeed extends ChangeNotifier {
   void _onTimelineEvent(Event event) {
     if (event.room.id != room.id) return;
     if (event.type == EventTypes.Redaction) {
-      final target = redactionTarget(event);
+      final target = event.redacts;
       if (target == null) return;
       _redacted.add(target);
       if (_kinds.remove(target) != null) {

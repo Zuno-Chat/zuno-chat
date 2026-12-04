@@ -21,7 +21,7 @@ void main() {
       room,
       state: [
         User(
-          '@alice:example.org',
+          const UserId('@alice:example.org'),
           membership: 'join',
           displayName: 'Alice',
           room: room,
@@ -37,10 +37,10 @@ void main() {
     String type = EventTypes.RoomMember,
   }) {
     return Event(
-      eventId: r'$invite',
+      eventId: const EventId(r'$invite'),
       type: type,
       stateKey: stateKey,
-      senderId: senderId,
+      senderId: UserId(senderId),
       originServerTs: clock.now(),
       content: {'membership': membership},
       room: room,
@@ -100,10 +100,10 @@ void main() {
 
   test('the sync path\'s stand-in event id is no event id at all', () {
     final event = Event(
-      eventId: 'invite_for_${room.id}',
+      eventId: EventId('invite_for_${room.id}'),
       type: EventTypes.RoomMember,
       stateKey: '@me:example.org',
-      senderId: '@alice:example.org',
+      senderId: const UserId('@alice:example.org'),
       originServerTs: clock.now(),
       content: {'membership': 'invite'},
       room: room,
@@ -153,10 +153,10 @@ void main() {
     });
 
     Event fromSync() => Event(
-      eventId: 'invite_for_${room.id}',
+      eventId: EventId('invite_for_${room.id}'),
       type: EventTypes.RoomMember,
       stateKey: '@me:example.org',
-      senderId: '@alice:example.org',
+      senderId: const UserId('@alice:example.org'),
       originServerTs: clock.now(),
       content: {'membership': 'invite'},
       room: room,
@@ -233,8 +233,8 @@ void main() {
                     MatrixEvent(
                       type: EventTypes.RoomMember,
                       stateKey: '@me:example.org',
-                      senderId: '@me:example.org',
-                      eventId: r'$join',
+                      senderId: const UserId('@me:example.org'),
+                      eventId: const EventId(r'$join'),
                       originServerTs: clock.now(),
                       content: {'membership': 'join'},
                     ),

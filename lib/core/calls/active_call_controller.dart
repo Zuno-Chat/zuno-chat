@@ -217,10 +217,10 @@ class ActiveCallController extends ChangeNotifier {
         null => null,
       };
 
-  String? _userIdOf(CallEngineParticipant participant) =>
+  UserId? _userIdOf(CallEngineParticipant participant) =>
       participant.isLocal ? session.room.client.userID : participant.id.userId;
 
-  User userOf(String userId) =>
+  User userOf(UserId userId) =>
       session.room.unsafeGetUserFromMemoryOrFallback(userId);
 
   bool encrypting(CallEngineParticipant participant) {

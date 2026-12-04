@@ -5,7 +5,7 @@ bool stillJoined(Room room) =>
 
 Future<Room?> joinAndAwaitRoom(
   Client client,
-  String roomId, {
+  RoomId roomId, {
   List<String>? via,
 }) async {
   await client.joinRoom(roomId, via: via);

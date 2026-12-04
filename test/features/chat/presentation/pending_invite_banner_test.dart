@@ -16,13 +16,15 @@ void main() {
     room = buildTestRoom(client);
     await syncRoom(
       room,
-      state: [User('@me:example.org', membership: 'join', room: room)],
+      state: [
+        User(const UserId('@me:example.org'), membership: 'join', room: room),
+      ],
     );
   });
 
   Future<void> member(String id, String membership) => syncRoom(
     room,
-    state: [User(id, membership: membership, room: room)],
+    state: [User(UserId(id), membership: membership, room: room)],
   );
 
   Future<void> pump(WidgetTester tester) => tester.pumpWidget(

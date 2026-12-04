@@ -17,8 +17,8 @@ class _StoredMembersDb extends StoredEventsFakeDatabaseApi {
   Future<List<User>> getUsers(Room room) async {
     if (memberLoads++ >= 3) return [];
     return [
-      User('@me:example.org', membership: 'join', room: room),
-      User('@bob:example.org', membership: 'join', room: room),
+      User(const UserId('@me:example.org'), membership: 'join', room: room),
+      User(const UserId('@bob:example.org'), membership: 'join', room: room),
     ];
   }
 

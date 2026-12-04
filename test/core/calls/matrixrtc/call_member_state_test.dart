@@ -246,7 +246,8 @@ void main() {
             ? null
             : RoomSummary.fromJson({'m.joined_member_count': joined}),
         state: [
-          for (final id in joinedIds) User(id, membership: 'join', room: room),
+          for (final id in joinedIds)
+            User(UserId(id), membership: 'join', room: room),
         ],
       );
       return room;
@@ -324,9 +325,9 @@ void main() {
       final r = room();
       await hangUpFromCall(r, userId: '@bob:example.org', callId: 'c1');
 
-      expect(hasLeftCall(r, '@bob:example.org', 'c1'), isTrue);
-      expect(hasLeftCall(r, '@bob:example.org', 'c2'), isFalse);
-      expect(hasLeftCall(r, '@carol:example.org', 'c1'), isFalse);
+      expect(hasLeftCall(r, UserId('@bob:example.org'), 'c1'), isTrue);
+      expect(hasLeftCall(r, UserId('@bob:example.org'), 'c2'), isFalse);
+      expect(hasLeftCall(r, UserId('@carol:example.org'), 'c1'), isFalse);
     });
 
     test('an account still in the call, or cleared without naming it, has '
@@ -335,8 +336,8 @@ void main() {
       await joinCall(r, userId: '@bob:example.org', deviceId: 'BOB');
       await leaveCalls(r, userId: '@carol:example.org');
 
-      expect(hasLeftCall(r, '@bob:example.org', 'c1'), isFalse);
-      expect(hasLeftCall(r, '@carol:example.org', 'c1'), isFalse);
+      expect(hasLeftCall(r, UserId('@bob:example.org'), 'c1'), isFalse);
+      expect(hasLeftCall(r, UserId('@carol:example.org'), 'c1'), isFalse);
     });
   });
 }

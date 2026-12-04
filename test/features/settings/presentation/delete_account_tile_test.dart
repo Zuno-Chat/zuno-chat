@@ -28,7 +28,7 @@ import '../../../helpers/uia_challenge.dart';
 class _DeactivatingClient extends Client {
   _DeactivatingClient(this.journal)
     : super('test', database: FakeDatabaseApi()) {
-    userID = '@alice:example.org';
+    userID = const UserId('@alice:example.org');
   }
 
   final passwords = <String>[];
@@ -240,7 +240,10 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       sharingClient = LiveLocationTestClient();
       sharingClient.rooms.add(
-        LiveLocationTestRoom(id: '!family:x', client: sharingClient),
+        LiveLocationTestRoom(
+          id: const RoomId('!family:x'),
+          client: sharingClient,
+        ),
       );
       sharing = _sharing(sharingClient);
       client = _DeactivatingClient(sharingClient.journal);
@@ -254,7 +257,7 @@ void main() {
     );
 
     Future<void> share() => sharing.start(
-      sharingClient.getRoomById('!family:x')!,
+      sharingClient.getRoomById(const RoomId('!family:x'))!,
       LiveLocationDuration.hour,
       LivePosition(
         geo: const GeoUri(latitude: 1, longitude: 2),

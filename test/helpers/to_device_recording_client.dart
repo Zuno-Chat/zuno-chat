@@ -21,7 +21,7 @@ class ToDeviceRecordingClient extends Client {
         database: FakeDatabaseApi(),
         importantStateEvents: {...zunoImportantStateEvents},
       ) {
-    userID = userId;
+    userID = UserId(userId);
   }
 
   final unreachable = <String>{};
@@ -37,7 +37,7 @@ class ToDeviceRecordingClient extends Client {
   };
 
   @override
-  String? get deviceID => 'TESTDEVICE';
+  DeviceId? get deviceID => const DeviceId('TESTDEVICE');
 
   @override
   bool get encryptionEnabled => olm;

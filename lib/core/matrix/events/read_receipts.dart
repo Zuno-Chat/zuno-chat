@@ -9,13 +9,13 @@ Future<Iterable<Event>> storedReadMarkerEvents(Room room) async =>
       limit: 30,
     )).where(canCarryReadMarker);
 
-Future<String?> newestReadMarkerEventId(Room room) async {
+Future<EventId?> newestReadMarkerEventId(Room room) async {
   final last = room.lastEvent;
   if (last != null && canCarryReadMarker(last)) return last.eventId;
   return (await storedReadMarkerEvents(room)).firstOrNull?.eventId;
 }
 
-Future<void> markRoomRead(Room room, String eventId) =>
+Future<void> markRoomRead(Room room, EventId eventId) =>
     room.setReadMarker(eventId, mRead: eventId);
 
 bool isReadByOthers(Room room, Event event) {
@@ -31,7 +31,7 @@ List<({User user, DateTime at})> seenByOthers(Room room, Event event) {
       .where((entry) => entry.value.ts >= ts)
       .map(
         (entry) => (
-          user: room.unsafeGetUserFromMemoryOrFallback(entry.key),
+          user: room.unsafeGetUserFromMemoryOrFallback(UserId(entry.key)),
           at: entry.value.timestamp,
         ),
       )

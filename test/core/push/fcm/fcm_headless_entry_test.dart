@@ -84,8 +84,8 @@ void main() {
 
       await runner.deliver(
         const PushNotification(
-          eventId: r'$invite',
-          roomId: '!room:example.org',
+          eventId: EventId(r'$invite'),
+          roomId: RoomId('!room:example.org'),
         ),
       );
       expect(runner.lastPushOutcome, IncomingPushOutcome.callRinging);
@@ -633,7 +633,10 @@ void main() {
         hold: (_) async {},
       );
       await runner.deliver(
-        const PushNotification(eventId: r'$text', roomId: '!room:example.org'),
+        const PushNotification(
+          eventId: EventId(r'$text'),
+          roomId: RoomId('!room:example.org'),
+        ),
       );
       await pumpEventQueue();
       return client;

@@ -13,8 +13,8 @@ import '../../../../helpers/fake_http.dart';
 import '../../../../helpers/fake_matrix.dart';
 import '../../../../helpers/preferences_container.dart';
 
-const _me = '@me:example.org';
-const _asked = '!coaches:example.org';
+const _me = UserId('@me:example.org');
+const _asked = RoomId('!coaches:example.org');
 
 void main() {
   late Client client;
@@ -203,7 +203,7 @@ void main() {
     final c = await container(stored: [_asked]);
     expect(c.read(joinRequestsProvider), {_asked});
 
-    client.userID = '@other:example.org';
+    client.userID = UserId('@other:example.org');
     client.onLoginStateChanged.add(LoginState.loggedIn);
     await settle();
 
@@ -226,13 +226,13 @@ void main() {
         state: [
           User(_me, membership: 'join', room: room),
           User(
-            '@maya:example.org',
+            UserId('@maya:example.org'),
             membership: 'knock',
             displayName: 'Maya',
             room: room,
           ),
           User(
-            '@leo:example.org',
+            UserId('@leo:example.org'),
             membership: 'join',
             displayName: 'Leo',
             room: room,
@@ -258,7 +258,7 @@ void main() {
       () async {
         await levels(100);
 
-        await letIn(room, '@maya:example.org');
+        await letIn(room, UserId('@maya:example.org'));
 
         final invite = requests.single;
         expect(invite.url.path, endsWith('/invite'));
@@ -270,7 +270,7 @@ void main() {
     test('declining removes the request at once', () async {
       await levels(100);
 
-      await declineJoinRequest(room, '@maya:example.org');
+      await declineJoinRequest(room, UserId('@maya:example.org'));
 
       final kick = requests.single;
       expect(kick.url.path, endsWith('/kick'));
@@ -283,7 +283,7 @@ void main() {
       refuse = true;
 
       await expectLater(
-        letIn(room, '@maya:example.org'),
+        letIn(room, UserId('@maya:example.org')),
         throwsA(isA<MatrixException>()),
       );
       expect(pendingJoinRequests(room).map((u) => u.id), ['@maya:example.org']);

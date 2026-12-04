@@ -2,6 +2,7 @@ import 'package:matrix/matrix.dart';
 
 import '../../calls/matrixrtc/call_unread_correction_provider.dart';
 import '../../errors/caught_errors.dart';
+import '../account/server_name.dart';
 import 'optimistic_room_state.dart';
 import 'permissions/room_permission.dart';
 import 'room_access.dart';
@@ -16,7 +17,7 @@ const communityPowerLevels = <String, Object?>{
 };
 
 class RoomNotAddedToCommunity implements Exception {
-  final String roomId;
+  final RoomId roomId;
 
   const RoomNotAddedToCommunity(this.roomId);
 
@@ -83,18 +84,18 @@ class HomeLayout {
     required this.communityRooms,
   });
 
-  bool hasUnreadChats(Map<String, int> corrections) =>
+  bool hasUnreadChats(Map<RoomId, int> corrections) =>
       chatInvitations.isNotEmpty ||
       chats.any((room) => _hasUnread(room, corrections));
 
-  bool hasUnreadCommunities(Map<String, int> corrections) =>
+  bool hasUnreadCommunities(Map<RoomId, int> corrections) =>
       communityInvitations.isNotEmpty ||
       communityRooms.values.any(
         (rooms) => rooms.any((room) => _hasUnread(room, corrections)),
       );
 }
 
-bool _hasUnread(Room room, Map<String, int> corrections) =>
+bool _hasUnread(Room room, Map<RoomId, int> corrections) =>
     !isRoomMuted(room) && displayedUnreadCount(corrections, room) > 0;
 
 HomeLayout arrangeHome(
@@ -152,23 +153,25 @@ Future<void> leaveCommunity(Room community) async {
   await community.leave();
 }
 
-Future<String> createCommunity(
+Future<RoomId> createCommunity(
   Client client, {
   required String name,
   required RoomAccess access,
 }) async {
   final public = access == RoomAccess.public;
-  final String id;
+  final RoomId id;
   try {
-    id = await client.createRoom(
-      name: name,
-      creationContent: {'type': RoomCreationTypes.mSpace},
-      preset: public
-          ? CreateRoomPreset.publicChat
-          : CreateRoomPreset.privateChat,
-      visibility: public ? Visibility.public : null,
-      powerLevelContentOverride: communityPowerLevels,
-    );
+    id = await client
+        .createRoom(
+          name: name,
+          creationContent: {'type': RoomCreationTypes.mSpace},
+          preset: public
+              ? CreateRoomPreset.publicChat
+              : CreateRoomPreset.privateChat,
+          visibility: public ? Visibility.public : null,
+          powerLevelContentOverride: communityPowerLevels,
+        )
+        .then(RoomId.new);
   } on MatrixException catch (e) {
     if (isListingRefusal(e)) throw RoomListingRefused();
     rethrow;
@@ -177,13 +180,13 @@ Future<String> createCommunity(
   return id;
 }
 
-Future<String> createCommunityRoom(
+Future<RoomId> createCommunityRoom(
   Room community, {
   required String name,
   RoomAccess access = RoomAccess.community,
 }) async {
   final client = community.client;
-  final via = [client.userID!.domain!];
+  final via = [ownServerName(client)!];
   final roomId = await client.createGroupChat(
     groupName: name,
     enableEncryption: true,
@@ -230,7 +233,7 @@ Future<String> createCommunityRoom(
   return roomId;
 }
 
-Future<void> _awaitInSync(Client client, String roomId) async {
+Future<void> _awaitInSync(Client client, RoomId roomId) async {
   if (client.getRoomById(roomId) == null) {
     await client.waitForRoomInSync(roomId, join: true);
   }

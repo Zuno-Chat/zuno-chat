@@ -81,7 +81,7 @@ class _RoomInvitePageState extends ConsumerState<RoomInvitePage> {
     await _answer(() => declineInvite(room), join: false);
   }
 
-  Future<void> _blockAndDecline(String inviter, String name) async {
+  Future<void> _blockAndDecline(UserId inviter, String name) async {
     final room = widget.room;
     final blocked = await blockAndReturnHome(
       context,

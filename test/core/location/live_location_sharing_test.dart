@@ -45,12 +45,13 @@ void main() {
   LivePosition at(GeoUri geo) => LivePosition(geo: geo, at: now);
 
   Future<LiveLocationTestRoom> addRoom(String id) async {
-    final added = LiveLocationTestRoom(id: id, client: client)..partial = false;
+    final added = LiveLocationTestRoom(id: RoomId(id), client: client)
+      ..partial = false;
     await syncRoom(
       added,
       state: [
         for (final userId in ['@me:x', '@alex:x', '@bea:x'])
-          User(userId, membership: 'join', room: added),
+          User(UserId(userId), membership: 'join', room: added),
       ],
     );
     return added;
@@ -90,7 +91,7 @@ void main() {
     String? shareId,
     bool active = true,
   }) => ToDeviceEvent(
-    sender: sender,
+    sender: UserId(sender),
     type: liveLocationWatchType,
     content: liveWatchContent(
       roomId: roomId,
@@ -126,8 +127,8 @@ void main() {
   }) => MatrixEvent(
     type: liveLocationStateType,
     stateKey: '@me:x',
-    senderId: '@me:x',
-    eventId: id,
+    senderId: UserId('@me:x'),
+    eventId: EventId(id),
     originServerTs: now,
     content: content,
   );
@@ -149,8 +150,8 @@ void main() {
         Event(
           type: liveLocationStateType,
           stateKey: '@me:x',
-          senderId: '@me:x',
-          eventId: '\$own-$shareId',
+          senderId: UserId('@me:x'),
+          eventId: EventId('\$own-$shareId'),
           originServerTs: now,
           content: content,
           room: room,
@@ -194,7 +195,7 @@ void main() {
           parseLivePosition(positions().single.content)?.position.geo,
           here,
         );
-        expect(sharing.isSharingIn('!family:x'), true);
+        expect(sharing.isSharingIn(room.id), true);
         expect(liveShareStateOf(room, '@me:x')?.shareId, share.shareId);
       },
     );
@@ -314,7 +315,7 @@ void main() {
         );
         await pumpEventQueue();
 
-        final stopping = sharing.stop('!family:x');
+        final stopping = sharing.stop(room.id);
         client.holdStateWrites!.complete();
         client.holdStateWrites = null;
         await starting;
@@ -446,7 +447,7 @@ void main() {
 
       await syncRoom(
         room,
-        state: [User('@bea:x', membership: 'ban', room: room)],
+        state: [User(UserId('@bea:x'), membership: 'ban', room: room)],
       );
       await pumpEventQueue();
       now = start.add(const Duration(minutes: 6));
@@ -702,7 +703,7 @@ void main() {
       () async {
         await startSharing();
 
-        await sharing.stop('!family:x');
+        await sharing.stop(room.id);
         capture.fix(at(northBy(500)), 1);
         await pumpEventQueue();
 
@@ -721,7 +722,7 @@ void main() {
         await startSharing();
         client.holdStateWrites = Completer();
 
-        final stopping = sharing.stop('!family:x');
+        final stopping = sharing.stop(room.id);
         await pumpEventQueue();
         expect(capture.running, true);
 
@@ -744,11 +745,11 @@ void main() {
         expect(capture.calls.where((c) => c == 'start'), hasLength(1));
         expect(capture.notice?.text, 'In 1 chat and 1 room');
 
-        await sharing.stop('!family:x');
+        await sharing.stop(room.id);
         expect(capture.running, true);
         expect(capture.notice?.text, 'With Alex');
 
-        await sharing.stop('!alex:x');
+        await sharing.stop(RoomId('!alex:x'));
         expect(capture.running, false);
       },
     );
@@ -857,10 +858,10 @@ void main() {
 
     MatrixEvent redaction(String redacts) => MatrixEvent(
       type: EventTypes.Redaction,
-      senderId: '@me:x',
-      eventId: r'$redaction',
+      senderId: UserId('@me:x'),
+      eventId: EventId(r'$redaction'),
       originServerTs: now,
-      redacts: redacts,
+      redacts: EventId(redacts),
       content: const {},
     );
 
@@ -882,8 +883,8 @@ void main() {
         client.onTimelineEvent.add(
           Event(
             type: EventTypes.Message,
-            senderId: '@me:x',
-            eventId: r'$resent',
+            senderId: UserId('@me:x'),
+            eventId: EventId(r'$resent'),
             originServerTs: now,
             content: room.sent.single,
             room: room,
@@ -943,7 +944,7 @@ void main() {
         });
 
         await expectLater(
-          sharing.stop('!family:x'),
+          sharing.stop(room.id),
           throwsA(isA<MatrixException>()),
         );
 
@@ -999,7 +1000,7 @@ void main() {
     clockedTest('stops this device\'s share', () async {
       await startSharing();
 
-      await sharing.stopIn('!family:x');
+      await sharing.stopIn(room.id);
 
       expect(sharing.shares.value, isEmpty);
       expect(client.stateWrites.last.content, isEmpty);
@@ -1008,7 +1009,7 @@ void main() {
     clockedTest('ends a share this account runs on another device', () async {
       await ownShareFrom('LAPTOP', shareId: 'elsewhere');
 
-      await sharing.stopIn('!family:x');
+      await sharing.stopIn(room.id);
 
       expect(client.stateWrites.single.content, isEmpty);
       expect(liveShareStateOf(room, '@me:x'), isNull);
@@ -1018,8 +1019,8 @@ void main() {
   group('before its start message is deleted', () {
     Event startMessage({String sender = '@me:x', String? shareId}) => Event(
       type: EventTypes.Message,
-      senderId: sender,
-      eventId: r'$start',
+      senderId: UserId(sender),
+      eventId: EventId(r'$start'),
       originServerTs: now,
       content: liveLocationStartContent(
         shareId: shareId ?? sharing.shares.value.single.shareId,
@@ -1115,8 +1116,8 @@ void main() {
             Event(
               type: EventTypes.RoomPowerLevels,
               stateKey: '',
-              senderId: '@admin:x',
-              eventId: r'$power',
+              senderId: UserId('@admin:x'),
+              eventId: EventId(r'$power'),
               originServerTs: now,
               content: const {},
               room: room,
@@ -1149,8 +1150,8 @@ void main() {
             MatrixEvent(
               type: EventTypes.RoomMember,
               stateKey: '@me:x',
-              senderId: '@me:x',
-              eventId: r'$rejoin',
+              senderId: UserId('@me:x'),
+              eventId: EventId(r'$rejoin'),
               originServerTs: now,
               content: const {'membership': 'join'},
               unsigned: const {
@@ -1176,8 +1177,8 @@ void main() {
             MatrixEvent(
               type: EventTypes.RoomMember,
               stateKey: '@me:x',
-              senderId: '@me:x',
-              eventId: r'$rename',
+              senderId: UserId('@me:x'),
+              eventId: EventId(r'$rename'),
               originServerTs: now,
               content: const {'membership': 'join', 'displayname': 'Me'},
               unsigned: const {
@@ -1312,8 +1313,8 @@ void main() {
         await syncRoom(
           room,
           state: [
-            User('@carl:x', membership: 'join', room: room),
-            User('@eve:x', membership: 'invite', room: room),
+            User(UserId('@carl:x'), membership: 'join', room: room),
+            User(UserId('@eve:x'), membership: 'invite', room: room),
           ],
         );
         client.ignored.add('@bea:x');
@@ -1346,7 +1347,7 @@ void main() {
     });
 
     clockedTest('an unencrypted room cannot share live location', () {
-      final open = _UnencryptedRoom(id: '!open:x', client: client);
+      final open = _UnencryptedRoom(id: RoomId('!open:x'), client: client);
 
       expect(
         liveLocationAvailability(open, sharingHere: false),

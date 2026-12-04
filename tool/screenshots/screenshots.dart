@@ -36,7 +36,7 @@ import 'package:zuno/features/rooms/presentation/room_list_page.dart';
 import '../../test/helpers/fake_matrix.dart';
 
 const _outDir = 'build/screenshots';
-const _me = '@me:example.org';
+const _me = UserId('@me:example.org');
 final _shot = GlobalKey();
 
 class ScreenshotDevice {
@@ -140,7 +140,7 @@ class _ShotClient extends Client {
     : super('screenshots');
 
   @override
-  String? get userID => _me;
+  UserId? get userID => _me;
 
   @override
   bool get encryptionEnabled => true;
@@ -185,7 +185,7 @@ class _World {
         if (name != null) roomState(room, EventTypes.RoomName, {'name': name}),
         for (final entry in {_me: 'Alex', ...members}.entries)
           User(
-            entry.key,
+            UserId(entry.key),
             membership: 'join',
             displayName: entry.value,
             room: room,
@@ -568,13 +568,13 @@ Future<Room> _seedRoom(_World w) async {
 }
 
 Future<Widget> _voiceCall(_World w) async {
-  const maya = '@maya:example.org';
+  const maya = UserId('@maya:example.org');
   final room = await w.room(
     '!maya:example.org',
     members: {maya: 'Maya Chen'},
     direct: true,
   );
-  CallViewParticipant person(String userId, {required bool local}) =>
+  CallViewParticipant person(UserId userId, {required bool local}) =>
       CallViewParticipant(
         participant: CallEngineParticipant(
           id: VoipParticipantId(userId: userId, deviceId: 'DEVICE'),

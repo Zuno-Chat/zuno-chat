@@ -4,6 +4,7 @@ import 'package:matrix/matrix.dart';
 import '../../../core/errors/caught_errors.dart';
 import '../../../core/l10n/display_text.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/matrix/account/server_name.dart';
 import '../../../core/matrix/media/avatars/avatar_photo.dart';
 import '../../../core/matrix/media/avatars/mxc_avatar.dart';
 import '../../../core/matrix/media/avatars/room_avatar.dart';
@@ -172,8 +173,9 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
   Future<void> _editAlias() async {
     final room = widget.room;
     final l10n = context.l10n;
-    final domain = room.client.userID!.domain;
-    final current = room.canonicalAlias.localpart ?? '';
+    final domain = ownServerName(room.client)!;
+    final alias = room.canonicalAlias;
+    final current = alias.isValid ? alias.localpart : '';
     final localpart = await showEditTextDialog(
       context,
       title: l10n.roomInfoMainAddress,
@@ -190,11 +192,11 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
       failure: l10n.roomInfoMainAddressNotSaved,
       write: () => localpart.isEmpty
           ? _clearAlias(room)
-          : _setAlias(room, '#$localpart:$domain'),
+          : _setAlias(room, RoomAlias.fromParts(localpart, domain)),
     );
   }
 
-  Future<void> _setAlias(Room room, String alias) async {
+  Future<void> _setAlias(Room room, RoomAlias alias) async {
     await room.setCanonicalAlias(alias);
     await applyOptimisticRoomState(room, EventTypes.RoomCanonicalAlias, {
       'alias': alias,
@@ -463,9 +465,9 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
                   leading: const Icon(Icons.tag_outlined),
                   title: l10n.roomInfoMainAddress,
                   subtitle: Text(
-                    alias.localpart == null
-                        ? l10n.roomInfoNotSet
-                        : context.matrixIdLabel(alias),
+                    alias.isValid
+                        ? context.matrixIdLabel(alias)
+                        : l10n.roomInfoNotSet,
                   ),
                   edit: _editAlias,
                 ),

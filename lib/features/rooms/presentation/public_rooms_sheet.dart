@@ -20,12 +20,12 @@ typedef PublicRoomsSearch = Future<QueryPublicRoomsResponse> Function({
 const _searchDebounce = Duration(milliseconds: 300);
 const _pageSize = 20;
 
-Future<String?> showPublicRoomsSheet(
+Future<RoomId?> showPublicRoomsSheet(
   BuildContext context, {
   required Client client,
   bool communities = false,
   PublicRoomsSearch? search,
-}) => showSheet<String>(
+}) => showSheet<RoomId>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
@@ -228,7 +228,8 @@ class _PublicRoomsSheetState extends State<_PublicRoomsSheet> {
   }
 
   bool _isJoined(PublishedRoomsChunk room) =>
-      widget.client.getRoomById(room.roomId)?.membership == Membership.join;
+      widget.client.getRoomById(RoomId(room.roomId))?.membership ==
+      Membership.join;
 }
 
 class _RoomRow extends StatelessWidget {
@@ -267,7 +268,7 @@ class _RoomRow extends StatelessWidget {
       ),
       isThreeLine: hasTopic,
       trailing: joined ? Text(context.l10n.roomsJoined) : null,
-      onTap: () => Navigator.of(context).pop(room.roomId),
+      onTap: () => Navigator.of(context).pop(RoomId(room.roomId)),
     );
   }
 }

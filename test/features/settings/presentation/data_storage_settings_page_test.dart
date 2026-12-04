@@ -20,7 +20,7 @@ import '../../../helpers/switch_tiles.dart';
 
 class _CacheClient extends Client {
   _CacheClient() : super('test', database: FakeDatabaseApi()) {
-    userID = '@me:example.org';
+    userID = const UserId('@me:example.org');
   }
 
   int clears = 0;

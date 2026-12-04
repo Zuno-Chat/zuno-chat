@@ -1,3 +1,5 @@
+import 'package:matrix/matrix.dart' show RoomId;
+
 import 'nse_channel.dart';
 
 const roomTokenPrefix = 't:';
@@ -23,9 +25,9 @@ class OpaqueThreadIds {
     for (final roomId in roomIds) ?await tokenFor(roomId),
   ];
 
-  Future<String?> roomFor(String token, Iterable<String> roomIds) async {
+  Future<RoomId?> roomFor(String token, Iterable<RoomId> roomIds) async {
     for (final MapEntry(:key, :value) in _tokens.entries) {
-      if (value == token) return key;
+      if (value == token) return RoomId(key);
     }
     for (final roomId in roomIds.toList()) {
       if (await tokenFor(roomId) == token) return roomId;
@@ -38,7 +40,7 @@ class OpaqueThreadIds {
 
 Future<String?> roomIdToOpen(
   String target,
-  Iterable<String> roomIds, {
+  Iterable<RoomId> roomIds, {
   required bool opaque,
   OpaqueThreadIds? threadIds,
 }) async {

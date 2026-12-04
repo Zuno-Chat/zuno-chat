@@ -22,7 +22,7 @@ void main() {
       database: TimelineCapableFakeDatabaseApi(),
       httpClient: FakeHttpClient((_) async => http.Response('{}', 200)),
     );
-    client.userID = '@me:example.org';
+    client.userID = const UserId('@me:example.org');
     room = buildTestRoom(client, notificationCount: 3);
     client.accountData['m.direct'] = BasicEvent(
       type: 'm.direct',
@@ -34,7 +34,7 @@ void main() {
       room,
       state: [
         User(
-          '@bob:example.org',
+          const UserId('@bob:example.org'),
           membership: 'join',
           displayName: 'Bob',
           room: room,
@@ -56,7 +56,7 @@ void main() {
     );
   });
 
-  ChatRowData read({Map<String, int> corrections = const {}}) => chatRowDataFor(
+  ChatRowData read({Map<RoomId, int> corrections = const {}}) => chatRowDataFor(
     room,
     unreadCorrections: corrections,
     now: now,
@@ -135,7 +135,7 @@ void main() {
       room,
       state: [
         User(
-          '@bob:example.org',
+          const UserId('@bob:example.org'),
           membership: 'leave',
           displayName: 'Bob',
           room: room,

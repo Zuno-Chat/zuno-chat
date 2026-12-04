@@ -10,7 +10,7 @@ import '../../../helpers/fake_matrix.dart';
 Future<Room> _room({required String creator, bool tagged = true}) async {
   final client = buildTestClient(userId: '@alice:zuno.chat');
   final room = Room(
-    id: '!room:zuno.chat',
+    id: RoomId('!room:zuno.chat'),
     client: client,
     roomAccountData: tagged
         ? {

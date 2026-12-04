@@ -19,7 +19,7 @@ import '../../helpers/native_method_calls.dart';
 import '../../helpers/platform_capabilities.dart';
 import '../../helpers/preferences_container.dart';
 
-const _me = '@me:example.org';
+const _me = UserId('@me:example.org');
 
 void main() {
   late Client client;
@@ -39,10 +39,10 @@ void main() {
 
   group('invitations', () {
     Event invite(Room room) => Event(
-      eventId: '\$invite-${room.id}',
+      eventId: EventId('\$invite-${room.id}'),
       type: EventTypes.RoomMember,
       stateKey: _me,
-      senderId: '@admin:example.org',
+      senderId: const UserId('@admin:example.org'),
       originServerTs: clock.now(),
       content: {'membership': 'invite'},
       room: room,
@@ -168,10 +168,10 @@ void main() {
         'displayname': 'Ines',
       },
     }) => Event(
-      eventId: eventId,
+      eventId: EventId(eventId),
       type: EventTypes.RoomMember,
       stateKey: '@ines:example.org',
-      senderId: '@ines:example.org',
+      senderId: const UserId('@ines:example.org'),
       originServerTs: DateTime(2026, 9, 29),
       content: content,
       room: room,
@@ -193,10 +193,10 @@ void main() {
 
       client.onTimelineEvent.add(
         Event(
-          eventId: r'$knock',
+          eventId: const EventId(r'$knock'),
           type: EventTypes.RoomMember,
           stateKey: '@maya:x',
-          senderId: '@maya:x',
+          senderId: const UserId('@maya:x'),
           originServerTs: clock.now(),
           content: {'membership': 'knock', 'displayname': 'Maya'},
           room: room,
@@ -249,10 +249,10 @@ void main() {
 
       Event member(String userId, String membership, {String? eventId}) =>
           Event(
-            eventId: eventId ?? '\$$membership-$userId',
+            eventId: EventId(eventId ?? '\$$membership-$userId'),
             type: EventTypes.RoomMember,
             stateKey: userId,
-            senderId: membership == 'knock' ? userId : _me,
+            senderId: membership == 'knock' ? UserId(userId) : _me,
             originServerTs: clock.now(),
             content: {'membership': membership, 'displayname': 'Maya'},
             room: room,

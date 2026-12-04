@@ -19,17 +19,22 @@ class ClientNotificationRenderer implements NotificationRenderer {
   @override
   Future<String> title(String roomId) async {
     final l10n = deviceLocalizations();
-    final room = _client.getRoomById(roomId);
+    final room = _client.getRoomById(RoomId(roomId));
     if (room == null) return l10n.notificationsNewMessage;
     await loadRoomNameMembers(room);
     return roomTitle(room, l10n);
   }
 
   @override
-  Uri? avatarOf(String roomId, String senderId) => _client
-      .getRoomById(roomId)
-      ?.unsafeGetUserFromMemoryOrFallback(senderId)
-      .avatarUrl;
+  Uri? avatarOf(String roomId, String senderId) =>
+      switch (UserId.tryParse(senderId)) {
+        final userId? =>
+          _client
+              .getRoomById(RoomId(roomId))
+              ?.unsafeGetUserFromMemoryOrFallback(userId)
+              .avatarUrl,
+        null => null,
+      };
 
   @override
   Future<NotificationLine> line(
@@ -37,7 +42,7 @@ class ClientNotificationRenderer implements NotificationRenderer {
     StoredNotificationLine stored,
   ) async {
     final l10n = deviceLocalizations();
-    final room = _client.getRoomById(roomId);
+    final room = _client.getRoomById(RoomId(roomId));
     if (room != null && !stored.placeholder) {
       try {
         if (await _rebuilt(room, stored, l10n) case final line?) return line;
@@ -104,14 +109,15 @@ class ClientNotificationRenderer implements NotificationRenderer {
 
   Future<Event?> _event(Room room, String? eventId) async {
     if (eventId == null) return null;
-    final saved = await _client.database.getEventById(eventId, room);
+    final saved = await _client.database.getEventById(EventId(eventId), room);
     if (saved == null || saved.type != EventTypes.Encrypted) return saved;
     return decryptAgain(_client, saved);
   }
 
   Future<User?> _sender(Room room, String senderId) async {
-    if (!senderId.startsWith('@')) return null;
-    await loadRoomMember(room, senderId);
-    return room.unsafeGetUserFromMemoryOrFallback(senderId);
+    final userId = UserId.tryParse(senderId);
+    if (userId == null) return null;
+    await loadRoomMember(room, userId);
+    return room.unsafeGetUserFromMemoryOrFallback(userId);
   }
 }

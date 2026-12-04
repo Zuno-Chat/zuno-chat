@@ -39,7 +39,7 @@ void main() {
         roomState(room, EventTypes.RoomName, {'name': 'Weekend hike'}),
         for (final name in ['Me', 'Ann', 'Ben', 'Bob', 'Cat', 'Dan', 'Eve'])
           User(
-            '@${name.toLowerCase()}:example.org',
+            UserId.fromParts(name.toLowerCase(), 'example.org'),
             membership: 'join',
             displayName: name,
             room: room,
@@ -59,7 +59,7 @@ void main() {
     bool weak = false,
     bool camera = false,
   }) {
-    final userId = '@${name.toLowerCase()}:example.org';
+    final userId = UserId.fromParts(name.toLowerCase(), 'example.org');
     return CallViewParticipant(
       participant: CallEngineParticipant(
         id: VoipParticipantId(userId: userId, deviceId: 'D'),

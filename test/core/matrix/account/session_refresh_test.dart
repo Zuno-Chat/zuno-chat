@@ -155,12 +155,12 @@ class _SessionClient extends ZunoClient {
         httpClient: server,
         onSoftLogout: refreshSession,
       ) {
-    userID = '@alice:example.org';
+    userID = UserId('@alice:example.org');
     homeserver = Uri.parse('https://example.org');
   }
 
   @override
-  String? get deviceID => 'DEVICE';
+  DeviceId? get deviceID => const DeviceId('DEVICE');
 }
 
 _SessionClient _expiring(_ClientRowDatabase database, http.Client server) =>
@@ -320,7 +320,7 @@ void main() {
       expect(client.onLoginStateChanged.value, LoginState.loggedOut);
 
       client
-        ..userID = '@alice:example.org'
+        ..userID = UserId('@alice:example.org')
         ..homeserver = Uri.parse('https://example.org')
         ..adoptAccessToken('a1', clock.now());
       database.row['refresh_token'] = 'r1';

@@ -122,7 +122,7 @@ void main() {
             ServerRing(
               roomId: room.id,
               callId: 'call1',
-              callerId: caller,
+              callerId: UserId(caller),
               callerName: 'Bob',
               roomName: null,
               kind: CallKind.voice,
@@ -174,7 +174,8 @@ void main() {
 
     setUp(() async {
       decryption = FakeRoomDecryption();
-      client = DecryptingTestClient(decryption)..userID = '@me:example.org';
+      client = DecryptingTestClient(decryption)
+        ..userID = UserId('@me:example.org');
       room = buildTestRoom(client);
       listen();
       await pumpEventQueue();

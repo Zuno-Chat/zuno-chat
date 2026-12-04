@@ -6,6 +6,10 @@ import 'package:zuno/features/chat/presentation/reply_target_cache.dart';
 import '../../../helpers/fake_encryption.dart';
 import '../../../helpers/fake_matrix.dart';
 
+const _a = EventId(r'$a');
+
+const _gone = EventId(r'$gone');
+
 void main() {
   late Room room;
 
@@ -26,15 +30,15 @@ void main() {
     });
 
     final results = await Future.wait([
-      cache.fetch(r'$a'),
-      cache.fetch(r'$a'),
-      cache.fetch(r'$a'),
+      cache.fetch(_a),
+      cache.fetch(_a),
+      cache.fetch(_a),
     ]);
 
     expect(lookups, 1);
     expect(results, everyElement(same(target)));
-    expect(cache.isResolved(r'$a'), isTrue);
-    expect(cache.resolved(r'$a'), same(target));
+    expect(cache.isResolved(_a), isTrue);
+    expect(cache.resolved(_a), same(target));
   });
 
   test('not available is remembered', () async {
@@ -44,13 +48,13 @@ void main() {
       return null;
     });
 
-    expect(cache.isResolved(r'$gone'), isFalse);
-    expect(await cache.fetch(r'$gone'), isNull);
-    expect(await cache.fetch(r'$gone'), isNull);
+    expect(cache.isResolved(_gone), isFalse);
+    expect(await cache.fetch(_gone), isNull);
+    expect(await cache.fetch(_gone), isNull);
 
     expect(lookups, 1);
-    expect(cache.isResolved(r'$gone'), isTrue);
-    expect(cache.resolved(r'$gone'), isNull);
+    expect(cache.isResolved(_gone), isTrue);
+    expect(cache.resolved(_gone), isNull);
   });
 
   test('a failing lookup resolves to not available', () async {
@@ -60,11 +64,11 @@ void main() {
       throw Exception('offline');
     });
 
-    expect(await cache.fetch(r'$a'), isNull);
-    expect(await cache.fetch(r'$a'), isNull);
+    expect(await cache.fetch(_a), isNull);
+    expect(await cache.fetch(_a), isNull);
 
     expect(lookups, 1);
-    expect(cache.isResolved(r'$a'), isTrue);
+    expect(cache.isResolved(_a), isTrue);
   });
 
   test('ids are looked up independently', () async {
@@ -74,8 +78,8 @@ void main() {
       return null;
     });
 
-    await cache.fetch(r'$a');
-    await cache.fetch(r'$b');
+    await cache.fetch(_a);
+    await cache.fetch(const EventId(r'$b'));
 
     expect(seen, [r'$a', r'$b']);
   });
@@ -107,13 +111,13 @@ void main() {
       addTearDown(cache.dispose);
       var notified = 0;
       cache.addListener(() => notified++);
-      await cache.fetch(r'$a');
+      await cache.fetch(_a);
 
       decryption.keyArrives(encrypted, opens: opened());
       await pumpEventQueue();
 
-      expect(cache.resolved(r'$a')?.body, 'hi');
-      expect(await cache.fetch(r'$a'), same(cache.resolved(r'$a')));
+      expect(cache.resolved(_a)?.body, 'hi');
+      expect(await cache.fetch(_a), same(cache.resolved(_a)));
       expect(notified, 1);
     });
 
@@ -126,7 +130,7 @@ void main() {
       addTearDown(cache.dispose);
       var notified = 0;
       cache.addListener(() => notified++);
-      await cache.fetch(r'$a');
+      await cache.fetch(_a);
       await pumpEventQueue();
       final attempts = decryption.attempts;
 
@@ -135,14 +139,14 @@ void main() {
 
       expect(lookups, 1);
       expect(decryption.attempts, attempts);
-      expect(cache.resolved(r'$a')?.type, EventTypes.Encrypted);
+      expect(cache.resolved(_a)?.type, EventTypes.Encrypted);
       expect(notified, 0);
     });
 
     test('a readable target is never decrypted again', () async {
       final cache = ReplyTargetCache((id) async => opened());
       addTearDown(cache.dispose);
-      await cache.fetch(r'$a');
+      await cache.fetch(_a);
 
       decryption.keyArrives(encrypted, opens: opened());
       await pumpEventQueue();
@@ -154,7 +158,7 @@ void main() {
       final cache = ReplyTargetCache((id) async => locked());
       var notified = 0;
       cache.addListener(() => notified++);
-      await cache.fetch(r'$a');
+      await cache.fetch(_a);
       cache.dispose();
 
       decryption.keyArrives(encrypted, opens: opened());
