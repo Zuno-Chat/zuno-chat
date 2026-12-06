@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final cli = File('tool/release/cli.dart').absolute.path;
   late Directory repo;
+  late Directory origin;
 
   String git(List<String> args) {
     final result = Process.runSync('git', args, workingDirectory: repo.path);
@@ -20,12 +21,20 @@ void main() {
 
   String pubspec() => File('${repo.path}/pubspec.yaml').readAsStringSync();
 
+  Future<ProcessResult> guard(String branch) {
+    git(['push', '--quiet', '--force', 'origin', 'HEAD:refs/heads/$branch']);
+    return release(['guard', branch]);
+  }
+
   setUp(() {
     repo = Directory.systemTemp.createTempSync('release_cli');
+    origin = Directory.systemTemp.createTempSync('release_cli_origin');
+    Process.runSync('git', ['init', '--quiet', '--bare', origin.path]);
     git(['init', '--quiet', '--initial-branch', 'master']);
     git(['config', 'user.email', 'test@example.com']);
     git(['config', 'user.name', 'Test']);
     git(['config', 'commit.gpgsign', 'false']);
+    git(['remote', 'add', 'origin', origin.path]);
     File('${repo.path}/pubspec.yaml')
         .writeAsStringSync('name: zuno\nversion: 1.3.0+3\n');
     git(['add', '.']);
@@ -33,7 +42,10 @@ void main() {
     git(['tag', 'v1.3.0']);
   });
 
-  tearDown(() => repo.deleteSync(recursive: true));
+  tearDown(() {
+    repo.deleteSync(recursive: true);
+    origin.deleteSync(recursive: true);
+  });
 
   test('next counts master only after the cut, past a hotfix tag', () async {
     commit('feat: maps');
@@ -78,13 +90,26 @@ void main() {
     File('${repo.path}/docs/release-notes/1.3.1.txt')
       ..createSync(recursive: true)
       ..writeAsStringSync('Fixes a crash.\n');
-    final result = await release(['guard', 'rc/1.3.1']);
+    final result = await guard('rc/1.3.1');
     expect(result.stdout, '1.3.1\n', reason: '${result.stderr}');
+  });
+
+  test('guard fails a release whose branch moved on origin', () async {
+    await release(['bump', '1.3.1']);
+    File('${repo.path}/docs/release-notes/1.3.1.txt')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('Fixes a crash.\n');
+    git(['add', '.']);
+    commit('chore: release 1.3.1');
+    git(['push', '--quiet', 'origin', 'HEAD~1:refs/heads/rc/1.3.1']);
+    final result = await release(['guard', 'rc/1.3.1']);
+    expect(result.exitCode, 1);
+    expect(result.stderr, contains('rc/1.3.1 on origin is at'));
   });
 
   test('guard fails a branch whose notes are missing', () async {
     await release(['bump', '1.3.1']);
-    final result = await release(['guard', 'rc/1.3.1']);
+    final result = await guard('rc/1.3.1');
     expect(result.exitCode, 1);
     expect(result.stderr, contains('docs/release-notes/1.3.1.txt is missing'));
   });
@@ -109,7 +134,7 @@ void main() {
 
     test('fails a release that lacks it', () async {
       git(['switch', '--quiet', 'rc/1.4.0']);
-      final result = await release(['guard', 'rc/1.4.0']);
+      final result = await guard('rc/1.4.0');
       expect(result.exitCode, 1);
       expect(result.stderr, contains(fix));
     });
@@ -117,13 +142,13 @@ void main() {
     test('passes a release that cherry-picked it', () async {
       git(['switch', '--quiet', 'rc/1.4.0']);
       git(['cherry-pick', '-x', '--allow-empty', fix]);
-      final result = await release(['guard', 'rc/1.4.0']);
+      final result = await guard('rc/1.4.0');
       expect(result.stdout, '1.4.0\n', reason: '${result.stderr}');
     });
 
     test('passes a release cut after it landed', () async {
       git(['switch', '--quiet', 'master']);
-      final result = await release(['guard', 'rc/1.4.0']);
+      final result = await guard('rc/1.4.0');
       expect(result.stdout, '1.4.0\n', reason: '${result.stderr}');
     });
   });

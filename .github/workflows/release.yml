@@ -19,9 +19,13 @@ jobs:
   prepare:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.guard.outputs.version }}
       build_number: ${{ steps.guard.outputs.build_number }}
+      ci_passed: ${{ steps.ci.outputs.passed }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,13 +50,25 @@ jobs:
             echo "version=$version"
             echo "build_number=$build_number"
           } >>"$GITHUB_OUTPUT"
+      - id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          passed=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --status success --json event --jq '[.[] | select(.event != "pull_request")] | length') || {
+            echo "::warning::Could not read the ci runs for $GITHUB_SHA; running the checks."
+            passed=0
+          }
+          echo "passed=$([ "$passed" -gt 0 ] && echo true || echo false)" >>"$GITHUB_OUTPUT"
 
   checks:
     needs: prepare
+    if: needs.prepare.outputs.ci_passed != 'true'
     uses: ./.github/workflows/checks.yml
 
   build-android:
     needs: [prepare, checks]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && (needs.checks.result == 'success' || needs.prepare.outputs.ci_passed == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: release
@@ -86,8 +102,8 @@ jobs:
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
             "$RUNNER_TEMP/upload.jks" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" >android/key.properties
           dart tool/release/cli.dart bump "$VERSION"
-      - run: flutter build appbundle --release --dart-define-from-file=.env
-      - run: flutter build apk --release --dart-define-from-file=.env
+      - run: bash tool/ci/retry_network.sh flutter build appbundle --release --dart-define-from-file=.env
+      - run: bash tool/ci/retry_network.sh flutter build apk --release --dart-define-from-file=.env
       - run: dart tool/ci/forbidden_apis.dart build/app/outputs/bundle/release/app-release.aab build/app/outputs/flutter-apk/app-release.apk
       - env:
           CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
@@ -112,6 +128,7 @@ jobs:
 
   build-ios:
     needs: [prepare, checks]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && (needs.checks.result == 'success' || needs.prepare.outputs.ci_passed == 'true') }}
     runs-on: xcode-27
     timeout-minutes: 60
     environment: release
@@ -144,8 +161,8 @@ jobs:
           MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
         run: |
           printf '%s' "$MATCH_GIT_BASIC_AUTHORIZATION" | base64 --decode 2>/dev/null | grep -Eq '^[^:]+:.+' || { echo "MATCH_GIT_BASIC_AUTHORIZATION must be base64 of username:token, with no 'Basic ' prefix." >&2; exit 1; }
-          bundle exec fastlane ios signing
-      - run: flutter build ipa --release --dart-define-from-file=.env --export-options-plist=ios/ExportOptions.plist
+          bash tool/ci/retry_network.sh bundle exec fastlane ios signing
+      - run: bash tool/ci/retry_network.sh flutter build ipa --release --dart-define-from-file=.env --export-options-plist=ios/ExportOptions.plist
       - run: dart tool/ci/forbidden_apis.dart build/ios/ipa/*.ipa
       - uses: actions/upload-artifact@v7
         with:
@@ -156,6 +173,7 @@ jobs:
 
   tag:
     needs: [prepare, build-android, build-ios]
+    if: ${{ !cancelled() && needs.build-android.result == 'success' && needs.build-ios.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -173,6 +191,7 @@ jobs:
 
   upload-website:
     needs: [prepare, tag]
+    if: ${{ !cancelled() && needs.tag.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: release
@@ -212,6 +231,7 @@ jobs:
 
   upload-ios:
     needs: [prepare, tag]
+    if: ${{ !cancelled() && needs.tag.result == 'success' }}
     runs-on: xcode-27
     timeout-minutes: 120
     environment: release
@@ -241,6 +261,7 @@ jobs:
 
   upload-android:
     needs: [prepare, tag]
+    if: ${{ !cancelled() && needs.tag.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: release
@@ -264,7 +285,7 @@ jobs:
 
   delete-branch:
     needs: [upload-website, upload-ios, upload-android]
-    if: ${{ !inputs.dry_run }}
+    if: ${{ !cancelled() && !inputs.dry_run && needs.upload-website.result == 'success' && needs.upload-ios.result == 'success' && needs.upload-android.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

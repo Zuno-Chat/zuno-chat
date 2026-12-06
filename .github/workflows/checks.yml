@@ -24,19 +24,23 @@ jobs:
           channel: stable
           flutter-version: 3.47.5
           cache: true
-      - run: flutter pub get
-      - run: dart pub get
+      - run: bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" flutter pub get
+      - run: bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" dart pub get
         working-directory: tool/zuno_lints
       - run: dart analyze --fatal-infos
         working-directory: tool/zuno_lints
       - run: dart test
         working-directory: tool/zuno_lints
+      - run: bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" flutter pub get
+        working-directory: packages/zuno_emoji
       - run: flutter test
         working-directory: packages/zuno_emoji
+      - run: bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" flutter pub get
+        working-directory: packages/zuno_http
       - run: flutter test
         working-directory: packages/zuno_http
       - run: dart analyze --fatal-infos
-      - run: dart tool/ci/vodozemac_library.dart
+      - run: bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" dart tool/ci/vodozemac_library.dart
       - run: |
           flutter test --file-reporter json:build/test-report.json ${{ inputs.coverage && '--coverage' || '' }} || {
             dart tool/ci/failed_tests.dart build/test-report.json | tee -a "$GITHUB_STEP_SUMMARY"
@@ -65,10 +69,10 @@ jobs:
           channel: stable
           flutter-version: 3.47.5
           cache: true
-      - run: flutter pub get
-      - run: flutter build apk --debug
+      - run: bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" flutter pub get
+      - run: bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" flutter build apk --debug
       - working-directory: android
-        run: ./gradlew :app:testDebugUnitTest :zuno_http:testDebugUnitTest
+        run: bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" ./gradlew :app:testDebugUnitTest :zuno_http:testDebugUnitTest
       - run: dart tool/ci/forbidden_apis.dart build/app/outputs/flutter-apk/app-debug.apk
 
   swift-test:
@@ -84,8 +88,11 @@ jobs:
           channel: stable
           flutter-version: 3.47.5
           cache: true
-      - run: flutter pub get
-      - run: flutter build ios --config-only --no-codesign
+      - run: bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" flutter pub get
+      - run: bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" flutter build ios --config-only --no-codesign
+      - run: >-
+          bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" xcodebuild -resolvePackageDependencies -workspace ios/Runner.xcworkspace
+          -scheme Runner -derivedDataPath "$RUNNER_TEMP/DerivedData"
       - run: |
           udid=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries | map(select(.key | test("iOS"))) | sort_by(.key | [scan("[0-9]+") | tonumber]) | .[].value[] | select(.name | startswith("iPhone"))] | last | .udid')
           xcrun simctl bootstatus "$udid" -b

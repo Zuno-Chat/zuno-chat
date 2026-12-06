@@ -81,16 +81,18 @@ Version? highestRelease(Iterable<String> tags) {
   return highest;
 }
 
-List<Version> waitingReleases(
-  Iterable<String> branches,
-  Iterable<String> tags,
-) {
+List<Version> unshipped(Iterable<Version> versions, Iterable<String> tags) {
   final highest = highestRelease(tags);
   return [
-    for (final version in branches.map(Version.fromBranch).nonNulls)
+    for (final version in versions)
       if (highest == null || version.compareTo(highest) > 0) version,
   ]..sort();
 }
+
+List<Version> waitingReleases(
+  Iterable<String> branches,
+  Iterable<String> tags,
+) => unshipped(branches.map(Version.fromBranch).nonNulls, tags);
 
 Version? nextRelease(Version latest, Iterable<String> subjects) {
   final types = subjects.expand(commitTypes).toSet();
@@ -108,6 +110,46 @@ Set<String> cherryPickSources(String messages) => {
 };
 
 const maxNotesLength = 500;
+
+const _newHeading = 'New';
+const _bullet = '• ';
+final _fixedLine = RegExp(r'^Fixed (\d+) bugs?\.?$');
+
+String mergeNotes(Iterable<({String path, String text})> files) {
+  final features = <String>{};
+  var fixes = 0;
+  for (final file in files) {
+    for (final raw in file.text.split('\n')) {
+      final line = raw.trim();
+      if (line.isEmpty || line == _newHeading) continue;
+      if (line.startsWith(_bullet)) {
+        features.add(line);
+        continue;
+      }
+      final fixed = _fixedLine.firstMatch(line);
+      if (fixed == null) {
+        throw FormatException(
+          '${file.path}: "$line" is neither a New bullet nor a Fixed count',
+        );
+      }
+      fixes += int.parse(fixed[1]!);
+    }
+  }
+  return [
+    if (features.isNotEmpty) [_newHeading, ...features].join('\n'),
+    if (fixes > 0) 'Fixed $fixes ${fixes == 1 ? 'bug' : 'bugs'}.',
+  ].join('\n\n');
+}
+
+final _releaseSubject = RegExp(r'^chore: release \d+\.\d+\.\d+$');
+
+bool isReleaseCommit(String subject, Iterable<String> paths) =>
+    _releaseSubject.hasMatch(subject) &&
+    paths.isNotEmpty &&
+    paths.every(
+      (path) =>
+          path == 'pubspec.yaml' || path.startsWith('docs/release-notes/'),
+    );
 
 String? notesProblem(String notes) {
   final text = notes.replaceAll('\r\n', '\n').trim();

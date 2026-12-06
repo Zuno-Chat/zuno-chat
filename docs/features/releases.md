@@ -2,9 +2,10 @@
 
 Releases to Google Play, the App Store and the website's APK download are
 automated and weekly. Every Wednesday, everything on `master` since the
-last release is cut onto a release branch; on Saturday, that branch is
-tested, built, signed and submitted straight to production for every user
-at once, with no human step; any failure stops the release. The days
+last release is cut onto a release branch, folding in a cut that never
+shipped; on Saturday, that branch is tested, built, signed and submitted
+straight to production for every user at once, with no human step; any
+failure stops the release, and the next Wednesday's cut absorbs it. The days
 between are for picking fixes onto the cut, and whatever lands on `master`
 after it waits for the next week.
 Hotfixes run through the same pipeline when started by hand. Commit
@@ -12,10 +13,10 @@ subjects decide the version, and a draft file supplies the store notes.
 
 ```mermaid
 flowchart LR
-  cut["cut-release<br>Wednesday"] --> rc["rc/X.Y.Z"]
+  cut["cut-release<br>Wednesday"] --> rc["rc/X.Y.Z<br>ci runs on it"]
   rc --> ship["ship-release<br>Saturday"]
   ship --> gate
-  hotfix["start-hotfix<br>by hand"] --> gate["guards, analyze<br>and all test suites"]
+  hotfix["start-hotfix<br>by hand"] --> gate["guards, then analyze and<br>all test suites unless<br>ci passed on the commit"]
   gate --> builds["Android and<br>iOS builds"]
   builds --> tag["tag vX.Y.Z"]
   tag --> web["Website APK<br>to R2"]
@@ -43,21 +44,43 @@ upload is a job in `release.yml`.
   (Android's version-code ceiling).
 - **One build per version**, so a binary a store rejects ships as the next
   patch.
-- **Notes**: at the cut, `docs/release-notes/next.txt` becomes `X.Y.Z.txt`
-  and a fresh empty `next.txt` takes its place. The notes must be non-empty
-  and at most 500 characters (Play's limit), or the cut stops.
+- **Notes**: at the cut, every unshipped `docs/release-notes/X.Y.Z.txt`
+  (above the highest tag) and `next.txt` merge into the new version's file,
+  "New" lines joined and bug counts added, and `next.txt` is emptied. The
+  result must keep the New/Fixed shape, be non-empty and stay at most 500
+  characters (Play's limit), or the cut stops.
 
 ## Workflows
 
 | Workflow | Trigger | Does |
 |---|---|---|
-| `ci` | A push to `master` or a pull request that changes more than docs, Markdown, fastlane, Ruby or other workflows | Analyze and the Dart, Kotlin and Swift suites; coverage to Codecov on `master` only; drafts are skipped |
-| `cut-release` | Cron every Wednesday, or by hand | Computes the version, commits `chore: release X.Y.Z` (pubspec bump, notes moved) to `master` and pushes `rc/X.Y.Z` |
+| `ci` | A push to `master` or `rc/*`, or a pull request, that changes more than docs, Markdown, fastlane, Ruby or other workflows; a dispatch, which the cut sends for its rc | Analyze and the Dart, Kotlin and Swift suites; coverage to Codecov on `master` only; drafts are skipped |
+| `cut-release` | Cron every Wednesday, or by hand | Computes the version, absorbs any waiting release, commits `chore: release X.Y.Z` (pubspec bump, notes merged) to `master`, replaces the waiting rc branches with `rc/X.Y.Z` and starts `ci` on it |
 | `ship-release` | Cron every Saturday, or by hand to ship a cut early | Dispatches `release` on the one rc branch above the highest tag; does nothing when none waits, and stops when several do |
 | `start-hotfix` | By hand, with master commit SHAs and notes | Branches `rc/X.Y.Z` from the highest tag as the next patch, cherry-picks with `-x`, commits the bump and notes on the rc branch, dispatches `release` |
-| `release` | Dispatch, on `rc/*` only | Guards → analyze and the Dart, Kotlin and Swift suites → both builds and their scans → tag `vX.Y.Z` → website APK, iOS and Android uploads side by side → delete the rc branch |
+| `release` | Dispatch, on `rc/*` only | Guards → analyze and the Dart, Kotlin and Swift suites, unless `ci` passed on the same commit → both builds and their scans → tag `vX.Y.Z` → website APK, iOS and Android uploads side by side → delete the rc branch |
 
 - **The release branch name is the version.**
+- **The cut absorbs a release that never shipped**: it takes everything on
+  `master`, merges the waiting release's notes and deletes its branch, so a
+  failed Saturday rolls into the next week with no hand work; a re-run
+  mid-week re-cuts from the current `master` the same way.
+- **The cut stops before pushing anything** when a waiting rc holds a
+  commit `master` lacks, meaning anything but a `-x` pick of a `master`
+  commit or a `chore: release` commit touching only the pubspec and notes,
+  so a merge or a hand edit of the notes on the rc is never dropped
+  silently.
+- **The cut never moves an rc in place**, since `GITHUB_TOKEN` creating a
+  branch from `master` is proven while updating one across workflow edits
+  may be refused: one atomic push moves `master` and deletes the old rc
+  branches, each leased on the commit the cut read, so a pick pushed
+  mid-cut rejects the whole push; a second push then creates the new rc,
+  and a crash between the two leaves no rc, so nothing ships until a
+  re-run.
+- **The release reuses `ci`**: it skips its own checks when a `ci` run
+  from a push or dispatch passed on the exact commit, and runs them
+  otherwise (a hotfix, a docs-only pick the path filter skipped, a red
+  `ci`), so nothing ships unchecked.
 - **A release deletes its rc branch once all three uploads succeed**, and
   only while it still points at the shipped commit, so a fix picked onto it
   mid-run is kept and the run goes red; the tag keeps every shipped commit.
@@ -68,6 +91,9 @@ upload is a job in `release.yml`.
   highest tag, if the pubspec disagrees, if the notes are invalid, or if a
   fix shipped in another tagged release (by its cherry-pick source) is
   missing from HEAD, so a release never drops a fix users already have.
+  They also fail when the rc branch on origin no longer points at the
+  commit the run builds, so a run queued behind a cut never ships a
+  superseded commit.
 - **Built artifacts are scanned for on-device content-scanning APIs**
   (`tool/ci/forbidden_apis.dart`): the release AAB, APK and IPA before the
   tag, and the simulator app in every checks run (`ci` and the release
@@ -92,6 +118,17 @@ upload is a job in `release.yml`.
 - **Dry run**: dispatch `release` on `rc/dry-run` with `dry_run`. It runs
   the full gate, both signed builds, store validation and a website upload
   to a scratch folder it then deletes, and pushes no tag.
+- **Download steps retry network failures**: `tool/ci/retry_network.sh`
+  re-runs a step up to three times, waiting 1 then 3 minutes, only when its
+  output matches a line of `tool/ci/network_failures.txt`, so a compile or
+  test failure still fails at once.
+- **Gradle asks each repository only for what it hosts**: `io.flutter`
+  comes only from Flutter's engine repo, and JitPack serves only
+  LightCompressor (`light_compressor`) and LiveKit's audioswitch
+  (`flutter_webrtc`), because Maven Central throttles CI with 429s when
+  asked for files it lacks and JitPack builds unsigned artifacts straight
+  from GitHub; a new dependency from a filtered repo needs its group added
+  in `android/build.gradle.kts`.
 - **Third-party actions are pinned to commit SHAs**, so a moved tag cannot
   change what a release runs, and Dependabot bumps them; GitHub's own
   `actions/*` stay on major tags.
@@ -132,15 +169,18 @@ green without FCM or crash reporting.
 | A store rejects the binary | The version is spent. Ship the fix as the next patch through `start-hotfix` |
 | Play refuses the commit until a new permission or foreground-service type is declared | Upload that run's AAB by hand in Play Console, which only then asks for the declaration, and roll it out there. Never re-run the Play job: its version code is taken. Then delete the rc branch |
 | A bad release is live | Halt the Play release, which works at 100% too, then `start-hotfix`. iOS has nothing to pause |
-| `cut-release` failed partway | Re-run it. It resumes without dropping new notes |
-| A failed rc is still untagged on the next Wednesday (a gate or build failure) | The cut fails on the name clash. Delete the stale branch |
+| `cut-release` failed partway | Re-run it. It re-cuts from the current `master` without dropping any notes |
+| A failed rc is still untagged on the next Wednesday (a gate or build failure) | Nothing: the cut absorbs it |
+| The cut stops on a waiting rc's commit `master` lacks | Land that change on `master`, or ship or delete the rc by hand, then re-run the cut |
+| The guard stops because the rc moved on origin | Dispatch `release` again to build the branch as it is now |
 | A run is abandoned after its tag | Delete its rc branch. The version is spent and the next cut moves past it |
 | The rc branch moved during the run, so it was kept | Its new commits never shipped: ship their fixes through `start-hotfix`, then delete the branch |
 
 ## Gotchas
 
-- **A real release's failure emails nobody**, because the bot dispatched it,
-  so check Actions every Saturday and after a hotfix.
+- **A run the bot started emails nobody when it fails**, which covers every
+  real release and the `ci` run each cut starts on its rc, so check Actions
+  after Wednesday's cut, every Saturday and after a hotfix.
 - **GitHub can drop a scheduled run under load without a trace**, most of
   all on the hour, so both crons run off the hour; confirm `cut-release`
   ran on Wednesday and `ship-release` on Saturday, and start a missed one by
@@ -148,8 +188,9 @@ green without FCM or crash reporting.
 - **A hotfix must be done by hand** when its base tag predates the pipeline
   (`v1.3.0` and earlier) or the fix touches `.github/workflows/`, which
   `GITHUB_TOKEN` cannot push.
-- **`ci` skips changes that touch no code**, so only the release gate runs
-  the checks every time, and a required status check would leave a
-  docs-only pull request waiting forever.
+- **`ci` skips changes that touch no code**, so a docs-only pick leaves its
+  rc without a `ci` pass and the release runs the checks itself, and a
+  required status check would leave a docs-only pull request waiting
+  forever.
 - **A public repo disables scheduled workflows after 60 days** without
   commits, so re-enable `cut-release` and `ship-release` after a quiet spell.

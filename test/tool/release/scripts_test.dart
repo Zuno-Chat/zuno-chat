@@ -70,36 +70,78 @@ void main() {
   tearDown(() => root.deleteSync(recursive: true));
 
   group('cut.sh', () {
-    test(
-      'cuts a minor release onto master and rc without shipping it',
-      () async {
-        write('docs/release-notes/next.txt', 'Maps in chats.\n');
-        commit('feat: maps');
-        push();
+    String rcBranches() => git(origin, ['branch', '--list', 'rc/*']);
 
-        final result = await script('cut.sh');
+    String releaseNotes(String ref) =>
+        git(origin, ['ls-tree', '--name-only', ref, 'docs/release-notes/']);
 
-        expect(result.exitCode, 0, reason: '${result.stderr}');
-        expect(
-          git(origin, ['log', '-1', '--format=%s', 'master']),
-          'chore: release 1.4.0',
-        );
-        expect(
-          remote('master', 'pubspec.yaml'),
-          'name: zuno\nversion: 1.4.0+1004000',
-        );
-        expect(
-          remote('master', 'docs/release-notes/1.4.0.txt'),
-          'Maps in chats.',
-        );
-        expect(remote('master', 'docs/release-notes/next.txt'), '');
-        expect(head('rc/1.4.0'), head('master'));
-        expect(ghLog.existsSync(), isFalse);
-      },
-    );
+    Future<void> cutFix() async {
+      write('docs/release-notes/next.txt', 'Fixed 1 bug.\n');
+      commit('fix: crash');
+      push();
+      final cut = await script('cut.sh');
+      expect(cut.exitCode, 0, reason: '${cut.stderr}');
+    }
 
-    test('a re-run reuses the cut', () async {
-      write('docs/release-notes/next.txt', 'Maps.\n');
+    void onRc(String branch, void Function() change) {
+      git(work, ['fetch', '--quiet', 'origin']);
+      git(work, ['switch', '--quiet', '--detach', 'origin/$branch']);
+      change();
+      push(['HEAD:refs/heads/$branch']);
+      git(work, ['switch', '--quiet', 'master']);
+    }
+
+    void refuseRcUpdates() {
+      const none = '0000000000000000000000000000000000000000';
+      File('$origin/hooks/pre-receive')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(
+          '#!/bin/sh\n'
+          'while read old new ref; do\n'
+          '  case "\$ref" in refs/heads/rc/*)\n'
+          '    [ "\$old" != $none ] && [ "\$new" != $none ] && '
+          '{ echo "refusing to update \$ref" >&2; exit 1; } ;;\n'
+          '  esac\n'
+          'done\n'
+          'exit 0\n',
+        );
+      Process.runSync('chmod', ['+x', '$origin/hooks/pre-receive']);
+    }
+
+    void prePush(String body) {
+      File('$work/.git/hooks/pre-push')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('#!/bin/sh\n$body\n');
+      Process.runSync('chmod', ['+x', '$work/.git/hooks/pre-push']);
+    }
+
+    test('cuts a minor release onto master and rc and checks it without shipping it', () async {
+      write('docs/release-notes/next.txt', 'New\n• Maps in chats.\n');
+      commit('feat: maps');
+      push();
+
+      final result = await script('cut.sh');
+
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(
+        git(origin, ['log', '-1', '--format=%s', 'master']),
+        'chore: release 1.4.0',
+      );
+      expect(
+        remote('master', 'pubspec.yaml'),
+        'name: zuno\nversion: 1.4.0+1004000',
+      );
+      expect(
+        remote('master', 'docs/release-notes/1.4.0.txt'),
+        'New\n• Maps in chats.',
+      );
+      expect(remote('master', 'docs/release-notes/next.txt'), '');
+      expect(head('rc/1.4.0'), head('master'));
+      expect(ghLog.readAsStringSync(), 'workflow run ci.yml --ref rc/1.4.0\n');
+    });
+
+    test('a re-run reuses the cut and checks it again', () async {
+      write('docs/release-notes/next.txt', 'New\n• Maps.\n');
       commit('feat: maps');
       push();
       await script('cut.sh');
@@ -110,7 +152,10 @@ void main() {
       expect(rerun.exitCode, 0, reason: '${rerun.stderr}');
       expect(head('master'), cut);
       expect(head('rc/1.4.0'), cut);
-      expect(ghLog.existsSync(), isFalse);
+      expect(
+        ghLog.readAsStringSync(),
+        'workflow run ci.yml --ref rc/1.4.0\n' * 2,
+      );
     });
 
     test('a week with only chores cuts nothing', () async {
@@ -138,14 +183,106 @@ void main() {
         expect(result.exitCode, isNot(0));
         expect(result.stderr, contains('empty'));
         expect(head('master'), before);
+        expect(rcBranches(), '');
         expect(ghLog.existsSync(), isFalse);
       },
     );
 
-    test('a stale rc branch stops the cut before master moves', () async {
-      write('docs/release-notes/next.txt', 'Fixes.\n');
+    test('a waiting rc at an older master commit is absorbed', () async {
+      write('docs/release-notes/next.txt', 'Fixed 1 bug.\n');
       commit('fix: crash');
       push(['master', 'master:refs/heads/rc/1.3.1']);
+      commit('fix: another');
+      push();
+
+      final result = await script('cut.sh');
+
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(remote('master', 'docs/release-notes/1.3.1.txt'), 'Fixed 1 bug.');
+      expect(head('rc/1.3.1'), head('master'));
+    });
+
+    test('a re-run folds new notes into the cut and moves rc', () async {
+      write('docs/release-notes/next.txt', 'New\n• Maps.\n');
+      commit('feat: maps');
+      push();
+      await script('cut.sh');
+      refuseRcUpdates();
+      write('docs/release-notes/next.txt', 'Fixed 1 bug.\n');
+      commit('fix: later');
+
+      final rerun = await script('cut.sh');
+
+      expect(rerun.exitCode, 0, reason: '${rerun.stderr}');
+      expect(
+        remote('master', 'docs/release-notes/1.4.0.txt'),
+        'New\n• Maps.\n\nFixed 1 bug.',
+      );
+      expect(remote('master', 'docs/release-notes/next.txt'), '');
+      expect(head('rc/1.4.0'), head('master'));
+    });
+
+    test("absorbs last week's waiting cut into a higher version", () async {
+      await cutFix();
+      write('docs/release-notes/next.txt', 'New\n• Maps.\n');
+      commit('feat: maps');
+      push();
+
+      final result = await script('cut.sh');
+
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(
+        remote('master', 'docs/release-notes/1.4.0.txt'),
+        'New\n• Maps.\n\nFixed 1 bug.',
+      );
+      expect(releaseNotes('master'), isNot(contains('1.3.1.txt')));
+      expect(rcBranches(), 'rc/1.4.0');
+      expect(head('rc/1.4.0'), head('master'));
+      expect(result.stdout, contains('Absorbed rc/1.3.1 into rc/1.4.0.'));
+      expect(
+        ghLog.readAsStringSync(),
+        'workflow run ci.yml --ref rc/1.3.1\n'
+        'workflow run ci.yml --ref rc/1.4.0\n',
+      );
+    });
+
+    test('absorbs a waiting cut of the same version', () async {
+      await cutFix();
+      refuseRcUpdates();
+      write('docs/release-notes/next.txt', 'Fixed 2 bugs.\n');
+      commit('fix: hang');
+      push();
+
+      final result = await script('cut.sh');
+
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(remote('master', 'docs/release-notes/1.3.1.txt'), 'Fixed 3 bugs.');
+      expect(head('rc/1.3.1'), head('master'));
+    });
+
+    test('absorbs a waiting rc carrying a picked fix', () async {
+      await cutFix();
+      write('lib/a.txt', 'fixed\n');
+      commit('fix: hang');
+      push();
+      final fix = git(work, ['rev-parse', 'HEAD']);
+      onRc('rc/1.3.1', () => git(work, ['cherry-pick', '-x', fix]));
+
+      final result = await script('cut.sh');
+
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(head('rc/1.3.1'), head('master'));
+      expect(remote('rc/1.3.1', 'lib/a.txt'), 'fixed');
+    });
+
+    test('a foreign commit on a waiting rc stops the cut', () async {
+      await cutFix();
+      late String foreign;
+      onRc('rc/1.3.1', () {
+        write('lib/b.txt', 'only here\n');
+        commit('fix: rc only');
+        foreign = git(work, ['rev-parse', 'HEAD']);
+      });
       commit('fix: another');
       push();
       final before = head('master');
@@ -153,29 +290,176 @@ void main() {
       final result = await script('cut.sh');
 
       expect(result.exitCode, isNot(0));
-      expect(result.stderr, contains('rc/1.3.1 exists'));
+      expect(result.stderr, contains('rc/1.3.1 has commits master lacks'));
+      expect(result.stderr, contains(foreign));
       expect(head('master'), before);
-      expect(ghLog.existsSync(), isFalse);
+      expect(head('rc/1.3.1'), foreign);
     });
 
-    test('new notes after an earlier cut stop a re-run', () async {
-      write('docs/release-notes/next.txt', 'Maps.\n');
+    test('a merge commit on a waiting rc stops the cut', () async {
+      await cutFix();
+      commit('fix: hang');
+      push();
+      final fix = git(work, ['rev-parse', 'HEAD']);
+      onRc(
+        'rc/1.3.1',
+        () => git(work, [
+          'merge',
+          '--quiet',
+          '--no-ff',
+          '--message',
+          'Merge fix',
+          fix,
+        ]),
+      );
+      final before = head('master');
+
+      final result = await script('cut.sh');
+
+      expect(result.exitCode, isNot(0));
+      expect(result.stderr, contains('rc/1.3.1 has commits master lacks'));
+      expect(head('master'), before);
+    });
+
+    test('notes edited by hand on a waiting rc stop the cut', () async {
+      await cutFix();
+      onRc('rc/1.3.1', () {
+        write('docs/release-notes/1.3.1.txt', 'Fixed 2 bugs.\n');
+        commit('docs: two bugs');
+      });
+      commit('fix: another');
+      push();
+      final before = head('master');
+
+      final result = await script('cut.sh');
+
+      expect(result.exitCode, isNot(0));
+      expect(result.stderr, contains('rc/1.3.1 has commits master lacks'));
+      expect(head('master'), before);
+    });
+
+    test('absorbs a failed hotfix and drops its notes', () async {
+      write('lib/a.txt', 'fixed\n');
+      commit('fix: crash');
+      push();
+      final hotfix = await script('hotfix.sh', {
+        'COMMITS': git(work, ['rev-parse', 'HEAD']),
+        'NOTES': 'Fixes a crash.',
+      });
+      expect(hotfix.exitCode, 0, reason: '${hotfix.stderr}');
+      git(work, ['switch', '--quiet', 'master']);
+      write('docs/release-notes/next.txt', 'New\n• Maps.\n');
       commit('feat: maps');
       push();
-      await script('cut.sh');
-      write('docs/release-notes/next.txt', 'Later notes.\n');
-      commit('fix: later');
+
+      final result = await script('cut.sh');
+
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(remote('master', 'docs/release-notes/1.4.0.txt'), 'New\n• Maps.');
+      expect(rcBranches(), 'rc/1.4.0');
+    });
+
+    test(
+      'merged notes over 500 characters stop the cut before anything moves',
+      () async {
+        write('docs/release-notes/next.txt', 'New\n• ${'a' * 300}\n');
+        commit('feat: maps');
+        push();
+        await script('cut.sh');
+        write('docs/release-notes/next.txt', 'New\n• ${'b' * 300}\n');
+        commit('feat: calls');
+        push();
+        final master = head('master');
+        final rc = head('rc/1.4.0');
+
+        final result = await script('cut.sh');
+
+        expect(result.exitCode, isNot(0));
+        expect(result.stderr, contains('Play allows 500'));
+        expect(head('master'), master);
+        expect(head('rc/1.4.0'), rc);
+      },
+    );
+
+    test('a pick pushed mid-cut keeps the branch and fails the cut', () async {
+      await cutFix();
+      final moved = git(work, ['rev-parse', 'master~1']);
+      write('docs/release-notes/next.txt', 'New\n• Maps.\n');
+      commit('feat: maps');
+      push();
+      prePush(
+        '[ -e "$work/.moved" ] && exit 0\n'
+        'touch "$work/.moved"\n'
+        'git --git-dir="$origin" update-ref refs/heads/rc/1.3.1 $moved',
+      );
+      final before = head('master');
+
+      final result = await script('cut.sh');
+
+      expect(result.exitCode, isNot(0));
+      expect(head('rc/1.3.1'), moved);
+      expect(head('master'), before);
+    });
+
+    test('a pick pushed mid-cut onto a same-version rc keeps it', () async {
+      await cutFix();
+      final moved = git(work, ['rev-parse', 'master~1']);
+      write('docs/release-notes/next.txt', 'Fixed 2 bugs.\n');
+      commit('fix: hang');
+      push();
+      prePush(
+        '[ -e "$work/.moved" ] && exit 0\n'
+        'touch "$work/.moved"\n'
+        'git --git-dir="$origin" update-ref refs/heads/rc/1.3.1 $moved',
+      );
+      final before = head('master');
+
+      final result = await script('cut.sh');
+
+      expect(result.exitCode, isNot(0));
+      expect(head('rc/1.3.1'), moved);
+      expect(head('master'), before);
+    });
+
+    test('a re-run after a partial cut finishes it', () async {
+      await cutFix();
+      write('docs/release-notes/next.txt', 'New\n• Maps.\n');
+      commit('feat: maps');
+      push();
+      prePush(
+        'grep -q refs/heads/rc/1.4.0 || exit 0\n'
+        '[ -e "$work/.refused" ] && exit 0\n'
+        'touch "$work/.refused"\n'
+        'exit 1',
+      );
+      final partial = await script('cut.sh');
+      expect(partial.exitCode, isNot(0));
+      final cut = head('master');
+      expect(rcBranches(), '');
 
       final rerun = await script('cut.sh');
 
-      expect(rerun.exitCode, isNot(0));
-      expect(rerun.stderr, contains('next.txt has new notes'));
+      expect(rerun.exitCode, 0, reason: '${rerun.stderr}');
+      expect(head('master'), cut);
+      expect(rcBranches(), 'rc/1.4.0');
+      expect(head('rc/1.4.0'), cut);
+    });
+
+    test('leaves rc/dry-run and tagged rc branches alone', () async {
+      push(['master:refs/heads/rc/dry-run', 'master:refs/heads/rc/1.3.0']);
+      final start = head('master');
+
+      await cutFix();
+
+      expect(head('rc/dry-run'), start);
+      expect(head('rc/1.3.0'), start);
+      expect(head('rc/1.3.1'), head('master'));
     });
   });
 
   group('ship.sh', () {
     test('ships the release the cut left waiting', () async {
-      write('docs/release-notes/next.txt', 'Maps.\n');
+      write('docs/release-notes/next.txt', 'New\n• Maps.\n');
       commit('feat: maps');
       push();
       await script('cut.sh');
@@ -185,6 +469,7 @@ void main() {
       expect(result.exitCode, 0, reason: '${result.stderr}');
       expect(
         ghLog.readAsStringSync(),
+        'workflow run ci.yml --ref rc/1.4.0\n'
         'workflow run release.yml --ref rc/1.4.0\n',
       );
     });
@@ -212,7 +497,7 @@ void main() {
 
   group('hotfix.sh', () {
     test('refuses while a cut release waits to ship', () async {
-      write('docs/release-notes/next.txt', 'Maps.\n');
+      write('docs/release-notes/next.txt', 'New\n• Maps.\n');
       commit('feat: maps');
       push();
       await script('cut.sh');
@@ -228,7 +513,7 @@ void main() {
       expect(result.exitCode, isNot(0));
       expect(result.stderr, contains('rc/1.4.0 is waiting to ship'));
       expect(git(origin, ['branch', '--list', 'rc/1.3.1']), '');
-      expect(ghLog.existsSync(), isFalse);
+      expect(ghLog.readAsStringSync(), 'workflow run ci.yml --ref rc/1.4.0\n');
     });
 
     test('cherry-picks onto rc/1.3.1 from v1.3.0 and dispatches', () async {

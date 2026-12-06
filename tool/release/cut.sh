@@ -14,35 +14,40 @@ main() {
     return 0
   fi
 
-  local draft=docs/release-notes/next.txt
-  local notes="docs/release-notes/$version.txt"
-  local branch="rc/$version"
-  if [ ! -f "$notes" ]; then
-    if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
-      echo "$branch exists but was never cut from master. Delete it to re-cut: git push origin --delete $branch" >&2
-      return 1
-    fi
-    release check-notes "$draft"
-    git mv "$draft" "$notes"
-    : >"$draft"
-    release bump "$version"
-    git add pubspec.yaml docs/release-notes
+  git fetch --quiet --prune origin '+refs/heads/rc/*:refs/remotes/origin/rc/*'
+  local waiting
+  waiting=$(release absorbable)
+
+  release cut-notes "$version"
+  release bump "$version"
+  git add --all pubspec.yaml docs/release-notes
+  if ! git diff --cached --quiet; then
     git commit --quiet --message "chore: release $version"
-    git push --quiet origin HEAD:master
-  elif [ -s "$draft" ]; then
-    echo "$version was already cut, but $draft has new notes. Move them into $notes, then re-run." >&2
-    return 1
   fi
 
-  local remote
-  remote=$(git ls-remote --heads origin "$branch" | cut -f1)
-  if [ -z "$remote" ]; then
-    git push --quiet origin "HEAD:refs/heads/$branch"
-  elif [ "$remote" != "$(git rev-parse HEAD)" ]; then
-    echo "$branch exists at $remote, not at master's HEAD. Delete it to re-cut: git push origin --delete $branch" >&2
-    return 1
+  local branch="rc/$version" head name sha current="" absorbed=""
+  head=$(git rev-parse HEAD)
+  set -- origin HEAD:master
+  while read -r name sha; do
+    if [ -z "$name" ]; then
+      continue
+    elif [ "$name" = "$branch" ]; then
+      current=$sha
+    fi
+    if [ "$sha" != "$head" ]; then
+      set -- "$@" "--force-with-lease=refs/heads/$name:$sha" ":refs/heads/$name"
+      [ "$name" = "$branch" ] || absorbed="$absorbed $name"
+    fi
+  done <<<"$waiting"
+  git push --quiet --atomic "$@"
+  if [ "$current" != "$head" ]; then
+    git push --quiet --force-with-lease="refs/heads/$branch:" origin "HEAD:refs/heads/$branch"
+  fi
+  if [ -n "$absorbed" ]; then
+    echo "Absorbed${absorbed} into $branch."
   fi
 
+  gh workflow run ci.yml --ref "$branch"
   echo "Cut $branch. ship-release ships it on Saturday."
 }
 

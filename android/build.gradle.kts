@@ -1,11 +1,23 @@
 allprojects {
     repositories {
+        exclusiveContent {
+            forRepository {
+                maven(
+                    url = "${System.getenv(
+                        "FLUTTER_STORAGE_BASE_URL",
+                    ) ?: "https://storage.googleapis.com"}/download.flutter.io",
+                )
+            }
+            filter { includeGroup("io.flutter") }
+        }
         google()
         mavenCentral()
-        // light_compressor's native Android implementation
-        // (com.github.AbedElazizShe:LightCompressor) is only published
-        // here, not to Maven Central — see its own README.
-        maven(url = "https://jitpack.io")
+        maven(url = "https://jitpack.io") {
+            content {
+                includeGroup("com.github.AbedElazizShe")
+                includeGroup("com.github.davidliu")
+            }
+        }
     }
 }
 

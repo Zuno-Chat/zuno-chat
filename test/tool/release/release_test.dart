@@ -140,6 +140,146 @@ void main() {
     });
   });
 
+  group('unshipped', () {
+    test('keeps the versions above the highest tag, lowest first', () {
+      expect(
+        unshipped(
+          const [
+            Version(1, 7, 1),
+            Version(1, 7, 0),
+            Version(1, 8, 0),
+            Version(1, 6, 0),
+          ],
+          ['v1.6.0', 'v1.7.0'],
+        ),
+        const [Version(1, 7, 1), Version(1, 8, 0)],
+      );
+    });
+
+    test('keeps every version when nothing is tagged', () {
+      expect(unshipped(const [Version(1, 1, 0), Version(1, 0, 0)], []), const [
+        Version(1, 0, 0),
+        Version(1, 1, 0),
+      ]);
+    });
+  });
+
+  group('mergeNotes', () {
+    test('joins New lines oldest first and adds up the fixes', () {
+      expect(
+        mergeNotes([
+          (path: '1.7.1.txt', text: 'Fixed 1 bug.\n'),
+          (path: 'next.txt', text: 'New\n• Photos.\n\nFixed 9 bugs.\n'),
+        ]),
+        'New\n• Photos.\n\nFixed 10 bugs.',
+      );
+      expect(
+        mergeNotes([
+          (path: '1.7.1.txt', text: 'New\n• Maps.\n'),
+          (path: 'next.txt', text: 'New\n• Photos.\n'),
+        ]),
+        'New\n• Maps.\n• Photos.',
+      );
+    });
+
+    test('drops a New line both carry', () {
+      expect(
+        mergeNotes([
+          (path: '1.7.1.txt', text: 'New\n• Maps.\n'),
+          (path: 'next.txt', text: 'New\n• Maps.\n\nFixed 2 bugs.\n'),
+        ]),
+        'New\n• Maps.\n\nFixed 2 bugs.',
+      );
+    });
+
+    test('leaves out an empty section and counts one bug singular', () {
+      expect(
+        mergeNotes([(path: 'next.txt', text: 'Fixed 1 bug.')]),
+        'Fixed 1 bug.',
+      );
+      expect(
+        mergeNotes([(path: 'next.txt', text: 'New\n• Maps.')]),
+        'New\n• Maps.',
+      );
+      expect(
+        mergeNotes([
+          (path: '1.7.1.txt', text: ''),
+          (path: 'next.txt', text: ''),
+        ]),
+        '',
+      );
+    });
+
+    test('accepts CRLF, trailing spaces and either plural', () {
+      expect(
+        mergeNotes([
+          (path: 'next.txt', text: 'New\r\n• Maps.  \r\n\r\nFixed 1 bugs.\r\n'),
+        ]),
+        'New\n• Maps.\n\nFixed 1 bug.',
+      );
+      expect(
+        mergeNotes([(path: 'next.txt', text: 'Fixed 2 bug.')]),
+        'Fixed 2 bugs.',
+      );
+      expect(
+        mergeNotes([(path: 'next.txt', text: 'Fixed 2 bugs')]),
+        'Fixed 2 bugs.',
+      );
+    });
+
+    test('refuses a line that is neither a New line nor a fix count', () {
+      expect(
+        () => mergeNotes([(path: 'next.txt', text: 'Maps in chats.\n')]),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('next.txt: "Maps in chats."'),
+          ),
+        ),
+      );
+    });
+  });
+
+  group('isReleaseCommit', () {
+    test('is a chore: release commit touching only the pubspec and notes', () {
+      expect(
+        isReleaseCommit('chore: release 1.3.1', [
+          'pubspec.yaml',
+          'docs/release-notes/1.3.1.txt',
+        ]),
+        isTrue,
+      );
+      expect(
+        isReleaseCommit('chore: release 1.4.0', [
+          'docs/release-notes/next.txt',
+        ]),
+        isTrue,
+      );
+    });
+
+    test('a hand edit of the notes is not a release commit', () {
+      expect(
+        isReleaseCommit('docs: two bugs', ['docs/release-notes/1.3.1.txt']),
+        isFalse,
+      );
+      expect(
+        isReleaseCommit('chore: release 1.3.1 and more', ['pubspec.yaml']),
+        isFalse,
+      );
+    });
+
+    test('anything else, or no file at all, is not a release commit', () {
+      const subject = 'chore: release 1.3.1';
+      expect(isReleaseCommit(subject, ['lib/a.dart', 'pubspec.yaml']), isFalse);
+      expect(
+        isReleaseCommit(subject, ['docs/release-notes-old/1.0.0.txt']),
+        isFalse,
+      );
+      expect(isReleaseCommit(subject, []), isFalse);
+    });
+  });
+
   group('cherryPickSources', () {
     test('reads every cherry-pick trailer as a full commit hash', () {
       const a = '1111111111111111111111111111111111111111';

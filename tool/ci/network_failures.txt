@@ -1,0 +1,29 @@
+Could not (GET|HEAD) '
+Received status code (429|5[0-9][0-9])
+could not resolve plugin artifact
+Connection reset
+Read timed out
+[Cc]onnect timed out
+Connection timed out
+Operation timed out
+Could not resolve host
+Temporary failure in name resolution
+Failed host lookup
+Failed to connect to
+Failed to open TCP connection
+unable to access '
+[Tt]he remote end hung up
+early EOF
+RPC failed
+The requested URL returned error: (429|5[0-9][0-9])
+Got socket error
+Got TLS error
+HTTP error (429|5[0-9][0-9])
+server unavailable
+HttpException: (429|5[0-9][0-9]) for
+Connection closed before full header was received
+Ensure you have network connectivity
+URL couldn't be downloaded
+failed downloading '
+The network connection was lost
+Net::(Open|Read)Timeout
