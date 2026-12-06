@@ -315,9 +315,9 @@ void main() {
 
     Future<void> noPause(Duration _) async {}
 
-    Future<Client> create({bool backgroundSync = true}) async {
+    Future<Client> create({bool appClient = true}) async {
       final created = await createMatrixClient(
-        backgroundSync: backgroundSync,
+        appClient: appClient,
         pause: noPause,
       );
       addTearDown(created.dispose);
@@ -352,7 +352,7 @@ void main() {
         });
         await obtainDatabaseCipher();
 
-        final client = await create(backgroundSync: false);
+        final client = await create(appClient: false);
 
         expect(client.shareKeysWith, ShareKeysWith.crossVerifiedIfEnabled);
       });
@@ -391,7 +391,7 @@ void main() {
       test('a background client takes a lease before it opens the database '
           'and gives it back once it is let go', () async {
         await obtainDatabaseCipher();
-        final started = await createMatrixClient(backgroundSync: false);
+        final started = await createMatrixClient(appClient: false);
 
         expect(leaseCalls.single.arguments, {
           'kind': 'background',
@@ -409,7 +409,7 @@ void main() {
         await obtainDatabaseCipher();
 
         await expectLater(
-          createMatrixClient(backgroundSync: false),
+          createMatrixClient(appClient: false),
           throwsA(isA<ClientLeaseDenied>()),
         );
 
@@ -424,7 +424,7 @@ void main() {
           await obtainDatabaseCipher();
 
           await expectLater(
-            createMatrixClient(backgroundSync: false),
+            createMatrixClient(appClient: false),
             throwsA(isA<Exception>()),
           );
 
@@ -437,7 +437,7 @@ void main() {
         File('${support.path}/zuno.db').writeAsStringSync('encrypted');
 
         await expectLater(
-          createMatrixClient(backgroundSync: false),
+          createMatrixClient(appClient: false),
           throwsA(isA<DatabaseKeyUnavailable>()),
         );
 
@@ -477,7 +477,7 @@ void main() {
       test('a background client never compacts at open', () async {
         await obtainDatabaseCipher();
 
-        await create(backgroundSync: false);
+        await create(appClient: false);
 
         expect(queried.where(vacuums), isEmpty);
         expect(executed.where(vacuums), isEmpty);
@@ -498,7 +498,7 @@ void main() {
       busyOpens = 1;
       await obtainDatabaseCipher();
 
-      await create(backgroundSync: false);
+      await create(appClient: false);
 
       expect(opened, hasLength(2));
       expect(opened.last['password'], opened.first['password']);
@@ -589,7 +589,7 @@ void main() {
       await obtainDatabaseCipher();
 
       await expectLater(
-        createMatrixClient(backgroundSync: false, pause: noPause),
+        createMatrixClient(appClient: false, pause: noPause),
         throwsA(isA<Exception>()),
       );
 
@@ -604,7 +604,7 @@ void main() {
       File('${support.path}/zuno.db').writeAsStringSync('encrypted');
 
       await expectLater(
-        createMatrixClient(backgroundSync: false, pause: noPause),
+        createMatrixClient(appClient: false, pause: noPause),
         throwsA(isA<DatabaseKeyUnavailable>()),
       );
 
@@ -711,7 +711,7 @@ void main() {
       test('a background client never derives the key, looking up the cached '
           'one only for its own open', () async {
         final started = await createMatrixClient(
-          backgroundSync: false,
+          appClient: false,
           pause: noPause,
         );
         addTearDown(started.dispose);
@@ -758,7 +758,7 @@ void main() {
     test('a headless client may not clear the store, has no sync coordinator '
         'and does crypto in place', () async {
       await obtainDatabaseCipher();
-      final client = await create(backgroundSync: false) as ZunoClient;
+      final client = await create(appClient: false) as ZunoClient;
 
       expect(client.appClient, isFalse);
       expect(client.syncCoordinator, isNull);

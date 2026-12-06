@@ -70,10 +70,10 @@ flowchart TD
 **At most one Matrix client is live per process, and the app's always wins.** The matrix SDK writes the Olm account, each Olm session map and each user's device keys as whole values from its own cache, so two live clients on one store silently lose each other's crypto writes.
 
 - The app takes its lease before opening the store and keeps it for the life of the process. A background holder is asked to yield, and after a short grace period the app is granted anyway, so the two can overlap briefly, as the app's and a push client can within one engine; token refreshes stay one at a time across them (`authentication.md`).
-- A background client (`createMatrixClient(backgroundSync: false)`) is denied while the app holds the lease. Each denied path falls back on something already in place: a push keeps its instant notice (`notifications.md`), and a decline or notification action hands off to the app's live route (`calls.md`).
+- A background client (`createMatrixClient(appClient: false)`) is denied while the app holds the lease. Each denied path falls back on something already in place: a push keeps its instant notice (`notifications.md`), and a decline or notification action hands off to the app's live route (`calls.md`).
 - **Background clients never clear the store or mint a database key.** The SDK's own `clear()` on a failed init or refresh would otherwise wipe the shared database from a push engine, so a background clear only drops that client's session in memory, and a push engine stops using a session the server ended.
 - Native code arbitrates across engines: `ClientLeases` in `zuno_notifications` on Android, `ClientLeasePlugin` on iOS.
-- A new background entry point (engine or isolate) opens its client only through `createMatrixClient(backgroundSync: false)`, or `createPushClient()` for a push engine (`notifications.md`), and handles `ClientLeaseDenied`. It runs inside the device-log floor (Errors) and calls `installAppHttpOverrides()` first, because both are set per isolate, the https-only rule included.
+- A new background entry point (engine or isolate) opens its client only through `createMatrixClient(appClient: false)`, or `createPushClient()` for a push engine (`notifications.md`), and handles `ClientLeaseDenied`. It runs inside the device-log floor (Errors) and calls `installAppHttpOverrides()` first, because both are set per isolate, the https-only rule included.
 
 ### Navigation
 

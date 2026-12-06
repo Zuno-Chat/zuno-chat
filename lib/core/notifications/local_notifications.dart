@@ -134,7 +134,7 @@ void _handleBackgroundResponse(NotificationResponse response) {
 
 Future<Client> _oneShotClient() async {
   await installAppHttpOverrides();
-  return createMatrixClient(backgroundSync: false);
+  return createMatrixClient(appClient: false);
 }
 
 class LocalNotifications {

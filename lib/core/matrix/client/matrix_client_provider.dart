@@ -85,14 +85,14 @@ final incomingKeyVerificationProvider = StreamProvider<KeyVerification>((ref) {
 const _databaseFileName = 'zuno.db';
 
 Future<Client> createMatrixClient({
-  bool backgroundSync = true,
+  bool appClient = true,
   Future<void> Function(Duration delay)? pause,
 }) async {
-  if (!backgroundSync) return _startBackgroundClient();
+  if (!appClient) return _startBackgroundClient();
   await _holdAppLease();
   final path = await _databasePath();
   return startWithRetries(
-    attempt: () => _startClient(path, backgroundSync: true),
+    attempt: () => _startClient(path, appClient: true),
     pause: pause,
   );
 }
@@ -104,7 +104,7 @@ Future<Client> startOverWithFreshStore() async {
   await _holdAppLease();
   final path = await _databasePath();
   await _discardStore(path);
-  return _startClient(path, backgroundSync: true);
+  return _startClient(path, appClient: true);
 }
 
 Future<ClientLease>? _appLease;
@@ -120,7 +120,7 @@ Future<Client> _startBackgroundClient({bool waitForStoreLoad = true}) async {
   try {
     return await _startClient(
       await _databasePath(),
-      backgroundSync: false,
+      appClient: false,
       lease: lease,
       waitForStoreLoad: waitForStoreLoad,
     );
@@ -137,7 +137,7 @@ Future<String> _databasePath() async {
 
 Future<Client> _startClient(
   String path, {
-  required bool backgroundSync,
+  required bool appClient,
   ClientLease? lease,
   bool waitForStoreLoad = true,
 }) async {
@@ -160,14 +160,14 @@ Future<Client> _startClient(
   );
 
   try {
-    final sqlite = await _openDatabase(path, createKey: backgroundSync);
-    final exportsSessions = exportsInboundSessions(appClient: backgroundSync);
+    final sqlite = await _openDatabase(path, createKey: appClient);
+    final exportsSessions = exportsInboundSessions(appClient: appClient);
     final database = exportsSessions
         ? await openSessionExportingDatabase(sqlite)
         : await openZunoDatabase(sqlite);
     final databaseMs = watch.elapsedMilliseconds;
     final preferences = await SharedPreferences.getInstance();
-    if (!backgroundSync) await preferences.reload();
+    if (!appClient) await preferences.reload();
 
     final started = client = ZunoClient(
       'Zuno',
@@ -177,7 +177,7 @@ Future<Client> _startClient(
             readEncryptToVerifiedSessionsOnly(preferences),
       ),
       database: database,
-      nativeImplementations: backgroundSync
+      nativeImplementations: appClient
           ? NativeImplementationsIsolate(
               computeInBackground,
               vodozemacInit: ensureVodozemacInitialized,
@@ -194,11 +194,11 @@ Future<Client> _startClient(
         EventTypes.Sticker,
       },
       onSoftLogout: refreshSession,
-      appClient: backgroundSync,
+      appClient: appClient,
       lease: lease,
       keepAwake: exportsSessions ? sendKeepAwake : null,
     );
-    if (backgroundSync) {
+    if (appClient) {
       started.syncCoordinator = SyncCoordinator(started, syncRequests);
     }
     await vodInitFuture;
@@ -206,12 +206,12 @@ Future<Client> _startClient(
     await started.restoreSession(waitForStoreLoad: waitForStoreLoad);
     if (kDebugMode) {
       debugPrint(
-        'zuno/push: client timing ${backgroundSync ? 'app' : 'headless'} '
+        'zuno/push: client timing ${appClient ? 'app' : 'headless'} '
         'db=${databaseMs}ms init=${watch.elapsedMilliseconds - databaseMs}ms',
       );
     }
 
-    if (!backgroundSync) started.backgroundSync = false;
+    if (!appClient) started.backgroundSync = false;
 
     started.syncErrorTimeoutSec = 1;
 
