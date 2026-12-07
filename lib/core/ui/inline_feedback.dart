@@ -5,17 +5,28 @@ import '../l10n/display_text.dart';
 class InlineSpinner extends StatelessWidget {
   final double size;
   final double padding;
+  final Color? color;
+  final double? value;
 
-  const InlineSpinner({this.size = 20, super.key}) : padding = 0;
+  const InlineSpinner({this.size = 20, this.color, this.value, super.key})
+    : padding = 0;
 
-  const InlineSpinner.icon({super.key}) : size = 24, padding = 2;
+  const InlineSpinner.icon({super.key})
+    : size = 24,
+      padding = 2,
+      color = null,
+      value = null;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
     dimension: size,
     child: Padding(
       padding: EdgeInsets.all(padding),
-      child: const CircularProgressIndicator(strokeWidth: 2),
+      child: CircularProgressIndicator(
+        strokeWidth: 2,
+        color: color,
+        value: value,
+      ),
     ),
   );
 }

@@ -6,6 +6,7 @@ import 'package:matrix/matrix.dart';
 import 'package:zuno/core/l10n/l10n.dart';
 import 'package:zuno/core/matrix/media/attachments/attachment_cache.dart';
 import 'package:zuno/core/matrix/media/attachments/blurhash_image.dart';
+import 'package:zuno/core/ui/media_loading.dart';
 import 'package:zuno/core/ui/zuno_theme.dart';
 import 'package:zuno/features/chat/presentation/media_viewer/media_hero.dart';
 import 'package:zuno/features/chat/presentation/media_viewer/viewer_photo.dart';
@@ -125,8 +126,10 @@ void main() {
       server.attachment(eventId: r'$loading', info: photoWithBlurhash),
     );
 
+    await tester.pump(const Duration(seconds: 1));
+
     expect(blurhashStandIn, findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(MediaSpinner), findsOneWidget);
   });
 
   testWidgets('a photo that did not load says so, and Try again loads it', (

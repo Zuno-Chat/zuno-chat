@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 
 import 'package:zuno/core/l10n/l10n.dart';
+import 'package:zuno/core/ui/media_loading.dart';
+import 'package:zuno/core/ui/zuno_motion.dart';
 import 'package:zuno/core/ui/zuno_theme.dart';
 import 'package:zuno/features/chat/presentation/media_viewer/video_playback.dart';
 import 'package:zuno/features/chat/presentation/media_viewer/viewer_video.dart';
@@ -65,6 +69,33 @@ void main() {
     await tester.tap(find.byTooltip('Play'));
     expect(plays, 1);
     expect(player.opened, isEmpty);
+  });
+
+  testWidgets('while it loads, its thumbnail shows under a spinner that '
+      'waits to show', (tester) async {
+    server.holdDownloads();
+    addTearDown(server.releaseDownloads);
+    final event = clip(r'$loading');
+    final playback = VideoPlayback(
+      event,
+      muted: false,
+      audio: fakeMediaAudioSession(FakeAudioSessionPort()),
+    );
+    addTearDown(playback.dispose);
+
+    await pumpVideo(tester, event, playback: playback);
+    unawaited(playback.start());
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(
+      find.descendant(
+        of: find.byType(FadeInAfterWait),
+        matching: find.byType(MediaSpinner),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a video that did not load says so, and Try again loads it '

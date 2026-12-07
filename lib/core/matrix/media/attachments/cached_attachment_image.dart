@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix/matrix.dart';
 
+import '../../../ui/zuno_motion.dart';
 import 'attachment_actions.dart';
 import 'attachment_cache.dart';
 import 'blurhash_image.dart';
@@ -94,7 +95,7 @@ class _CachedAttachmentImageState extends State<CachedAttachmentImage> {
       fit: StackFit.passthrough,
       children: [
         _standIn,
-        Center(child: progress),
+        Center(child: FadeInAfterWait(child: progress)),
       ],
     );
   }

@@ -7,6 +7,7 @@ import '../../../../core/matrix/media/attachments/cover_image.dart';
 import '../../../../core/matrix/media/media_gallery_group.dart';
 import '../../../../core/matrix/media/media_size.dart';
 import '../../../../core/matrix/media/room_media_feed.dart';
+import '../../../../core/ui/media_loading.dart';
 import '../../../../core/ui/media_pill.dart';
 import '../../../../core/ui/zuno_colors.dart';
 import '../../../../core/ui/zuno_theme.dart';
@@ -44,28 +45,21 @@ Widget _scrim(Widget child) => ColoredBox(
   child: Center(child: child),
 );
 
-Widget _sendingScrim(double? progress) => _scrim(
-  SizedBox(
-    width: 28,
-    height: 28,
-    child: CircularProgressIndicator(
-      strokeWidth: 2,
-      color: onMediaColor,
-      value: progress,
-    ),
-  ),
-);
+Widget _sendingScrim(double? progress) =>
+    _scrim(MediaSpinner.sending(progress));
 
 Widget _videoBubbleMedia(Event event, PendingAttachmentSend? pending) {
   if (pendingPreview(pending) case final preview?) return preview;
   if (pending != null && pending.width != null && pending.height != null) {
-    return const AspectRatioPlaceholder();
+    return const MediaPlaceholder();
   }
-  return attachmentThumbnail(
-    event,
-    placeholder: const AspectRatioPlaceholder(),
-  );
+  return attachmentThumbnail(event, placeholder: const MediaPlaceholder());
 }
+
+Widget? _downloadSpinner(Event event, PendingAttachmentSend? pending) =>
+    event.messageType == MessageTypes.Video || pending != null
+    ? null
+    : const MediaSpinner();
 
 Widget _metaOverMedia(Widget meta) => Positioned(
   right: 6,
@@ -109,9 +103,12 @@ class GalleryMessage extends StatelessWidget {
     final layout = galleryTileLayout(entries.length);
     const gap = 2.0;
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final colors = Theme.of(context).colorScheme;
 
-    Widget entryAt(int i, {required double shownAt}) => switch (entries[i]) {
+    Widget entryAt(
+      int i, {
+      required double shownAt,
+      required bool counted,
+    }) => switch (entries[i]) {
       _FailedEntry(:final failed) => GalleryFailedThumbnail(
         failed: failed,
         onRetry: onRetry,
@@ -121,21 +118,22 @@ class GalleryMessage extends StatelessWidget {
         event: event,
         shownAt: shownAt,
         pending: pending.where((s) => s.eventId == event.eventId).firstOrNull,
+        counted: counted,
         onOpen: () => onOpen(event),
       ),
       _WaitingEntry(:final send) => Stack(
         fit: StackFit.expand,
         children: [
-          pendingPreview(send, shownAt: shownAt) ??
-              ColoredBox(color: colors.surfaceContainerHighest),
-          _sendingScrim(send.progress),
+          pendingPreview(send, shownAt: shownAt) ?? const MediaPlaceholder(),
+          if (!counted) _sendingScrim(send.progress),
         ],
       ),
     };
 
     Widget tileAt(int i, {required double shownAt}) {
-      final tile = entryAt(i, shownAt: shownAt);
-      if (i != layout.visible - 1 || layout.overflow == 0) return tile;
+      final counted = i == layout.visible - 1 && layout.overflow > 0;
+      final tile = entryAt(i, shownAt: shownAt, counted: counted);
+      if (!counted) return tile;
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -237,18 +235,19 @@ class _GalleryThumbnail extends StatelessWidget {
   final Event event;
   final double shownAt;
   final PendingAttachmentSend? pending;
+  final bool counted;
   final VoidCallback onOpen;
 
   const _GalleryThumbnail({
     required this.event,
     required this.shownAt,
     required this.pending,
+    required this.counted,
     required this.onOpen,
   });
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final pending = this.pending;
     return GestureDetector(
       onTap: opensInViewer(event) ? onOpen : null,
@@ -260,7 +259,8 @@ class _GalleryThumbnail extends StatelessWidget {
                 event: event,
                 child: attachmentThumbnail(
                   event,
-                  placeholder: Container(color: colors.surfaceContainerHighest),
+                  placeholder: const MediaPlaceholder(),
+                  progress: counted ? null : _downloadSpinner(event, pending),
                   shownAt: shownAt,
                 ),
               ),
@@ -272,7 +272,7 @@ class _GalleryThumbnail extends StatelessWidget {
                 color: onMediaColor,
               ),
             ),
-          if (pending != null) _sendingScrim(pending.progress),
+          if (pending != null && !counted) _sendingScrim(pending.progress),
         ],
       ),
     );
@@ -293,7 +293,6 @@ class GalleryFailedThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final photo = switch (failed) {
       FailedComposedSend(media: ComposedImage(:final path)) => path,
       _ => null,
@@ -306,7 +305,7 @@ class GalleryFailedThumbnail extends StatelessWidget {
           if (photo != null)
             MediaImage.file(photo, shownAt: shownAt)
           else
-            ColoredBox(color: colors.surfaceContainerHighest),
+            const MediaPlaceholder(),
           ColoredBox(
             color: mediaScrimColor,
             child: Column(
@@ -361,7 +360,8 @@ class ImageMessage extends StatelessWidget {
                   event: event,
                   child: attachmentThumbnail(
                     event,
-                    placeholder: const AspectRatioPlaceholder(),
+                    placeholder: const MediaPlaceholder(),
+                    progress: _downloadSpinner(event, pending),
                   ),
                 ),
           ),
@@ -413,17 +413,8 @@ class VideoMessage extends StatelessWidget {
             ),
           ),
           if (pending == null)
-            Container(
-              decoration: const BoxDecoration(
-                color: mediaScrimColor,
-                shape: BoxShape.circle,
-              ),
-              padding: const EdgeInsets.all(8),
-              child: const Icon(
-                Icons.play_arrow,
-                color: onMediaColor,
-                size: 32,
-              ),
+            const MediaCircle(
+              child: Icon(Icons.play_arrow, color: onMediaColor, size: 32),
             ),
           if (duration != null)
             Positioned(
@@ -480,19 +471,6 @@ class _MediaBubbleBody extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-class AspectRatioPlaceholder extends StatelessWidget {
-  const AspectRatioPlaceholder({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-      ),
     );
   }
 }

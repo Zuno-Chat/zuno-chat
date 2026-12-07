@@ -6,6 +6,7 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../core/matrix/media/attachments/cached_attachment_image.dart';
 import '../../../../core/ui/failure_notice.dart';
 import '../../../../core/ui/frosted_surface.dart';
+import '../../../../core/ui/media_loading.dart';
 import '../../../../core/ui/zuno_motion.dart';
 import 'media_hero.dart';
 import 'video_playback.dart';
@@ -59,7 +60,7 @@ class ViewerVideo extends StatelessWidget {
             alignment: Alignment.center,
             children: [
               _Poster(event: event, heroTag: heroTag),
-              const CircularProgressIndicator(),
+              const FadeInAfterWait(child: MediaSpinner()),
             ],
           );
         }

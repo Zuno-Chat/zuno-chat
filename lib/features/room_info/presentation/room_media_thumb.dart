@@ -4,6 +4,7 @@ import 'package:matrix/matrix.dart';
 import '../../../core/format/human_units.dart';
 import '../../../core/matrix/media/attachments/cover_image.dart';
 import '../../../core/matrix/media/media_size.dart';
+import '../../../core/ui/media_loading.dart';
 import '../../../core/ui/media_pill.dart';
 import '../../../core/ui/zuno_theme.dart';
 import '../../chat/presentation/media_viewer/media_hero.dart';
@@ -16,7 +17,6 @@ class RoomMediaThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final isVideo = event.messageType == MessageTypes.Video;
     final duration = isVideo ? event.mediaDuration : null;
     return GestureDetector(
@@ -31,9 +31,7 @@ class RoomMediaThumb extends StatelessWidget {
                 event: event,
                 child: attachmentThumbnail(
                   event,
-                  placeholder: ColoredBox(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                  ),
+                  placeholder: const MediaPlaceholder(),
                   shownAt: cell.maxWidth,
                 ),
               ),

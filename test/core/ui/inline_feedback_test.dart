@@ -34,4 +34,25 @@ void main() {
       const Size(20, 20),
     );
   });
+
+  testWidgets('a spinner takes the colour and progress it is given, else '
+      'the theme\'s colour and no end', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Column(
+          children: [
+            InlineSpinner(color: Colors.white, value: 0.5),
+            InlineSpinner(),
+          ],
+        ),
+      ),
+    );
+
+    final spinners = tester
+        .widgetList<CircularProgressIndicator>(
+          find.byType(CircularProgressIndicator),
+        )
+        .map((spinner) => (spinner.color, spinner.value));
+    expect(spinners, [(Colors.white, 0.5), (null, null)]);
+  });
 }

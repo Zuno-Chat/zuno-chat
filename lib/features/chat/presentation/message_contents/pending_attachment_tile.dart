@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/ui/inline_feedback.dart';
+import '../../../../core/ui/media_loading.dart';
 import '../../../../core/ui/zuno_colors.dart';
 import '../../../../core/ui/zuno_theme.dart';
 import '../../data/pending_attachment_send.dart';
@@ -58,7 +59,7 @@ class _PendingAttachmentPreview extends StatelessWidget {
     final media =
         pendingPreview(pendingSend) ??
         (pendingSend.width != null && pendingSend.height != null
-            ? const AspectRatioPlaceholder()
+            ? const MediaPlaceholder()
             : const SizedBox(
                 height: 120,
                 child: Center(child: InlineSpinner()),

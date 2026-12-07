@@ -34,12 +34,14 @@ class MediaImage extends StatelessWidget {
 Widget attachmentThumbnail(
   Event event, {
   required Widget placeholder,
+  Widget? progress,
   double? shownAt,
 }) {
   return CachedAttachmentImage(
     event: event,
     thumbnail: true,
     placeholder: placeholder,
+    progress: progress,
     fit: BoxFit.cover,
     image: (context, attachment) => _coverDecoded(context, attachment, shownAt),
   );

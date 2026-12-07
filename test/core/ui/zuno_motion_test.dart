@@ -382,4 +382,51 @@ void main() {
       expect(hero.flightShuttleBuilder, isNotNull);
     });
   });
+
+  group('FadeInAfterWait', () {
+    const child = Placeholder();
+
+    Future<void> pumpWait(
+      WidgetTester tester, {
+      bool disableAnimations = false,
+    }) => tester.pumpWidget(
+      MediaQuery(
+        data: MediaQueryData(disableAnimations: disableAnimations),
+        child: const FadeInAfterWait(child: child),
+      ),
+    );
+
+    double opacity(WidgetTester tester) =>
+        tester.widget<Opacity>(find.byType(Opacity)).opacity;
+
+    testWidgets('builds nothing through a short wait', (tester) async {
+      await pumpWait(tester);
+
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byWidget(child), findsNothing);
+    });
+
+    testWidgets('fades in once the wait is noticeable', (tester) async {
+      await pumpWait(tester);
+
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.byWidget(child), findsOneWidget);
+      expect(opacity(tester), allOf(greaterThan(0), lessThan(1)));
+
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(opacity(tester), 1);
+    });
+
+    testWidgets('with animations removed, it still waits, then shows at '
+        'once', (tester) async {
+      await pumpWait(tester, disableAnimations: true);
+
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byWidget(child), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(opacity(tester), 1);
+    });
+  });
 }

@@ -39,6 +39,21 @@ enum MediaPillSize {
   }
 }
 
+class MediaCircle extends StatelessWidget {
+  final Widget child;
+
+  const MediaCircle({required this.child, super.key});
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: mediaScrimColor,
+      shape: BoxShape.circle,
+    ),
+    child: Padding(padding: const EdgeInsets.all(8), child: child),
+  );
+}
+
 class MediaPill extends StatelessWidget {
   final Widget child;
   final MediaPillSize size;

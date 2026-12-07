@@ -204,9 +204,17 @@ one rule for what counts.
 - **A blurhash stands in until the picture is on screen.** A received
   photo or video thumbnail shows the event's `xyz.amorgan.blurhash`, laid
   out at the media's own size, until its first frame paints, so there is
-  no blank gap between download and decode. Thumbnails never spin (no
-  blurhash means their empty box); the media viewer adds a spinner, and a
-  failed photo or video says so with Try again.
+  no blank gap between download and decode; without one it is a plain grey
+  fill. A failed photo or video in the viewer says so with Try again.
+- **A loading spinner waits before it shows.** A photo still downloading,
+  in a bubble, a gallery tile or the viewer, shows its spinner only after
+  a short wait, so a picture already on the phone (decoded in a few
+  frames) never flashes one. Video thumbnails keep their play button
+  instead, a send shows its own progress, nothing spins once a download
+  fails, and a gallery's "+N" tile shows no spinner under its count.
+- **Every spinner over a photo or video is the same white ring**: on a
+  dark circle while downloading, so it reads over any picture, and on the
+  darkened tile while sending, filling with the upload.
 - **One image provider downloads and decodes each attachment**
   (`CachedAttachmentImage`), keyed by event, so a decoded picture survives
   rebuilds and byte-cache churn. A failed download is tried again when the

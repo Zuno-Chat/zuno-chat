@@ -10,6 +10,7 @@ import 'package:zuno/core/matrix/media/attachments/cached_attachment_image.dart'
 import 'package:zuno/core/matrix/media/attachments/cover_image.dart';
 import 'package:zuno/core/matrix/media/media_gallery_group.dart';
 import 'package:zuno/core/matrix/sending/send_progress.dart';
+import 'package:zuno/core/ui/media_loading.dart';
 import 'package:zuno/core/ui/media_pill.dart';
 import 'package:zuno/core/ui/zuno_theme.dart';
 import 'package:zuno/features/chat/data/composed_media.dart';
@@ -193,8 +194,9 @@ void main() {
       expect(find.text('09:41'), findsNothing);
     });
 
-    testWidgets('a photo of unknown size is kept short, an empty frame until '
-        'it loads', (tester) async {
+    testWidgets('a photo of unknown size is kept short until it loads', (
+      tester,
+    ) async {
       server.holdDownloads();
       await pumpIn(
         tester,
@@ -221,8 +223,57 @@ void main() {
             .maxHeight,
         200,
       );
-      expect(find.byType(AspectRatioPlaceholder), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(MediaPlaceholder), findsOneWidget);
+
+      server.releaseDownloads();
+      await tester.pump();
+    });
+
+    testWidgets('a photo still downloading fills its frame, with a spinner '
+        'over it', (tester) async {
+      server.holdDownloads();
+      await pumpIn(
+        tester,
+        ImageMessage(
+          event: media('photo'),
+          mediaMeta: _meta,
+          onOpen: opened.add,
+          showTimeOverlay: true,
+        ),
+      );
+
+      final fill = tester.widget<ColoredBox>(
+        find.descendant(
+          of: find.byType(MediaPlaceholder),
+          matching: find.byType(ColoredBox),
+        ),
+      );
+      expect(fill.color, zunoLightTheme.colorScheme.surfaceContainerHighest);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(MediaSpinner), findsOneWidget);
+
+      server.releaseDownloads();
+      await tester.pump();
+    });
+
+    testWidgets('a photo still sending shows its send progress, not a '
+        'download spinner', (tester) async {
+      server.holdDownloads();
+      final event = media('photo', status: EventStatus.sending);
+      await pumpIn(
+        tester,
+        ImageMessage(
+          event: event,
+          pendingSend: sending(event, preview: false),
+          mediaMeta: _meta,
+          onOpen: opened.add,
+          showTimeOverlay: true,
+        ),
+      );
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(AttachmentProgressBar), findsOneWidget);
+      expect(find.byType(MediaSpinner), findsNothing);
 
       server.releaseDownloads();
       await tester.pump();
@@ -345,7 +396,7 @@ void main() {
       await tester.pump();
 
       expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-      expect(find.byType(AspectRatioPlaceholder), findsOneWidget);
+      expect(find.byType(MediaPlaceholder), findsOneWidget);
       expect(find.byType(Image), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(server.downloads, isEmpty);
@@ -445,7 +496,7 @@ void main() {
         ),
       );
 
-      expect(find.byType(AspectRatioPlaceholder), findsOneWidget);
+      expect(find.byType(MediaPlaceholder), findsOneWidget);
     });
 
     testWidgets('while sending without a preview or shape it waits for the '
@@ -575,6 +626,40 @@ void main() {
       expect(find.byType(Image), findsNWidgets(2));
     });
 
+    testWidgets('a photo still downloading shows a spinner, a video does not', (
+      tester,
+    ) async {
+      server.holdDownloads();
+      await pumpIn(
+        tester,
+        gallery([
+          galleryItem('a', 0, 2),
+          galleryItem('b', 1, 2, msgtype: MessageTypes.Video),
+        ]),
+      );
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(MediaPlaceholder), findsNWidgets(2));
+      expect(find.byType(MediaSpinner), findsOneWidget);
+
+      server.releaseDownloads();
+      await tester.pump();
+    });
+
+    testWidgets('the tile counting the rest shows no spinner under its count', (
+      tester,
+    ) async {
+      server.holdDownloads();
+      await pumpIn(tester, gallery(items(6)));
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text('+2'), findsOneWidget);
+      expect(find.byType(MediaSpinner), findsNWidgets(3));
+
+      server.releaseDownloads();
+      await tester.pump();
+    });
+
     testWidgets('tapping an item opens the viewer at that item', (
       tester,
     ) async {
@@ -645,8 +730,8 @@ void main() {
 
       await tester.tap(find.byType(AspectRatio).first);
 
-      final spinner = tester.widget<CircularProgressIndicator>(
-        find.byType(CircularProgressIndicator).first,
+      final spinner = tester.widget<MediaSpinner>(
+        find.byType(MediaSpinner).first,
       );
       expect(spinner.value, 0.75);
       expect(opened, isEmpty);
@@ -675,11 +760,8 @@ void main() {
       );
       expect(
         tester
-            .widget<CircularProgressIndicator>(
-              find.descendant(
-                of: middle,
-                matching: find.byType(CircularProgressIndicator),
-              ),
+            .widget<MediaSpinner>(
+              find.descendant(of: middle, matching: find.byType(MediaSpinner)),
             )
             .value,
         0.25,
@@ -722,8 +804,35 @@ void main() {
         ),
       );
 
-      expect(find.byType(AspectRatio), findsNWidgets(4));
+      final tiles = find.byType(AspectRatio);
+      expect(tiles, findsNWidgets(4));
       expect(find.text('+2'), findsOneWidget);
+      expect(
+        find.descendant(of: tiles.last, matching: find.byType(MediaSpinner)),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a sending item under the count shows no progress under it', (
+      tester,
+    ) async {
+      final events = [
+        for (var i = 0; i < 6; i++)
+          galleryItem(
+            'g$i',
+            i,
+            6,
+            status: i == 3 ? EventStatus.sending : EventStatus.synced,
+          ),
+      ];
+      await pumpIn(tester, gallery(events, pending: [sending(events[3])]));
+
+      final tiles = find.byType(AspectRatio);
+      expect(find.text('+2'), findsOneWidget);
+      expect(
+        find.descendant(of: tiles.last, matching: find.byType(MediaSpinner)),
+        findsNothing,
+      );
     });
 
     testWidgets('an item waiting its turn to send cannot be opened, while a '

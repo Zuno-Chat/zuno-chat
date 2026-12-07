@@ -8,6 +8,7 @@ import 'package:zuno/core/l10n/l10n.dart';
 import 'package:zuno/core/matrix/media/attachments/attachment_cache.dart';
 import 'package:zuno/core/matrix/media/attachments/blurhash_image.dart';
 import 'package:zuno/core/matrix/media/attachments/cached_attachment_image.dart';
+import 'package:zuno/core/ui/zuno_motion.dart';
 
 import '../../../../helpers/fake_attachments.dart';
 import '../../../../helpers/pump_until.dart';
@@ -215,16 +216,22 @@ void main() {
         ? const Text('cannot show')
         : TextButton(onPressed: retry, child: const Text('failed'));
 
-    testWidgets('progress shows over the stand-in until the picture is on '
-        'screen', (tester) async {
+    testWidgets('progress shows over the stand-in once the wait is '
+        'noticeable, until the picture is on screen', (tester) async {
+      server.holdDownloads();
       final event = server.attachment();
-      cache(event);
 
       await pumpImage(tester, event, progress: const Text('…'));
 
       expect(find.text('loading'), findsOneWidget);
+      expect(find.text('…'), findsNothing);
+
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text('loading'), findsOneWidget);
       expect(find.text('…'), findsOneWidget);
 
+      server.releaseDownloads();
       await pumpUntilShown(tester);
 
       expect(find.text('…'), findsNothing);
@@ -247,6 +254,7 @@ void main() {
         () => shows('failed'),
         reason: 'the download to fail',
       );
+      await tester.pump(const Duration(seconds: 1));
 
       expect(find.text('…'), findsNothing);
       expect(find.text('loading'), findsNothing);
@@ -254,7 +262,7 @@ void main() {
       server.missing.clear();
       await tester.tap(find.text('failed'));
       await tester.pump();
-      expect(find.text('…'), findsOneWidget);
+      expect(find.byType(FadeInAfterWait), findsOneWidget);
       await pumpUntilShown(tester);
 
       expect(server.downloads, hasLength(2));
@@ -278,6 +286,7 @@ void main() {
         () => shows('cannot show'),
         reason: 'the decode to fail',
       );
+      await tester.pump(const Duration(seconds: 1));
 
       expect(find.text('…'), findsNothing);
       expect(tester.takeException(), isNull);

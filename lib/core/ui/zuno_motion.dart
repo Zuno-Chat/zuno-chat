@@ -9,6 +9,28 @@ abstract final class ZunoDurations {
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
 }
 
+class FadeInAfterWait extends StatelessWidget {
+  static const _wait = Duration(milliseconds: 400);
+
+  final Widget child;
+
+  const FadeInAfterWait({required this.child, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final total = _wait + ZunoDurations.motion(context, ZunoDurations.fast);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: total,
+      curve: Interval(_wait.inMilliseconds / total.inMilliseconds, 1),
+      builder: (context, opacity, child) => opacity == 0
+          ? const SizedBox.shrink()
+          : Opacity(opacity: opacity, child: child),
+      child: child,
+    );
+  }
+}
+
 class ZunoSlideTransitionsBuilder extends PageTransitionsBuilder {
   const ZunoSlideTransitionsBuilder();
 
