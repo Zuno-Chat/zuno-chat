@@ -129,6 +129,16 @@ upload is a job in `release.yml`.
   asked for files it lacks and JitPack builds unsigned artifacts straight
   from GitHub; a new dependency from a filtered repo needs its group added
   in `android/build.gradle.kts`.
+- **Gradle's cache falls back to the latest entry**: the Android jobs cache
+  Gradle's home with `actions/cache`, keyed on the build files and
+  `pubspec.lock` with a prefix fallback, so a changed key downloads only
+  the difference instead of everything from Maven Central, whose 429s fail
+  a cold build; `setup-gradle` is not used because its fallback cache is a
+  closed-source component that would run beside the signing key.
+- **The Android jobs run Gradle without its daemon**, so Gradle's cleanup
+  of unused files finishes before the cache is saved; a daemon cleans up
+  only when it stops, which CI never asks for and `gradlew --stop` does not
+  wait on, and the carried-forward cache would grow forever.
 - **Third-party actions are pinned to commit SHAs**, so a moved tag cannot
   change what a release runs, and Dependabot bumps them; GitHub's own
   `actions/*` stay on major tags.
