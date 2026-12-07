@@ -1,24 +1,15 @@
 import 'package:flutter/services.dart';
 
 import '../../errors/caught_errors.dart';
-import '../../platform/platform_capabilities.dart';
+
+const _channel = MethodChannel('zuno/push_diag');
 
 class PushDiagnostics {
-  PushDiagnostics({
-    PlatformCapabilities? capabilities,
-    this.channel = const MethodChannel('zuno/push_diag'),
-  }) : _injectedCapabilities = capabilities;
-
-  final PlatformCapabilities? _injectedCapabilities;
-  final MethodChannel channel;
-
-  PlatformCapabilities get _capabilities =>
-      _injectedCapabilities ?? ambientCapabilities;
+  const PushDiagnostics();
 
   Future<Map<Object?, Object?>?> rawSnapshot() async {
-    if (!_capabilities.pushDiagnostics) return null;
     try {
-      final raw = await channel.invokeMethod<Object?>('snapshot');
+      final raw = await _channel.invokeMethod<Object?>('snapshot');
       return raw is Map ? raw : null;
     } on MissingPluginException {
       return null;

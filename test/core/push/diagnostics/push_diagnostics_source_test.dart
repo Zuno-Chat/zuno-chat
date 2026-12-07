@@ -54,7 +54,6 @@ void main() {
   const nativeRing = MethodChannel('zuno/ring');
   final ios = capabilitiesLike(
     iosCapabilities,
-    pushDiagnostics: true,
     voipRing: true,
     nseNotifications: true,
   );
@@ -240,7 +239,7 @@ void main() {
 
     final ring = await source().load(ios, NotificationDeliveryMode.apns);
     final noRing = await source().load(
-      capabilitiesLike(iosCapabilities, pushDiagnostics: true, voipRing: false),
+      capabilitiesLike(iosCapabilities, voipRing: false),
       NotificationDeliveryMode.apns,
     );
 
@@ -266,12 +265,10 @@ void main() {
     });
     fcmDeliveryProvider.status.value = FcmStatus.ready;
     addTearDown(() => fcmDeliveryProvider.status.value = FcmStatus.idle);
-    final android = capabilitiesLike(
+    final inputs = await source().load(
       androidCapabilities,
-      pushDiagnostics: true,
+      NotificationDeliveryMode.fcm,
     );
-
-    final inputs = await source().load(android, NotificationDeliveryMode.fcm);
 
     expect(inputs.fcmStatus, FcmStatus.ready);
     expect(inputs.playServices, FcmAvailability.available);
@@ -301,12 +298,12 @@ void main() {
     );
     final unified = await source().recentPushes(
       englishLocalizations,
-      capabilitiesLike(androidCapabilities, pushDiagnostics: true),
+      androidCapabilities,
       NotificationDeliveryMode.unifiedPush,
     );
     final fcmPushes = await source().recentPushes(
       englishLocalizations,
-      capabilitiesLike(androidCapabilities, pushDiagnostics: true),
+      androidCapabilities,
       NotificationDeliveryMode.fcm,
     );
 

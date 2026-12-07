@@ -3,14 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:zuno/core/matrix/media/video/native_video_tools.dart';
 
-import '../../../../helpers/platform_capabilities.dart';
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('zuno/video');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  final tools = NativeVideoTools.forTest();
+  const tools = NativeVideoTools.instance;
   late List<MethodCall> calls;
 
   void answer(Object? Function(MethodCall call) reply) {
@@ -106,24 +104,4 @@ void main() {
       isNull,
     );
   });
-
-  test(
-    'without native video tools nothing is probed, remuxed or thumbnailed',
-    () async {
-      answer((_) => null);
-      final ios = NativeVideoTools.forTest(
-        capabilities: capabilitiesLike(
-          iosCapabilities,
-          nativeVideoTools: false,
-        ),
-      );
-      expect(await ios.probe('/tmp/a.mp4'), isNull);
-      expect(await ios.remux('/in.mp4', '/out.mp4'), isFalse);
-      expect(
-        await ios.thumbnail('/tmp/a.mp4', maxDimension: 800, quality: 85),
-        isNull,
-      );
-      expect(calls, isEmpty);
-    },
-  );
 }

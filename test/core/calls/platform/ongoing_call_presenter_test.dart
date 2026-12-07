@@ -93,18 +93,13 @@ void main() {
     await expectLater(presenter.stop(), completes);
   });
 
-  test('a platform without a call service starts and stops nothing', () async {
-    for (final capabilities in [
-      iosCapabilities,
-      capabilitiesLike(androidCapabilities, callForegroundService: false),
-    ]) {
-      final presenter = ongoingCallPresenterFor(capabilities);
+  test('CallKit starts and stops no call service', () async {
+    final presenter = ongoingCallPresenterFor(iosCapabilities);
 
-      await presenter.start(title: 'Weekend hike', withCamera: true);
-      await presenter.stop();
+    await presenter.start(title: 'Weekend hike', withCamera: true);
+    await presenter.stop();
 
-      expect(presenter, isA<NoopOngoingCallPresenter>());
-    }
+    expect(presenter, isA<NoopOngoingCallPresenter>());
     expect(native.calls, isEmpty);
   });
 

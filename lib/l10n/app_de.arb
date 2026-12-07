@@ -1435,7 +1435,6 @@
   "settingsRecoveryCodeHint": "{count, plural, one{{count} Wort, durch Leerzeichen getrennt} other{{count} Wörter, durch Leerzeichen getrennt}}",
   "settingsRecoveryConfirmBody": "Gib das {first} und das {second} Wort aus deiner gespeicherten Kopie ein.",
   "settingsRecoveryConfirmTitle": "Prüfe deine gespeicherte Kopie",
-  "commonCopiedStays": "Kopiert. Bleibt in der Zwischenablage, bis du etwas anderes kopierst.",
   "settingsRecoveryLooksRight": "Sieht richtig aus.",
   "settingsRecoveryMismatch": "Das stimmt nicht überein. Prüfe deine gespeicherte Kopie.",
   "settingsRecoveryNotACode": "Diese Datei enthält keinen Wiederherstellungscode.",

@@ -23,6 +23,7 @@ import '../../../helpers/fake_local_notifications.dart';
 import '../../../helpers/fake_matrix.dart';
 import '../../../helpers/fake_notification_renderer.dart';
 import '../../../helpers/native_method_calls.dart';
+import '../../../helpers/noop_incoming_call_presenter.dart';
 import '../../../helpers/platform_capabilities.dart';
 
 void main() {

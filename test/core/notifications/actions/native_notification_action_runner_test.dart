@@ -110,7 +110,7 @@ void main() {
     markReadEvent: markReadEvent ?? (room, action) async => action.eventId,
     perform: perform,
     budget: budget,
-    wakeLock: HeadlessWakeLock(capabilities: enabled, tag: 'follow_up'),
+    wakeLock: const HeadlessWakeLock(tag: 'follow_up'),
   );
 
   Future<void> attachAndDrain(NativeNotificationActionRunner subject) async {

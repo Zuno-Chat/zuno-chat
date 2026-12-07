@@ -161,23 +161,22 @@ Every platform difference is a capability. Why the split is shaped this way: `..
 - `app_platform.dart` is the only file that reads `Platform.isIOS`, so `flutter test` runs as android. The pure `capabilitiesFor(AppPlatform)` returns a const `PlatformCapabilities` whose fields are all required.
 - Consumers watch `platformCapabilitiesProvider`, or take a `PlatformCapabilities` parameter that defaults to `ambientCapabilities`, which only tests assign.
 - Where iOS reimplements rather than skips, the difference is a seam in `lib/core/calls/platform/`, built by a `*For(capabilities)` factory (`calls.md`).
-- Every `zuno/*` wrapper is gated: with its flag off it is a no-op that returns a neutral default, and it catches `MissingPluginException`.
+- A `zuno/*` call both platforms handle is made directly; a call one platform lacks is gated by a flag, and with it off is a no-op that returns a neutral default. A flag never stays `true` on both platforms, since its off branch would run only in tests.
 
 Each flag is one of these kinds:
 
 | Kind | Examples |
 |---|---|
-| Native handler on both platforms | `screenSecurity`, `inboundShare`, `nativeSignOutWipe`, `clientLease`, `pictureInPicture`, `liveLocation` |
 | Awaiting an iOS handler | `deviceSafetyChecks` |
 | Off on iOS by design (`../decisions/push-and-ring.md`) | `notificationImages`, `notificationAvatars` |
-| Android concept, iOS `false` for good | `batteryExemption`, `foregroundSyncService`, `fullScreenIntent`, `homeScreenShortcuts`, `systemBackButton` |
+| Android concept, iOS `false` for good | `batteryExemption`, `fullScreenIntent`, `homeScreenShortcuts`, `systemBackButton` |
 | Android-only behavior | `atomicDatabaseBatches`, `nativeRefreshLock`, `instantPushNotices`, `conversationNotifications`, `nativeFileShare`, `nativeLogFloor`, `overlayHiding`, `accessibilitySensitivity` |
-| iOS-only behavior | `apnsRegistration`, `voipRing`, `nseNotifications`, `signOutWipeKeepsProcess`, `nativeSensitiveFileExport`, `recorderNeedsAudioSession`, `tonesNeedAudioSession`, `thirdPartyKeyboardBlocking`, `notificationRetentionCheck` |
-| Call seam selectors | `nativeIncomingRingUi`, `callForegroundService` and `nativeCallAudio` on Android, `callKit` on iOS. The factories check `callKit` first, so the Android three never flip. |
+| iOS-only behavior | `voipRing`, `nseNotifications`, `signOutWipeKeepsProcess`, `nativeSensitiveFileExport`, `recorderNeedsAudioSession`, `tonesNeedAudioSession`, `thirdPartyKeyboardBlocking`, `notificationRetentionCheck` |
+| Call seam selector | `callKit` picks the CallKit or the Android half of every call seam but the push ring bridge, which `voipRing` picks |
 | Apple limitation | `recorderWritesOgg` (Apple cannot write Ogg), `screenshotBlocking` (no app can block a screenshot) |
-| Per-platform value | `mapsApp` (a `geo:` intent on Android, Apple Maps on iOS), `deliveryModes` |
+| Per-platform value | `mapsApp` (a `geo:` intent on Android, Apple Maps on iOS), `deliveryModes` (a transport exists where it is listed, so APNs and the background service carry no flag of their own; the first is the default) |
 
-The `zuno/*` channels, each behind its flag:
+The `zuno/*` channels:
 
 | Area | Both platforms | Android | iOS |
 |---|---|---|---|

@@ -1435,7 +1435,6 @@
   "settingsRecoveryCodeHint": "{count, plural, one{{count} słowo} few{{count} słowa oddzielone spacjami} many{{count} słów oddzielonych spacjami} other{{count} słów oddzielonych spacjami}}",
   "settingsRecoveryConfirmBody": "Wpisz {first} i {second} słowo z zapisanej kopii.",
   "settingsRecoveryConfirmTitle": "Sprawdź zapisaną kopię",
-  "commonCopiedStays": "Skopiowano. Zostanie w schowku, dopóki nie skopiujesz czegoś innego.",
   "settingsRecoveryLooksRight": "Wygląda dobrze.",
   "settingsRecoveryMismatch": "To się nie zgadza. Sprawdź zapisaną kopię.",
   "settingsRecoveryNotACode": "Ten plik nie zawiera kodu odzyskiwania.",

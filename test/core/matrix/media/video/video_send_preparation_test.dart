@@ -6,17 +6,13 @@ import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
 import 'package:zuno/core/matrix/media/media_processing_exception.dart';
-import 'package:zuno/core/matrix/media/video/native_video_tools.dart';
 import 'package:zuno/core/matrix/media/video/video_send_preparation.dart';
-
-import '../../../../helpers/platform_capabilities.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('zuno/video');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  final tools = NativeVideoTools.forTest();
   final remuxBytes = [1, 2, 3, 4];
   final reencodedBytes = [9, 9];
   late Directory workDir;
@@ -100,7 +96,6 @@ void main() {
   }) => prepareVideoForSend(
     '/source.mp4',
     reduceMediaSize: reduceMediaSize,
-    tools: tools,
     reencoder: fakeReencoder,
     workDir: workDir,
     onProgress: onProgress,
@@ -218,27 +213,14 @@ void main() {
     },
   );
 
-  test('without native video tools the clip is re-encoded from the composer '
-      'values and sent with no thumbnail', () async {
-    installNative(probe: probe720);
-    var previews = 0;
-    final prepared = await prepareVideoForSend(
-      '/source.mp4',
-      reduceMediaSize: false,
-      tools: NativeVideoTools.forTest(
-        capabilities: capabilitiesLike(
-          iosCapabilities,
-          nativeVideoTools: false,
-        ),
-      ),
-      reencoder: fakeReencoder,
-      workDir: workDir,
+  test('a failed probe re-encodes from the composer values', () async {
+    installNative(probe: null);
+    final prepared = await prepare(
       fallbackWidth: 640,
       fallbackHeight: 360,
       fallbackDurationMs: 1234,
-      onThumbnail: (_) => previews++,
     );
-    expect(nativeCalls, ['reencode']);
+    expect(nativeCalls, ['probe', 'thumbnail', 'reencode']);
     expect(reencodes.single, (
       width: 640,
       height: 360,
@@ -249,8 +231,6 @@ void main() {
     expect(prepared.file.width, 640);
     expect(prepared.file.height, 360);
     expect(prepared.file.duration, 1234);
-    expect(prepared.thumbnail, isNull);
-    expect(previews, 0);
   });
 
   test('a missing thumbnail does not block the send', () async {

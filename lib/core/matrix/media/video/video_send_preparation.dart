@@ -55,13 +55,12 @@ Future<PreparedVideo> prepareVideoForSend(
   int? fallbackWidth,
   int? fallbackHeight,
   int? fallbackDurationMs,
-  NativeVideoTools? tools,
   VideoReencoder? reencoder,
   Directory? workDir,
   void Function(ResizedImage thumbnail)? onThumbnail,
   void Function(double fraction)? onProgress,
 }) async {
-  final native = tools ?? NativeVideoTools.instance;
+  const native = NativeVideoTools.instance;
   onProgress?.call(0);
   final probe = await native.probe(path);
   final width = probe?.width ?? fallbackWidth;

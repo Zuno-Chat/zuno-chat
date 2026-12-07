@@ -422,21 +422,6 @@ void main() {
         ],
       ]);
     });
-
-    test('nothing is sent without picture-in-picture', () async {
-      final toNative = installFakeCallsChannel();
-
-      await offerPictureInPicture(
-        CallNotificationService(
-          capabilities: capabilitiesLike(
-            iosCapabilities,
-            pictureInPicture: false,
-          ),
-        ),
-      );
-
-      expect(toNative.calls, isEmpty);
-    });
   });
 
   group('events CallKit queued before Dart listened', () {

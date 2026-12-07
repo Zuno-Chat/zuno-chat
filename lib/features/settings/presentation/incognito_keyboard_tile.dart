@@ -11,7 +11,6 @@ class IncognitoKeyboardTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final capabilities = ref.watch(platformCapabilitiesProvider);
-    if (!capabilities.incognitoKeyboard) return const SizedBox.shrink();
     final l10n = context.l10n;
     return SwitchListTile(
       secondary: const Icon(Icons.keyboard_alt_outlined),

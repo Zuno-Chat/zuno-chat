@@ -10,7 +10,6 @@ import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:zuno/core/matrix/database/send_outbox.dart';
-import 'package:zuno/core/platform/platform_capabilities.dart';
 import 'package:zuno/features/chat/data/composed_media.dart';
 import 'package:zuno/features/chat/data/discarded_sends.dart';
 import 'package:zuno/features/chat/data/room_sender.dart';
@@ -18,7 +17,6 @@ import 'package:zuno/features/chat/data/room_sender.dart';
 import '../../../helpers/fake_attachments.dart';
 import '../../../helpers/fake_matrix.dart';
 import '../../../helpers/native_method_calls.dart';
-import '../../../helpers/platform_capabilities.dart';
 
 void main() {
   late AttachmentServer server;
@@ -202,11 +200,6 @@ void main() {
     late List<String> videoProbes;
 
     setUp(() {
-      ambientCapabilities = capabilitiesLike(
-        androidCapabilities,
-        nativeImageResize: false,
-        nativeVideoTools: true,
-      );
       heldUploads = [];
       videoProbes = [];
       final respond = server.respond!;
@@ -244,6 +237,15 @@ void main() {
         return null;
       });
       addTearDown(() => messenger.setMockMethodCallHandler(video, null));
+      recordMethodChannel(
+        'zuno/image',
+        reply: (call) => {
+          'bytes': (call.arguments as Map)['bytes'],
+          'width': 64,
+          'height': 48,
+          'mimeType': 'image/jpeg',
+        },
+      );
     });
 
     ComposedImage photo(String name) => ComposedImage(

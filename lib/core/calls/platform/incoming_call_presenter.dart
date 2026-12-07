@@ -47,13 +47,9 @@ abstract interface class IncomingCallPresenter {
 
 IncomingCallPresenter incomingCallPresenterFor(
   PlatformCapabilities capabilities,
-) {
-  if (capabilities.callKit) return const CallKitIncomingCallPresenter();
-  if (capabilities.nativeIncomingRingUi) {
-    return const AndroidIncomingCallPresenter();
-  }
-  return const NoopIncomingCallPresenter();
-}
+) => capabilities.callKit
+    ? const CallKitIncomingCallPresenter()
+    : const AndroidIncomingCallPresenter();
 
 final incomingCallPresenterProvider = Provider<IncomingCallPresenter>(
   (ref) => incomingCallPresenterFor(ref.watch(platformCapabilitiesProvider)),
@@ -164,37 +160,6 @@ class AndroidIncomingCallPresenter implements IncomingCallPresenter {
       return null;
     }
   }
-}
-
-class NoopIncomingCallPresenter implements IncomingCallPresenter {
-  const NoopIncomingCallPresenter();
-
-  @override
-  Future<RingOutcome> showIncoming({
-    required String name,
-    String? caller,
-    required String callerId,
-    required bool isVideo,
-    required RoomId roomId,
-    required String callId,
-    bool isGroupCall = false,
-    Uint8List? avatarBytes,
-    bool waiting = false,
-    Duration? ringFor,
-  }) async => RingOutcome.unavailable;
-
-  @override
-  Future<void> ringAloud(String callId) async {}
-
-  @override
-  Future<void> cancelIncoming({
-    RoomId? roomId,
-    String? callId,
-    RingEnd end = RingEnd.remoteEnded,
-  }) async {}
-
-  @override
-  Future<RingingCallInfo?> activeRing() async => null;
 }
 
 class CallKitIncomingCallPresenter implements IncomingCallPresenter {

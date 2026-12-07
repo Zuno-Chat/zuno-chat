@@ -355,26 +355,8 @@ void main() {
 
     group('Copy', () {
       late RecordedMethodCalls native;
-      late List<String?> plainCopies;
 
-      setUp(() {
-        plainCopies = [];
-        native = installFakePrivacyChannel();
-        final messenger =
-            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-        messenger.setMockMethodCallHandler(SystemChannels.platform, (
-          call,
-        ) async {
-          if (call.method == 'Clipboard.setData') {
-            plainCopies.add((call.arguments as Map)['text'] as String?);
-          }
-          return null;
-        });
-        addTearDown(
-          () =>
-              messenger.setMockMethodCallHandler(SystemChannels.platform, null),
-        );
-      });
+      setUp(() => native = installFakePrivacyChannel());
 
       Future<void> expectCopyClearsAfter90Seconds(
         WidgetTester tester,
@@ -413,31 +395,6 @@ void main() {
       ) async {
         ambientCapabilities = iosCapabilities;
         await expectCopyClearsAfter90Seconds(tester, iosCapabilities);
-      });
-
-      testWidgets('without a sensitive clipboard it promises no clearing it '
-          'cannot do', (tester) async {
-        final plain = capabilitiesLike(
-          androidCapabilities,
-          sensitiveClipboard: false,
-        );
-        ambientCapabilities = plain;
-        await pumpFlow(tester, capabilities: plain);
-        final code = shownWords(tester).join(' ');
-
-        await tester.tap(find.text('Copy'));
-        await tester.pump();
-
-        expect(plainCopies, [code]);
-        expect(find.textContaining('90 seconds'), findsNothing);
-        expect(
-          find.text(
-            'Copied. It stays on the clipboard until you copy something '
-            'else.',
-          ),
-          findsOneWidget,
-        );
-        await tester.pumpAndSettle();
       });
     });
   });

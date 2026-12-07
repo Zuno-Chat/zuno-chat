@@ -14,6 +14,7 @@ import '../../notifications/settings/notification_permission.dart';
 import '../../notifications/settings/notification_sound_settings.dart';
 import '../../platform/platform_capabilities.dart';
 import '../../settings/app_preferences_provider.dart';
+import '../delivery/notification_delivery_mode.dart';
 import '../delivery/notification_delivery_provider.dart';
 import '../delivery/pusher_failure.dart';
 import '../delivery/registration_retry.dart';
@@ -46,8 +47,9 @@ class ApnsDeliveryProvider implements NotificationDeliveryProvider {
 
   final PlatformCapabilities? _injectedCapabilities;
 
-  PlatformCapabilities get _capabilities =>
-      _injectedCapabilities ?? ambientCapabilities;
+  bool get _offered => (_injectedCapabilities ?? ambientCapabilities)
+      .deliveryModes
+      .contains(NotificationDeliveryMode.apns);
 
   final status = ValueNotifier<ApnsStatus>(ApnsStatus.idle);
 
@@ -78,7 +80,7 @@ class ApnsDeliveryProvider implements NotificationDeliveryProvider {
   String? _environmentAppId;
 
   Future<String> currentAppId() async {
-    if (!_capabilities.apnsRegistration) return apnsAppId;
+    if (!_offered) return apnsAppId;
     final known = _environmentAppId;
     if (known != null) return known;
     try {
@@ -111,7 +113,7 @@ class ApnsDeliveryProvider implements NotificationDeliveryProvider {
 
   @override
   Future<void> start(Client client) async {
-    if (!_capabilities.apnsRegistration) return;
+    if (!_offered) return;
     if (status.value != ApnsStatus.idle) return;
     if (!await notificationsAllowed()) return;
     final stored = await _storedRegistration();
@@ -164,7 +166,7 @@ class ApnsDeliveryProvider implements NotificationDeliveryProvider {
   Future<void> messageToneChanged(Client client) => _syncSound(client);
 
   Future<void> registerNow(Client client) async {
-    if (!_capabilities.apnsRegistration) return;
+    if (!_offered) return;
     dropped.value = 0;
     await _storeDropped(0);
     await _register(client);
@@ -203,7 +205,7 @@ class ApnsDeliveryProvider implements NotificationDeliveryProvider {
   }
 
   Future<void> _register(Client client) async {
-    if (!_capabilities.apnsRegistration) return;
+    if (!_offered) return;
     if (!await notificationsAllowed()) return;
 
     status.value = ApnsStatus.registering;
@@ -448,7 +450,8 @@ void _reportTokenFailure(String label, Object error, StackTrace stack) {
 final apnsDeliveryProvider = ApnsDeliveryProvider();
 
 final apnsMessageToneProvider = Provider<void>((ref) {
-  if (!ref.watch(platformCapabilitiesProvider).apnsRegistration) return;
+  final modes = ref.watch(platformCapabilitiesProvider).deliveryModes;
+  if (!modes.contains(NotificationDeliveryMode.apns)) return;
   final client = ref.watch(matrixClientProvider);
   ref.listen(
     messageToneEnabledProvider,

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import '../../errors/caught_errors.dart';
 import '../../platform/platform_capabilities.dart';
+import '../../push/delivery/notification_delivery_mode.dart';
 
 const _channel = MethodChannel('zuno/apns');
 
@@ -11,11 +12,12 @@ class ApnsAlertRemoval {
 
   final PlatformCapabilities? _injectedCapabilities;
 
-  PlatformCapabilities get _capabilities =>
-      _injectedCapabilities ?? ambientCapabilities;
+  bool get _offered => (_injectedCapabilities ?? ambientCapabilities)
+      .deliveryModes
+      .contains(NotificationDeliveryMode.apns);
 
   Future<int> removeForReadRooms(Iterable<String> roomIds) async {
-    if (!_capabilities.apnsRegistration) return 0;
+    if (!_offered) return 0;
     final rooms = roomIds.toSet().toList()..sort();
     if (rooms.isEmpty) return 0;
     try {

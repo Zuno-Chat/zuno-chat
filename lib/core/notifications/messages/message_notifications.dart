@@ -614,7 +614,7 @@ class MessageNotifications {
     NotificationThread thread, {
     required Uint8List? avatar,
   }) async {
-    if (!_capabilities.notificationAvatars) return;
+    if (!_capabilities.conversationNotifications) return;
     try {
       await _conversationsChannel.invokeMethod<void>(
         'pushConversationShortcut',

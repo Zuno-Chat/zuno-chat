@@ -317,9 +317,7 @@ class MessageNotificationNotifier extends Notifier<void> {
           (!late.watches(eventId) && !_posting.containsKey(awaited.roomId)),
     );
     if (readRooms.isEmpty) return;
-    if (ambientCapabilities.apnsRegistration) {
-      await apnsAlertRemoval.removeForReadRooms(readRooms);
-    }
+    await apnsAlertRemoval.removeForReadRooms(readRooms);
     await Future.wait([for (final roomId in readRooms) ...?_posting[roomId]]);
     await MessageNotifications.instance.cancelMessageNotificationsIfShowing(
       readRooms,

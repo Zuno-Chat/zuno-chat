@@ -32,6 +32,7 @@ import '../../helpers/fake_http.dart';
 import '../../helpers/fake_local_notifications.dart';
 import '../../helpers/fake_matrix.dart';
 import '../../helpers/native_method_calls.dart';
+import '../../helpers/noop_incoming_call_presenter.dart';
 import '../../helpers/platform_capabilities.dart';
 import '../../helpers/preferences_container.dart';
 import '../../helpers/sent_call_declines.dart';

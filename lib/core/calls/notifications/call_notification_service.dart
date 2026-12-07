@@ -263,15 +263,13 @@ class CallNotificationService {
     required int aspectHeight,
     String? streamId,
     String? ownerTag,
-  }) => _capabilities.pictureInPicture
-      ? _invoke('setPictureInPicture', {
-          'eligible': eligible,
-          'aspectWidth': aspectWidth,
-          'aspectHeight': aspectHeight,
-          'streamId': ?streamId,
-          'ownerTag': ?ownerTag,
-        })
-      : Future.value();
+  }) => _invoke('setPictureInPicture', {
+    'eligible': eligible,
+    'aspectWidth': aspectWidth,
+    'aspectHeight': aspectHeight,
+    'streamId': ?streamId,
+    'ownerTag': ?ownerTag,
+  });
 
   Future<bool> canUseFullScreenIntent() async =>
       await fullScreenIntentAllowedOrNull() ?? true;

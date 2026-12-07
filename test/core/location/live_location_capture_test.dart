@@ -8,7 +8,6 @@ import 'package:zuno/core/location/live_location_protocol.dart';
 
 import '../../helpers/caught_reports.dart';
 import '../../helpers/native_method_calls.dart';
-import '../../helpers/platform_capabilities.dart';
 
 const _methods = MethodChannel('zuno/live_location');
 const _fixes = EventChannel('zuno/live_location/fixes');
@@ -33,7 +32,7 @@ void main() {
       calls.add(call);
       return null;
     });
-    capture = ChannelLiveLocationCapture(capabilities: androidCapabilities);
+    capture = ChannelLiveLocationCapture();
   });
 
   tearDown(() {
@@ -168,22 +167,6 @@ void main() {
     await callFromNative(_methods, 'stopRequested');
 
     await expectLater(requested, completes);
-  });
-
-  test('without the capability nothing reaches native code', () async {
-    final off = ChannelLiveLocationCapture(
-      capabilities: capabilitiesLike(androidCapabilities, liveLocation: false),
-    );
-
-    await expectLater(
-      off.start(LiveLocationMode.coarse, notice),
-      throwsA(isA<LiveCaptureUnavailable>()),
-    );
-    await off.setMode(LiveLocationMode.precise);
-    await off.stop();
-    expect(calls, isEmpty);
-    expect(await off.events.isEmpty, true);
-    off.dispose();
   });
 
   test('a missing native handler means capture is unavailable', () async {

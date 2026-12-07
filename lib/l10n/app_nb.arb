@@ -1435,7 +1435,6 @@
   "settingsRecoveryCodeHint": "{count, plural, other{{count} ord, atskilt med mellomrom}}",
   "settingsRecoveryConfirmBody": "Skriv inn det {first} og {second} ordet fra den lagrede kopien.",
   "settingsRecoveryConfirmTitle": "Sjekk den lagrede kopien",
-  "commonCopiedStays": "Kopiert. Koden blir liggende på utklippstavlen til du kopierer noe annet.",
   "settingsRecoveryLooksRight": "Ser riktig ut.",
   "settingsRecoveryMismatch": "Det stemmer ikke. Sjekk den lagrede kopien.",
   "settingsRecoveryNotACode": "Filen inneholder ingen gjenopprettingskode.",

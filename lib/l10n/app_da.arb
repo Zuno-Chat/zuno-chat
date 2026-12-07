@@ -1435,7 +1435,6 @@
   "settingsRecoveryCodeHint": "{count, plural, other{{count} ord adskilt af mellemrum}}",
   "settingsRecoveryConfirmBody": "Skriv det {first} og {second} ord fra din gemte kopi.",
   "settingsRecoveryConfirmTitle": "Tjek din gemte kopi",
-  "commonCopiedStays": "Kopieret. Koden bliver i udklipsholderen, indtil du kopierer noget andet.",
   "settingsRecoveryLooksRight": "Ser rigtig ud.",
   "settingsRecoveryMismatch": "Det matcher ikke. Tjek din gemte kopi.",
   "settingsRecoveryNotACode": "Filen indeholder ikke en gendannelseskode.",

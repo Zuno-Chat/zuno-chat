@@ -23,7 +23,6 @@ import '../../../helpers/platform_capabilities.dart';
 
 final _ios = capabilitiesLike(
   iosCapabilities,
-  pushDiagnostics: true,
   voipRing: true,
   nseNotifications: true,
 );
@@ -315,10 +314,7 @@ void main() {
   testWidgets('Android on UnifiedPush has no Recent pushes row', (
     tester,
   ) async {
-    final android = capabilitiesLike(
-      androidCapabilities,
-      pushDiagnostics: true,
-    );
+    final android = androidCapabilities;
     await _pump(
       tester,
       _FakeSource(capabilities: android),
@@ -332,10 +328,7 @@ void main() {
   });
 
   testWidgets('background sync offers no test', (tester) async {
-    final android = capabilitiesLike(
-      androidCapabilities,
-      pushDiagnostics: true,
-    );
+    final android = androidCapabilities;
     await _pump(
       tester,
       _FakeSource(capabilities: android, reach: ServerReach.notInstalled),

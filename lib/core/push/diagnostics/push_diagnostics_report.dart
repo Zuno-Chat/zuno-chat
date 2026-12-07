@@ -107,7 +107,9 @@ List<DiagnosticSection> buildPushDiagnostics(
 ) {
   final l10n = labels.l10n;
   return [
-    if (inputs.capabilities.apnsRegistration) ...[
+    if (inputs.capabilities.deliveryModes.contains(
+      NotificationDeliveryMode.apns,
+    )) ...[
       _permission(l10n, inputs.snapshot.settings),
       _device(l10n, inputs),
     ] else ...[
@@ -901,7 +903,9 @@ DiagnosticSection _delivery(DateLabels labels, PushDiagnosticsInputs inputs) {
     final appId = _currentPusher(inputs)?.appId;
     final pusher =
         health.pushers.where((p) => p.appId == appId).firstOrNull ??
-        (inputs.capabilities.apnsRegistration
+        (inputs.capabilities.deliveryModes.contains(
+              NotificationDeliveryMode.apns,
+            )
             ? health.pushers
                   .where((p) => p.appId.startsWith('im.zuno.chat.ios'))
                   .firstOrNull

@@ -93,6 +93,7 @@ void main() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     const video = MethodChannel('zuno/video');
+    const image = MethodChannel('zuno/image');
     const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
     messenger.setMockMethodCallHandler(video, (call) async {
       await beforeVideoTool(call.method);
@@ -122,10 +123,24 @@ void main() {
       }
       return null;
     });
+    messenger.setMockMethodCallHandler(image, (call) async {
+      final bytes = (call.arguments as Map)['bytes'] as Uint8List;
+      final decoder = img.findDecoderForData(bytes);
+      if (decoder is! img.JpegDecoder) return null;
+      final info = decoder.startDecode(bytes);
+      if (info == null) return null;
+      return {
+        'bytes': bytes,
+        'width': info.width,
+        'height': info.height,
+        'mimeType': 'image/jpeg',
+      };
+    });
     messenger.setMockMethodCallHandler(pathProvider, (call) async => temp.path);
     addTearDown(() {
       GeolocatorPlatform.instance = originalGeolocator;
       messenger.setMockMethodCallHandler(video, null);
+      messenger.setMockMethodCallHandler(image, null);
       messenger.setMockMethodCallHandler(pathProvider, null);
       temp.deleteSync(recursive: true);
     });
@@ -166,14 +181,10 @@ void main() {
     Map<String, Object> preferences = const {},
     FutureOr<void> Function(Room room)? prepare,
   }) async {
-    ambientCapabilities = capabilitiesLike(
-      iosCapabilities,
-      nativeVideoTools: true,
-      nativeImageResize: false,
-    );
+    ambientCapabilities = iosCapabilities;
     harness = await RoomPageHarness.create(
       db: db ?? (reopenable ? _StoringDatabase() : SendingFakeDatabaseApi()),
-      capabilities: capabilitiesLike(iosCapabilities, nativeImageResize: false),
+      capabilities: iosCapabilities,
       overrides: overrides,
       encrypting: encrypting,
       sendsGiveUpAtOnce: sendsGiveUpAtOnce,

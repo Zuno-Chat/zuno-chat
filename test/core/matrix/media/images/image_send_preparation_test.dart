@@ -2,10 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:zuno/core/matrix/media/images/image_send_preparation.dart';
-import 'package:zuno/core/matrix/media/images/native_image_resizer.dart';
 import 'package:zuno/core/matrix/media/media_processing_exception.dart';
-
-import '../../../../helpers/platform_capabilities.dart';
 
 Uint8List _jpeg(int width, int height) =>
     img.encodeJpg(img.Image(width: width, height: height));
@@ -46,11 +43,7 @@ void main() {
       (max, quality) =>
           max == 1080 ? jpegReply(1080, 810) : jpegReply(800, 600),
     );
-    final prepared = await prepareImageForSend(
-      source,
-      reduceMediaSize: false,
-      resizer: NativeImageResizer.forTest(),
-    );
+    final prepared = await prepareImageForSend(source, reduceMediaSize: false);
     expect(calls.map((c) => (c.arguments as Map)['maxDimension']), [1080, 800]);
     expect(calls.map((c) => (c.arguments as Map)['quality']), everyElement(85));
     expect(prepared.file.name, 'photo.jpg');
@@ -65,11 +58,7 @@ void main() {
 
   test('reduce media size lowers both the dimension and the quality', () async {
     answerWith((max, quality) => jpegReply(720, 540));
-    await prepareImageForSend(
-      source,
-      reduceMediaSize: true,
-      resizer: NativeImageResizer.forTest(),
-    );
+    await prepareImageForSend(source, reduceMediaSize: true);
     final first = calls.first.arguments as Map;
     expect(first['maxDimension'], 720);
     expect(first['quality'], 75);
@@ -77,11 +66,7 @@ void main() {
 
   test('a small photo gets no thumbnail', () async {
     answerWith((max, quality) => jpegReply(640, 480));
-    final prepared = await prepareImageForSend(
-      source,
-      reduceMediaSize: false,
-      resizer: NativeImageResizer.forTest(),
-    );
+    final prepared = await prepareImageForSend(source, reduceMediaSize: false);
     expect(calls, hasLength(1));
     expect(prepared.thumbnail, isNull);
   });
@@ -97,11 +82,7 @@ void main() {
             }
           : jpegReply(800, 600),
     );
-    final prepared = await prepareImageForSend(
-      source,
-      reduceMediaSize: false,
-      resizer: NativeImageResizer.forTest(),
-    );
+    final prepared = await prepareImageForSend(source, reduceMediaSize: false);
     expect(prepared.thumbnail, isNull);
   });
 
@@ -114,11 +95,7 @@ void main() {
         'mimeType': 'image/png',
       },
     );
-    final prepared = await prepareImageForSend(
-      source,
-      reduceMediaSize: false,
-      resizer: NativeImageResizer.forTest(),
-    );
+    final prepared = await prepareImageForSend(source, reduceMediaSize: false);
     expect(prepared.file.name, 'photo.png');
     expect(prepared.file.mimeType, 'image/png');
   });
@@ -132,7 +109,6 @@ void main() {
     await prepareImageForSend(
       source,
       reduceMediaSize: false,
-      resizer: NativeImageResizer.forTest(),
       onProgress: progress.add,
     );
     expect(progress, [0, 0.5, 1]);
@@ -141,11 +117,7 @@ void main() {
   test('an undecodable photo is refused', () async {
     answerWith((max, quality) => null);
     expect(
-      () => prepareImageForSend(
-        source,
-        reduceMediaSize: false,
-        resizer: NativeImageResizer.forTest(),
-      ),
+      () => prepareImageForSend(source, reduceMediaSize: false),
       throwsA(
         isA<MediaProcessingException>().having(
           (e) => e.message,
@@ -158,38 +130,9 @@ void main() {
 
   test('a failed thumbnail does not block the send', () async {
     answerWith((max, quality) => max == 1080 ? jpegReply(1080, 810) : null);
-    final prepared = await prepareImageForSend(
-      source,
-      reduceMediaSize: false,
-      resizer: NativeImageResizer.forTest(),
-    );
+    final prepared = await prepareImageForSend(source, reduceMediaSize: false);
     expect(prepared.thumbnail, isNull);
     expect(prepared.file.width, 1080);
-  });
-
-  group('without native resizing', () {
-    final resizer = NativeImageResizer.forTest(
-      capabilities: capabilitiesLike(iosCapabilities, nativeImageResize: false),
-    );
-
-    setUp(() => answerWith((max, quality) => jpegReply(1080, 810)));
-
-    test('the photo is sent as picked, with no thumbnail', () async {
-      final picked = _jpeg(1600, 1200);
-      final prepared = await prepareImageForSend(
-        picked,
-        reduceMediaSize: false,
-        resizer: resizer,
-      );
-      expect(calls, isEmpty);
-      expect(prepared.file.bytes, picked);
-      expect(prepared.file.name, 'photo.jpg');
-      expect(prepared.file.mimeType, 'image/jpeg');
-      expect(prepared.file.width, 1600);
-      expect(prepared.file.height, 1200);
-      expect(prepared.file.blurhash, isNotNull);
-      expect(prepared.thumbnail, isNull);
-    });
   });
 
   test('a blurhash is made for a decodable image, none for garbage', () async {

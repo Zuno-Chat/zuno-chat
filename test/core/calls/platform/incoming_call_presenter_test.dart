@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:zuno/core/calls/notifications/call_notification_service.dart';
 import 'package:zuno/core/calls/notifications/ringing_call_store.dart';
 import 'package:zuno/core/calls/platform/incoming_call_presenter.dart';
@@ -68,10 +67,6 @@ void main() {
       'ios rings through CallKit': (
         iosCapabilities,
         CallKitIncomingCallPresenter,
-      ),
-      'without a native ring screen there is nothing to present with': (
-        capabilitiesLike(androidCapabilities, nativeIncomingRingUi: false),
-        NoopIncomingCallPresenter,
       ),
       'the full-screen permission no longer picks the presenter': (
         capabilitiesLike(androidCapabilities, fullScreenIntent: false),
@@ -555,30 +550,6 @@ void main() {
     await ring(const AndroidIncomingCallPresenter());
 
     expect(LocalNotifications.instance.stillHoldsDeclinePort(), isTrue);
-  });
-
-  group('the presenter for a platform with neither a ring screen nor '
-      'CallKit', () {
-    final presenter = incomingCallPresenterFor(
-      capabilitiesLike(androidCapabilities, nativeIncomingRingUi: false),
-    );
-
-    test(
-      'posts nothing, rings nothing, remembers nothing, reports no ring, and '
-      'tells its caller the ring could not be shown',
-      () async {
-        expect(await ring(presenter), RingOutcome.unavailable);
-        await pumpEventQueue();
-        notifications.active = [ringNotificationOnScreen()];
-
-        expect(await presenter.activeRing(), isNull);
-        await presenter.cancelIncoming();
-
-        expect(callStyle.calls, isEmpty);
-        expect(notifications.methods, isEmpty);
-        expect(await remembered(), isNull);
-      },
-    );
   });
 
   group('the CallKit presenter', () {

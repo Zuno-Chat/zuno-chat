@@ -24,6 +24,7 @@ import '../../../helpers/fake_http.dart';
 import '../../../helpers/fake_local_notifications.dart';
 import '../../../helpers/fake_matrix.dart';
 import '../../../helpers/hybrid_fake_async.dart';
+import '../../../helpers/noop_incoming_call_presenter.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

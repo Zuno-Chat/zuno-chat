@@ -1435,7 +1435,6 @@
   "settingsRecoveryCodeHint": "{count, plural, one{{count} woord, gescheiden door spaties} other{{count} woorden, gescheiden door spaties}}",
   "settingsRecoveryConfirmBody": "Typ het {first} en {second} woord uit je bewaarde kopie.",
   "settingsRecoveryConfirmTitle": "Controleer je bewaarde kopie",
-  "commonCopiedStays": "Gekopieerd. Het blijft op het klembord tot je iets anders kopieert.",
   "settingsRecoveryLooksRight": "Ziet er goed uit.",
   "settingsRecoveryMismatch": "Dat komt niet overeen. Controleer je bewaarde kopie.",
   "settingsRecoveryNotACode": "Dat bestand bevat geen herstelcode.",

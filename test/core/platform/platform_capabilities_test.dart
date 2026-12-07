@@ -10,8 +10,6 @@ import 'package:zuno/core/push/delivery/notification_delivery_mode.dart';
 import 'package:zuno/core/shortcuts/home_screen_shortcut.dart';
 import 'package:zuno/core/updates/update_source.dart';
 
-import '../../helpers/platform_capabilities.dart';
-
 class _Capability {
   final String name;
 
@@ -49,22 +47,10 @@ final _capabilities = <_Capability>[
     ios: false,
   ),
   _Capability(
-    'foregroundSyncService',
-    read: (c) => c.foregroundSyncService,
-    android: true,
-    ios: false,
-  ),
-  _Capability(
     'homeScreenShortcuts',
     read: (c) => c.homeScreenShortcuts,
     android: true,
     ios: false,
-  ),
-  _Capability(
-    'screenSecurity',
-    read: (c) => c.screenSecurity,
-    android: true,
-    ios: true,
   ),
   _Capability(
     'screenshotBlocking',
@@ -73,26 +59,8 @@ final _capabilities = <_Capability>[
     ios: false,
   ),
   _Capability(
-    'sensitiveClipboard',
-    read: (c) => c.sensitiveClipboard,
-    android: true,
-    ios: true,
-  ),
-  _Capability(
     'lockScreenCallUi',
     read: (c) => c.lockScreenCallUi,
-    android: true,
-    ios: false,
-  ),
-  _Capability(
-    'nativeCallAudio',
-    read: (c) => c.nativeCallAudio,
-    android: true,
-    ios: false,
-  ),
-  _Capability(
-    'callForegroundService',
-    read: (c) => c.callForegroundService,
     android: true,
     ios: false,
   ),
@@ -101,12 +69,6 @@ final _capabilities = <_Capability>[
     read: (c) => c.autostartSettings,
     android: true,
     ios: false,
-  ),
-  _Capability(
-    'headlessWakeLocks',
-    read: (c) => c.headlessWakeLocks,
-    android: true,
-    ios: true,
   ),
   _Capability(
     'notificationImages',
@@ -125,42 +87,6 @@ final _capabilities = <_Capability>[
     read: (c) => c.deviceSafetyChecks,
     android: true,
     ios: false,
-  ),
-  _Capability(
-    'inboundShare',
-    read: (c) => c.inboundShare,
-    android: true,
-    ios: true,
-  ),
-  _Capability(
-    'nativeSignOutWipe',
-    read: (c) => c.nativeSignOutWipe,
-    android: true,
-    ios: true,
-  ),
-  _Capability(
-    'nativeImageResize',
-    read: (c) => c.nativeImageResize,
-    android: true,
-    ios: true,
-  ),
-  _Capability(
-    'nativeVideoTools',
-    read: (c) => c.nativeVideoTools,
-    android: true,
-    ios: true,
-  ),
-  _Capability(
-    'uploadForegroundService',
-    read: (c) => c.uploadForegroundService,
-    android: true,
-    ios: true,
-  ),
-  _Capability(
-    'networkAvailabilityEvents',
-    read: (c) => c.networkAvailabilityEvents,
-    android: true,
-    ios: true,
   ),
   _Capability(
     'keyboardLearningOptOut',
@@ -199,18 +125,6 @@ final _capabilities = <_Capability>[
     ios: false,
   ),
   _Capability(
-    'nativeRoomOpens',
-    read: (c) => c.nativeRoomOpens,
-    android: true,
-    ios: true,
-  ),
-  _Capability(
-    'clientLease',
-    read: (c) => c.clientLease,
-    android: true,
-    ios: true,
-  ),
-  _Capability(
     'nativeRefreshLock',
     read: (c) => c.nativeRefreshLock,
     android: true,
@@ -225,6 +139,12 @@ final _capabilities = <_Capability>[
   _Capability(
     'notificationAvatars',
     read: (c) => c.notificationAvatars,
+    android: true,
+    ios: false,
+  ),
+  _Capability(
+    'conversationNotifications',
+    read: (c) => c.conversationNotifications,
     android: true,
     ios: false,
   ),
@@ -258,31 +178,7 @@ final _capabilities = <_Capability>[
     android: true,
     ios: false,
   ),
-  _Capability(
-    'apnsRegistration',
-    read: (c) => c.apnsRegistration,
-    android: false,
-    ios: true,
-  ),
-  _Capability(
-    'nativeIncomingRingUi',
-    read: (c) => c.nativeIncomingRingUi,
-    android: true,
-    ios: false,
-  ),
   _Capability('callKit', read: (c) => c.callKit, android: false, ios: true),
-  _Capability(
-    'pictureInPicture',
-    read: (c) => c.pictureInPicture,
-    android: true,
-    ios: true,
-  ),
-  _Capability(
-    'pushDiagnostics',
-    read: (c) => c.pushDiagnostics,
-    android: true,
-    ios: true,
-  ),
   _Capability('voipRing', read: (c) => c.voipRing, android: false, ios: true),
   _Capability(
     'nseNotifications',
@@ -309,6 +205,12 @@ final _capabilities = <_Capability>[
     ios: true,
   ),
   _Capability(
+    'systemBackButton',
+    read: (c) => c.systemBackButton,
+    android: true,
+    ios: false,
+  ),
+  _Capability(
     'externalPaymentLinks',
     read: (c) => c.externalPaymentLinks,
     android: true,
@@ -333,9 +235,9 @@ final _capabilities = <_Capability>[
     ios: true,
   ),
   _Capability(
-    'liveLocation',
-    read: (c) => c.liveLocation,
-    android: true,
+    'tonesNeedAudioSession',
+    read: (c) => c.tonesNeedAudioSession,
+    android: false,
     ios: true,
   ),
   _Capability(
@@ -372,18 +274,6 @@ final _capabilities = <_Capability>[
     android: {UpdateSource.play, UpdateSource.website},
     ios: {UpdateSource.appStore},
   ),
-  _Capability(
-    'incognitoKeyboard',
-    read: (c) => c.incognitoKeyboard,
-    android: true,
-    ios: true,
-  ),
-  _Capability(
-    'defaultDeliveryMode',
-    read: (c) => c.defaultDeliveryMode,
-    android: NotificationDeliveryMode.fcm,
-    ios: NotificationDeliveryMode.apns,
-  ),
 ];
 
 void main() {
@@ -403,28 +293,6 @@ void main() {
           reason: '${capability.name} on ios',
         );
       });
-    }
-  });
-
-  test('a platform that can neither stop keyboard learning nor block '
-      'keyboards offers no incognito keyboard', () {
-    expect(
-      capabilitiesLike(
-        androidCapabilities,
-        keyboardLearningOptOut: false,
-      ).incognitoKeyboard,
-      isFalse,
-    );
-  });
-
-  test('each platform offers its own default delivery mode', () {
-    for (final platform in AppPlatform.values) {
-      final capabilities = capabilitiesFor(platform);
-      expect(
-        capabilities.deliveryModes,
-        contains(capabilities.defaultDeliveryMode),
-        reason: '$platform',
-      );
     }
   });
 

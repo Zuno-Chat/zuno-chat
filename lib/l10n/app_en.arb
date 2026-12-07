@@ -5203,7 +5203,6 @@
     }
   },
   "settingsRecoveryConfirmTitle": "Check your saved copy",
-  "commonCopiedStays": "Copied. It stays on the clipboard until you copy something else.",
   "settingsRecoveryLooksRight": "Looks right.",
   "@settingsRecoveryLooksRight": {
     "description": "Check under the recovery code field: the code looks valid"

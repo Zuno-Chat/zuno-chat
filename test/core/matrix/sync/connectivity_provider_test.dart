@@ -9,11 +9,9 @@ import 'package:matrix/matrix.dart';
 import 'package:zuno/core/matrix/client/matrix_client_provider.dart';
 import 'package:zuno/core/matrix/sync/connection_monitor.dart';
 import 'package:zuno/core/matrix/sync/connectivity_provider.dart';
-import 'package:zuno/core/platform/platform_capabilities.dart';
 
 import '../../../helpers/fake_http.dart';
 import '../../../helpers/fake_matrix.dart';
-import '../../../helpers/platform_capabilities.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -169,44 +167,15 @@ void main() {
 
     tearDown(() => messenger.setMockStreamHandler(networkChannel, null));
 
-    for (final (platform, capabilities) in [
-      ('Android', androidCapabilities),
-      ('iOS', iosCapabilities),
-    ]) {
-      test('on $platform it forwards the native events', () async {
-        final container = ProviderContainer(
-          overrides: [
-            platformCapabilitiesProvider.overrideWithValue(capabilities),
-          ],
-        );
-        addTearDown(container.dispose);
-
-        expect(await container.read(networkAvailabilityProvider).toList(), [
-          false,
-          true,
-        ]);
-        expect(listens, 1);
-      });
-    }
-
-    test('without network events it stays empty and never listens', () async {
-      final container = ProviderContainer(
-        overrides: [
-          platformCapabilitiesProvider.overrideWithValue(
-            capabilitiesLike(
-              androidCapabilities,
-              networkAvailabilityEvents: false,
-            ),
-          ),
-        ],
-      );
+    test('forwards the native events', () async {
+      final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      expect(
-        await container.read(networkAvailabilityProvider).toList(),
-        isEmpty,
-      );
-      expect(listens, 0);
+      expect(await container.read(networkAvailabilityProvider).toList(), [
+        false,
+        true,
+      ]);
+      expect(listens, 1);
     });
   });
 

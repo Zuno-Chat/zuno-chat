@@ -13,7 +13,9 @@ import '../settings/app_preferences_provider.dart';
 const _channel = MethodChannel('zuno/conversations');
 
 final conversationShortcutsProvider = Provider<void>((ref) {
-  if (!ref.watch(platformCapabilitiesProvider).notificationAvatars) return;
+  if (!ref.watch(platformCapabilitiesProvider).conversationNotifications) {
+    return;
+  }
   if (ref.watch(notificationPreviewProvider) == NotificationPreview.nothing) {
     unawaited(_retainConversationShortcuts(const []));
     return;

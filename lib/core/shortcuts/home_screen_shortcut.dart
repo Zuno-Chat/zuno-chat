@@ -12,24 +12,16 @@ Stream<String> get onOpenRoomShortcut => _openRooms.stream;
 bool _hasShortcuts(PlatformCapabilities? capabilities) =>
     (capabilities ?? ambientCapabilities).homeScreenShortcuts;
 
-bool _opensRoomsFromNative(PlatformCapabilities? capabilities) =>
-    (capabilities ?? ambientCapabilities).nativeRoomOpens;
-
-// shortcut: iOS has no Home Screen quick actions (homeScreenShortcuts is pinning and stays false), add them under a new flag opened through nativeRoomOpens if the product wants them
-void initHomeScreenShortcutChannel({PlatformCapabilities? capabilities}) {
-  if (!_opensRoomsFromNative(capabilities)) return;
+// shortcut: iOS has no Home Screen quick actions (homeScreenShortcuts is pinning and stays false), add them under a new flag, opened through this channel, if the product wants them
+void initHomeScreenShortcutChannel() {
   _channel.setMethodCallHandler((call) async {
     if (call.method == 'openRoom') _openRooms.add(call.arguments as String);
     return null;
   });
 }
 
-Future<String?> takeLaunchRoomShortcut({
-  PlatformCapabilities? capabilities,
-}) async {
-  if (!_opensRoomsFromNative(capabilities)) return null;
-  return _channel.invokeMethod<String>('takeLaunchRoomId');
-}
+Future<String?> takeLaunchRoomShortcut() =>
+    _channel.invokeMethod<String>('takeLaunchRoomId');
 
 Future<bool> pinRoomShortcut({
   required String roomId,

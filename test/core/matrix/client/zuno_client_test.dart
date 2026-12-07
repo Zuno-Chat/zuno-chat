@@ -16,7 +16,6 @@ import '../../../helpers/fake_encryption.dart';
 import '../../../helpers/fake_http.dart';
 import '../../../helpers/fake_matrix.dart';
 import '../../../helpers/fake_sync_server.dart';
-import '../../../helpers/platform_capabilities.dart';
 
 class _BrokenSessionStore extends FakeDatabaseApi {
   bool cleared = false;
@@ -442,10 +441,8 @@ void main() {
 
     tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-    Future<ClientLease> backgroundLease() => ClientLeases(
-      capabilities: androidCapabilities,
-      channel: channel,
-    ).acquire(ClientLeaseKind.background);
+    Future<ClientLease> backgroundLease() =>
+        ClientLeases(channel: channel).acquire(ClientLeaseKind.background);
 
     test('is given back once the client is disposed', () async {
       final background = ZunoClient(

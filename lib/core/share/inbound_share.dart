@@ -8,7 +8,6 @@ import 'package:mime/mime.dart';
 import '../errors/caught_errors.dart';
 import '../files/file_system.dart';
 import '../navigation/held_broadcast.dart';
-import '../platform/platform_capabilities.dart';
 
 const _channel = MethodChannel('zuno/share');
 
@@ -92,11 +91,7 @@ Future<({List<XFile> media, List<XFile> others})> partitionSharedFiles(
   return (media: media, others: others);
 }
 
-bool _receivesShares(PlatformCapabilities? capabilities) =>
-    (capabilities ?? ambientCapabilities).inboundShare;
-
-void initInboundShareChannel({PlatformCapabilities? capabilities}) {
-  if (!_receivesShares(capabilities)) return;
+void initInboundShareChannel() {
   _channel.setMethodCallHandler((call) async {
     if (call.method == 'share') {
       final share = InboundShare.fromChannel(call.arguments);
@@ -106,20 +101,12 @@ void initInboundShareChannel({PlatformCapabilities? capabilities}) {
   });
 }
 
-Future<InboundShare?> takeLaunchShare({
-  PlatformCapabilities? capabilities,
-}) async {
-  if (!_receivesShares(capabilities)) return null;
-  return InboundShare.fromChannel(
-    await _channel.invokeMethod<Object?>('takeLaunchShare'),
-  );
-}
+Future<InboundShare?> takeLaunchShare() async => InboundShare.fromChannel(
+  await _channel.invokeMethod<Object?>('takeLaunchShare'),
+);
 
-Future<List<XFile>> copySharedFilesToCache(
-  List<SharedFile> files, {
-  PlatformCapabilities? capabilities,
-}) async {
-  if (files.isEmpty || !_receivesShares(capabilities)) return const [];
+Future<List<XFile>> copySharedFilesToCache(List<SharedFile> files) async {
+  if (files.isEmpty) return const [];
   final List<String?>? paths;
   try {
     paths = await _channel.invokeListMethod<String?>('copyToCache', {

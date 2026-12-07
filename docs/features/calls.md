@@ -46,7 +46,8 @@ flowchart LR
 
 **Platform seams** (`lib/core/calls/platform/`). Whatever the OS shows or
 plays for a call goes through one of six interfaces, each built by a
-`*For(capabilities)` factory that checks `callKit` first
+`*For(capabilities)` factory that picks its iOS or Android half on
+`callKit`, except `PushRingBridge`, which picks on `voipRing`
 (`app-foundation.md`).
 
 | Seam | Android | iOS |
@@ -677,7 +678,7 @@ as Android 16 already does, so the activity is not torn down mid-call.
 Native `CallAudio` owns Android call audio, and `MainActivity` turns off
 flutter_webrtc's AudioSwitch session management, so focus, mode and route
 have one owner that is ready before the microphone opens. Dart drives it
-over `zuno/calls` (`nativeCallAudio`); starting it returns the current
+over `zuno/calls`; starting it returns the current
 state, so a headset already connected at start is seen. iOS leaves the
 session to CallKit.
 

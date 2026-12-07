@@ -16,9 +16,9 @@ abstract interface class OngoingCallPresenter {
 
 OngoingCallPresenter ongoingCallPresenterFor(
   PlatformCapabilities capabilities,
-) => capabilities.callForegroundService
-    ? const AndroidOngoingCallPresenter()
-    : const NoopOngoingCallPresenter();
+) => capabilities.callKit
+    ? const NoopOngoingCallPresenter()
+    : const AndroidOngoingCallPresenter();
 
 final ongoingCallPresenterProvider = Provider<OngoingCallPresenter>(
   (ref) => ongoingCallPresenterFor(ref.watch(platformCapabilitiesProvider)),

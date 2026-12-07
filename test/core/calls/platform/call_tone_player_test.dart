@@ -167,40 +167,24 @@ void main() {
       );
     });
 
-    test('a platform without native call audio or CallKit gets none, and '
-        'asks native for nothing', () async {
-      final native = installFakeCallsChannel();
-      final none = callTonePlayerFor(
-        capabilitiesLike(androidCapabilities, nativeCallAudio: false),
-      );
-
-      await none.start(CallTone.ringback);
-      await none.start(CallTone.waiting);
-      await none.stop(CallTone.ringback);
-      await none.prepareJoinCue();
-      await none.playJoinCue();
-
-      expect(none, isA<NoopCallTonePlayer>());
-      expect(native.calls, isEmpty);
-    });
-
     test('the provider follows the platform capabilities', () {
       final android = ProviderContainer();
       addTearDown(android.dispose);
-      final none = ProviderContainer(
+      final ios = ProviderContainer(
         overrides: [
-          platformCapabilitiesProvider.overrideWithValue(
-            capabilitiesLike(androidCapabilities, nativeCallAudio: false),
-          ),
+          platformCapabilitiesProvider.overrideWithValue(iosCapabilities),
         ],
       );
-      addTearDown(none.dispose);
+      addTearDown(ios.dispose);
 
       expect(
         android.read(callTonePlayerProvider),
         same(NativeCallTonePlayer.callAudio),
       );
-      expect(none.read(callTonePlayerProvider), isA<NoopCallTonePlayer>());
+      expect(
+        ios.read(callTonePlayerProvider),
+        same(NativeCallTonePlayer.callKit),
+      );
     });
   });
 

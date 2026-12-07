@@ -305,22 +305,21 @@ class _NotificationsSettingsPageState
               ),
             ),
           ),
-          if (capabilities.pushDiagnostics)
-            CardGroup(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.fact_check_outlined),
-                  title: Text(l10n.diagnosticsTitle),
-                  subtitle: Text(l10n.notificationsDiagnosticsHint),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const PushDiagnosticsPage(),
-                    ),
+          CardGroup(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.fact_check_outlined),
+                title: Text(l10n.diagnosticsTitle),
+                subtitle: Text(l10n.notificationsDiagnosticsHint),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const PushDiagnosticsPage(),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
         ],
       ),
     );

@@ -1435,7 +1435,6 @@
   "settingsRecoveryCodeHint": "{count, plural, one{{count} palabra, separada por espacios} other{{count} palabras, separadas por espacios}}",
   "settingsRecoveryConfirmBody": "Escribe la {first} y la {second} palabra de tu copia guardada.",
   "settingsRecoveryConfirmTitle": "Comprueba tu copia guardada",
-  "commonCopiedStays": "Copiado. Se queda en el portapapeles hasta que copies otra cosa.",
   "settingsRecoveryLooksRight": "Parece correcto.",
   "settingsRecoveryMismatch": "No coincide. Comprueba tu copia guardada.",
   "settingsRecoveryNotACode": "Ese archivo no contiene un código de recuperación.",
