@@ -96,7 +96,7 @@ dependencies:
   # so the on-disk filenames carry no metadata.
   crypto: ^3.0.8
   blurhash_dart: ^1.2.1
-  flutter_map: ^8.3.2
+  flutter_map: ^8.4.0
   latlong2: ^0.10.1
   geolocator: ^14.1.2
   sentry_flutter: ^10.7.0
