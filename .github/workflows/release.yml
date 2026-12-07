@@ -150,7 +150,7 @@ jobs:
           channel: stable
           flutter-version: 3.47.5
           cache: true
-      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f
+      - uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38
         with:
           bundler-cache: true
       - env:
@@ -248,7 +248,7 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90
         with:
           xcode-version: '27.0'
-      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f
+      - uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38
         with:
           bundler-cache: true
       - uses: actions/download-artifact@v8
@@ -275,7 +275,7 @@ jobs:
     environment: release
     steps:
       - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f
+      - uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38
         with:
           bundler-cache: true
       - uses: actions/download-artifact@v8
