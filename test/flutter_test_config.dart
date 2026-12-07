@@ -15,6 +15,7 @@ import 'package:zuno/core/calls/show_over_lockscreen.dart';
 import 'package:zuno/core/emoji/emoji_catalog_provider.dart';
 import 'package:zuno/core/files/file_system.dart';
 import 'package:zuno/core/l10n/app_locale.dart';
+import 'package:zuno/core/matrix/media/media_size.dart';
 import 'package:zuno/core/network/app_http_client.dart';
 import 'package:zuno/core/notifications/messages/notification_sound_player.dart';
 import 'package:zuno/core/notifications/messages/notification_thread_store.dart';
@@ -104,6 +105,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   tearDown(AppLocale.instance.forgetForTest);
   tearDown(NotificationSoundPlayer.instance.forgetForTest);
   tearDown(() => RingingCall.instance.callId = null);
+  tearDown(forgetDecodedShapes);
 
   await testMain();
 }

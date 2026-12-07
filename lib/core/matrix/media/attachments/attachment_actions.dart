@@ -63,29 +63,27 @@ String _handedOverName(Event event) {
 
 bool canUseAttachment(Event event) => event.status.isSent;
 
-Future<Uint8List> _download(Event event, {bool thumbnail = false}) async {
-  if (!thumbnail && !canUseAttachment(event)) {
-    throw FileNoLongerInCacheException();
-  }
-  return (await event.downloadAndDecryptAttachment(getThumbnail: thumbnail))
-      .bytes;
+String _sentKey(Event event) {
+  if (!canUseAttachment(event)) throw FileNoLongerInCacheException();
+  return attachmentCacheKey(event, thumbnail: false);
 }
 
-Future<File> cachedAttachmentFile(Event event) => fetchCachedAttachmentFile(
-  attachmentCacheKey(event, thumbnail: false),
-  () => _download(event),
-);
+Future<Uint8List> _download(Event event, {bool thumbnail = false}) async =>
+    (await event.downloadAndDecryptAttachment(getThumbnail: thumbnail)).bytes;
+
+Future<File> cachedAttachmentFile(Event event) async =>
+    fetchCachedAttachmentFile(_sentKey(event), () => _download(event));
 
 Future<Uint8List> cachedAttachmentBytes(
   Event event, {
   bool thumbnail = false,
-}) => fetchCachedAttachment(
-  attachmentCacheKey(event, thumbnail: thumbnail),
+}) async => fetchCachedAttachment(
+  thumbnail ? attachmentCacheKey(event, thumbnail: true) : _sentKey(event),
   () => _download(event, thumbnail: thumbnail),
 );
 
 Future<String> _handOver(Event event) async => (await fetchAttachmentHandover(
-  attachmentCacheKey(event, thumbnail: false),
+  _sentKey(event),
   _handedOverName(event),
   () => _download(event),
 )).path;

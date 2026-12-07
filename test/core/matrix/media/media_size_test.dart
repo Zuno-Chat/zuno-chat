@@ -34,4 +34,32 @@ void main() {
     expect(mediaSize(0, 720), isNull);
     expect(mediaSize(1280, null), isNull);
   });
+
+  group('mediaShape', () {
+    test('is the width over the height its info gives', () {
+      expect(withInfo({'w': 1280, 'h': 720}).mediaShape, 1280 / 720);
+    });
+
+    test('without a size, is unknown until its picture decodes, then '
+        'announces it', () {
+      final event = withInfo({});
+      var announced = 0;
+      learnedMediaShapes.addListener(() => announced++);
+
+      expect(event.mediaShape, isNull);
+
+      rememberDecodedShape(event, 300, 100);
+
+      expect(event.mediaShape, 3);
+      expect(announced, 1);
+    });
+
+    test('a decoded picture never overrides the size its info gives', () {
+      final event = withInfo({'w': 1280, 'h': 720});
+
+      rememberDecodedShape(event, 300, 100);
+
+      expect(event.mediaShape, 1280 / 720);
+    });
+  });
 }

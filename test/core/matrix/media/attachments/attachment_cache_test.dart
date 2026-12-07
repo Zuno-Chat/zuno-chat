@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 
 import 'package:zuno/core/files/file_system.dart';
 import 'package:zuno/core/matrix/media/attachments/attachment_cache.dart';
+import 'package:zuno/core/matrix/media/media_size.dart';
 
 import '../../../../helpers/caught_reports.dart';
 import '../../../../helpers/fake_attachments.dart';
@@ -230,7 +231,7 @@ void main() {
 
   test('the key tells a thumbnail from the full attachment', () {
     final server = installAttachmentServer();
-    final event = server.attachment(eventId: r'$e1');
+    final event = server.attachment(eventId: r'$e1', thumbnailId: 'e1-thumb');
 
     expect(attachmentCacheKey(event, thumbnail: true), r'$e1:thumb');
     expect(attachmentCacheKey(event, thumbnail: false), r'$e1:full');
@@ -834,6 +835,15 @@ void main() {
       forgetAccountAttachments();
 
       expect(AttachmentCache.instance.get('k'), isNull);
+    });
+
+    test('it forgets the shapes its pictures taught', () {
+      final event = installAttachmentServer().attachment();
+      rememberDecodedShape(event, 300, 100);
+
+      forgetAccountAttachments();
+
+      expect(event.mediaShape, isNull);
     });
 
     test('what is fetched afterwards is kept as usual', () async {

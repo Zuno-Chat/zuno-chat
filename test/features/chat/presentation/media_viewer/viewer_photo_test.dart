@@ -6,6 +6,8 @@ import 'package:matrix/matrix.dart';
 import 'package:zuno/core/l10n/l10n.dart';
 import 'package:zuno/core/matrix/media/attachments/attachment_cache.dart';
 import 'package:zuno/core/matrix/media/attachments/blurhash_image.dart';
+import 'package:zuno/core/matrix/media/attachments/cover_image.dart';
+import 'package:zuno/core/matrix/media/media_size.dart';
 import 'package:zuno/core/ui/media_loading.dart';
 import 'package:zuno/core/ui/zuno_theme.dart';
 import 'package:zuno/features/chat/presentation/media_viewer/media_hero.dart';
@@ -34,7 +36,10 @@ void main() {
   final photoImage = find.descendant(
     of: find.byType(ViewerPhoto),
     matching: find.byWidgetPredicate(
-      (widget) => widget is Image && widget.image is! BlurhashImage,
+      (widget) =>
+          widget is Image &&
+          widget.image is! BlurhashImage &&
+          widget.image is! CoverDecode,
     ),
   );
 
@@ -58,6 +63,30 @@ void main() {
     expect(photoImage, findsOneWidget);
     expect(tester.widget<Image>(photoImage).fit, BoxFit.contain);
     expect(tester.getSize(photoImage), const Size(800, 600));
+  });
+
+  testWidgets('a photo whose event gives no size takes the shape its '
+      'picture taught', (tester) async {
+    final event = server.attachment(eventId: r'$wide');
+    rememberDecodedShape(event, 300, 100);
+
+    await pumpPhoto(tester, event);
+
+    expect(tester.getSize(photoImage), Size(800, 800 / 3));
+  });
+
+  testWidgets('a shape learned while the photo shows reframes it, keeping '
+      'the photo', (tester) async {
+    final event = server.attachment(eventId: r'$wide');
+    await pumpPhoto(tester, event);
+    final shown = tester.element(photoImage);
+    expect(tester.getSize(photoImage), const Size(800, 600));
+
+    rememberDecodedShape(event, 300, 100);
+    await tester.pump();
+
+    expect(tester.getSize(photoImage), Size(800, 800 / 3));
+    expect(tester.element(photoImage), same(shown));
   });
 
   testWidgets('decodes the photo no larger than the screen until zoomed', (
@@ -115,19 +144,23 @@ void main() {
     expect(shownImage(tester), isNot(isA<ResizeImage>()));
   });
 
-  testWidgets('while it loads, its blurhash shows under a spinner', (
-    tester,
-  ) async {
+  testWidgets('while it loads, the thumbnail the chat shows stands in under '
+      'a spinner, with its blurhash until it decodes', (tester) async {
     server.holdDownloads();
     addTearDown(server.releaseDownloads);
 
     await pumpPhoto(
       tester,
-      server.attachment(eventId: r'$loading', info: photoWithBlurhash),
+      server.attachment(
+        eventId: r'$loading',
+        thumbnailId: 'loading-thumb',
+        info: photoWithBlurhash,
+      ),
     );
 
     await tester.pump(const Duration(seconds: 1));
 
+    expectThumbnailsShownAt(tester, [800]);
     expect(blurhashStandIn, findsOneWidget);
     expect(find.byType(MediaSpinner), findsOneWidget);
   });

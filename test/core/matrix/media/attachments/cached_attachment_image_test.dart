@@ -2,12 +2,14 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:matrix/matrix.dart';
 
 import 'package:zuno/core/l10n/l10n.dart';
 import 'package:zuno/core/matrix/media/attachments/attachment_cache.dart';
 import 'package:zuno/core/matrix/media/attachments/blurhash_image.dart';
 import 'package:zuno/core/matrix/media/attachments/cached_attachment_image.dart';
+import 'package:zuno/core/matrix/media/media_size.dart';
 import 'package:zuno/core/ui/zuno_motion.dart';
 
 import '../../../../helpers/fake_attachments.dart';
@@ -406,6 +408,53 @@ void main() {
       await pumpUntilDownloaded(tester);
 
       expect(server.downloads.single.path, endsWith('/attachment'));
+    });
+  });
+
+  group('a picture whose event gives no size', () {
+    setUp(
+      () => server.served = Uint8List.fromList(
+        img.encodePng(img.Image(width: 300, height: 100)),
+      ),
+    );
+
+    testWidgets('teaches its shape once decoded', (tester) async {
+      final event = server.attachment();
+
+      await pumpImage(tester, event, thumbnail: true);
+      expect(event.mediaShape, isNull);
+      await pumpUntilShown(tester);
+
+      expect(event.mediaShape, 3);
+    });
+
+    testWidgets('teaches it through a resized decode too', (tester) async {
+      final event = server.attachment();
+
+      await pumpImage(
+        tester,
+        event,
+        image: (context, attachment) => ResizeImage(
+          attachment,
+          width: 90,
+          height: 90,
+          policy: ResizeImagePolicy.fit,
+        ),
+      );
+      await pumpUntilShown(tester);
+
+      expect(event.mediaShape, 3);
+    });
+
+    testWidgets('teaches nothing when it never downloads', (tester) async {
+      final event = server.attachment();
+      server.goneFromServer(event);
+
+      await pumpImage(tester, event);
+      await pumpUntilDownloaded(tester);
+      await tester.pump();
+
+      expect(event.mediaShape, isNull);
     });
   });
 }

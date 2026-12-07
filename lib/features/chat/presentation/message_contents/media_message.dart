@@ -24,11 +24,8 @@ const _tallestMediaRatio = 9 / 16;
 
 const _widestMediaRatio = 16 / 9;
 
-double? mediaAspectRatio(int? width, int? height) {
-  final size = mediaSize(width, height);
-  if (size == null) return null;
-  return (size.$1 / size.$2).clamp(_tallestMediaRatio, _widestMediaRatio);
-}
+double? mediaAspectRatio(int? width, int? height) =>
+    mediaRatio(width, height)?.clamp(_tallestMediaRatio, _widestMediaRatio);
 
 Widget? pendingPreview(PendingAttachmentSend? pending, {double? shownAt}) {
   if (pending?.previewBytes case final bytes?) {
