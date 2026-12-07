@@ -243,20 +243,6 @@ void main() {
       expect(prefs.getBool(signedInMarkerKey), isTrue);
     });
 
-    test('without a native wipe, signing out still stops delivery and never '
-        'calls native', () async {
-      await prefs.setBool(signedInMarkerKey, true);
-
-      await providedWipe(
-        capabilities: capabilitiesLike(
-          iosCapabilities,
-          nativeSignOutWipe: false,
-        ),
-      ).onLoginState(false, stopDelivery: stopDelivery);
-
-      expect(calls, ['stop']);
-    });
-
     group('where the wipe leaves the app running', () {
       final keepsProcess = iosCapabilities;
 

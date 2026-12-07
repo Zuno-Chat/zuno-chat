@@ -152,7 +152,7 @@ class NotificationDeliveryModeNotifier
         .getString(_notificationDeliveryModeKey);
     return switch (NotificationDeliveryMode.values.asNameMap()[stored]) {
       final mode? when capabilities.deliveryModes.contains(mode) => mode,
-      _ => capabilities.defaultDeliveryMode,
+      _ => capabilities.deliveryModes.first,
     };
   }
 

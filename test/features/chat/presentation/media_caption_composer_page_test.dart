@@ -244,6 +244,28 @@ void main() {
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
   });
 
+  testWidgets('a preview that ended plays again from a fresh player', (
+    tester,
+  ) async {
+    await open(tester, [clip('clip.mp4')]);
+    await tester.tap(find.byType(VideoPlayer));
+    await tester.pump();
+    player.finish();
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+
+    await tester.tap(find.byType(VideoPlayer));
+    await tester.pumpAndSettle();
+
+    expect(player.opened, hasLength(2));
+    expect(find.byIcon(Icons.play_arrow), findsNothing);
+    await pumpUntil(
+      tester,
+      () => player.calls.contains('dispose'),
+      reason: 'the ended player to be let go',
+    );
+  });
+
   testWidgets('the preview leaves audio focus to the app', (tester) async {
     await open(tester, [clip('clip.mp4')]);
 

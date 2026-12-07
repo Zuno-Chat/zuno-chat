@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/matrix.dart';
 
 import '../../errors/caught_errors.dart';
-import '../../platform/platform_capabilities.dart';
 import '../client/matrix_client_provider.dart';
 import 'connection_monitor.dart';
 
@@ -39,12 +38,9 @@ Future<bool> isHomeserverReachable(Client client) async {
   }
 }
 
-final networkAvailabilityProvider = Provider<Stream<bool>>((ref) {
-  if (!ref.watch(platformCapabilitiesProvider).networkAvailabilityEvents) {
-    return const Stream.empty();
-  }
-  return _networkChannel.receiveBroadcastStream().cast<bool>();
-});
+final networkAvailabilityProvider = Provider<Stream<bool>>(
+  (ref) => _networkChannel.receiveBroadcastStream().cast<bool>(),
+);
 
 final connectionStatusProvider = StreamProvider<ConnectionStatus>((ref) {
   final client = ref.watch(matrixClientProvider);

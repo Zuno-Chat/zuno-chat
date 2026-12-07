@@ -11,7 +11,6 @@ import 'package:zuno/core/notifications/actions/message_notification_action.dart
 
 import '../../../helpers/fake_http.dart';
 import '../../../helpers/fake_matrix.dart';
-import '../../../helpers/platform_capabilities.dart';
 
 void main() {
   group('messageNotificationActionFrom', () {
@@ -455,26 +454,6 @@ void main() {
       expect(sends, hasLength(2));
       expect(sends.first, sends.last);
     });
-
-    test(
-      'on a platform without wake locks the action runs with no lock',
-      () async {
-        await runHeadlessMessageAction(
-          markRead,
-          clientBuilder: () async => clientWithRoom(),
-          wakeLock: HeadlessWakeLock(
-            capabilities: capabilitiesLike(
-              androidCapabilities,
-              headlessWakeLocks: false,
-            ),
-          ),
-          retryDelays: const [],
-        );
-
-        expect(lockCalls, ['request']);
-        expect(requests.single, contains('read_markers'));
-      },
-    );
   });
 
   group('handing an action to the running app', () {

@@ -158,21 +158,4 @@ void main() {
     expect(service.protect, returnsNormally);
     expect(service.allowAccessibilityServices, returnsNormally);
   });
-
-  test('a platform without screen security never calls native', () async {
-    final service = ScreenSecurityService(
-      capabilities: capabilitiesLike(
-        androidCapabilities,
-        screenSecurity: false,
-        overlayHiding: false,
-        accessibilitySensitivity: false,
-      ),
-    );
-
-    await service.start(preventScreenshots: true);
-    service.protect()();
-    service.allowAccessibilityServices()();
-
-    expect(native.calls, isEmpty);
-  });
 }

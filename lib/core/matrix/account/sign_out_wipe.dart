@@ -23,8 +23,6 @@ Future<void> _wipeAppData([Map<String, Object?>? arguments]) async {
   }
 }
 
-Future<void> _keepAppData() async {}
-
 final signOutWipeProvider = NotifierProvider<SignOutWipe, bool>(
   SignOutWipe.new,
 );
@@ -99,9 +97,9 @@ Future<void> Function() _wipeKeepingProcess(
 };
 
 final appDataWipeProvider = Provider<Future<void> Function()>((ref) {
-  final capabilities = ref.watch(platformCapabilitiesProvider);
-  if (!capabilities.nativeSignOutWipe) return _keepAppData;
-  if (!capabilities.signOutWipeKeepsProcess) return _wipeAppData;
+  if (!ref.watch(platformCapabilitiesProvider).signOutWipeKeepsProcess) {
+    return _wipeAppData;
+  }
   return _wipeKeepingProcess(
     ref.watch(databaseVacuumProvider),
     ref.watch(liveDatabasePathProvider),

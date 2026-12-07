@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 
 import '../../async/elapsed.dart';
 import '../../errors/caught_errors.dart';
-import '../../platform/platform_capabilities.dart';
 
 enum ClientLeaseKind { app, background }
 
@@ -44,22 +43,15 @@ class _Turn {
 }
 
 class ClientLeases {
-  ClientLeases({
-    PlatformCapabilities? capabilities,
-    this.channel = const MethodChannel('zuno/client_lease'),
-  }) : _injectedCapabilities = capabilities;
+  ClientLeases({this.channel = const MethodChannel('zuno/client_lease')});
 
   static final instance = ClientLeases();
 
-  final PlatformCapabilities? _injectedCapabilities;
   final MethodChannel channel;
   final _yields = StreamController<void>.broadcast();
   final _waiting = Queue<_Turn>();
   bool _turnTaken = false;
   bool _answering = false;
-
-  PlatformCapabilities get _capabilities =>
-      _injectedCapabilities ?? ambientCapabilities;
 
   Stream<void> get yieldRequests => _yields.stream;
 
@@ -67,7 +59,6 @@ class ClientLeases {
     final patience =
         wait ??
         (kind == ClientLeaseKind.app ? appLeaseWait : backgroundLeaseWait);
-    if (!_capabilities.clientLease) return ClientLease._(null, _nothing);
     _answerYields();
     if (kind == ClientLeaseKind.app) {
       final (:token, denied: _) = await _ask(kind, patience);
@@ -166,5 +157,3 @@ typedef _Answer = ({String? token, bool denied});
 
 const _Answer _unchecked = (token: null, denied: false);
 const _Answer _unanswered = (token: null, denied: true);
-
-Future<void> _nothing() async {}

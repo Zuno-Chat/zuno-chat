@@ -6,7 +6,6 @@ import 'package:zuno/core/platform/platform_capabilities.dart';
 import 'package:zuno/core/shortcuts/home_screen_shortcut.dart';
 
 import '../../helpers/native_method_calls.dart';
-import '../../helpers/platform_capabilities.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -84,16 +83,13 @@ void main() {
 
     test('the launch room is the one whose notification started the '
         'app', () async {
-      expect(
-        await takeLaunchRoomShortcut(capabilities: ios),
-        '!pushed:example.org',
-      );
+      expect(await takeLaunchRoomShortcut(), '!pushed:example.org');
       expect(calls, ['takeLaunchRoomId']);
     });
 
     test('a tap while running opens its room', () async {
       channel.setMethodCallHandler(null);
-      initHomeScreenShortcutChannel(capabilities: ios);
+      initHomeScreenShortcutChannel();
       final opened = onOpenRoomShortcut.first;
 
       await callFromNative(channel, 'openRoom', '!pushed:example.org');
@@ -110,56 +106,6 @@ void main() {
 
       expect(pinned, isFalse);
       expect(calls, isEmpty);
-    });
-  });
-
-  group('on a platform whose native side opens no rooms', () {
-    final neither = capabilitiesLike(iosCapabilities, nativeRoomOpens: false);
-    late List<String> calls;
-
-    setUp(() {
-      calls = [];
-      messenger.setMockMethodCallHandler(channel, (call) async {
-        calls.add(call.method);
-        return call.method == 'pinShortcut' ? true : '!room:example.org';
-      });
-    });
-
-    test('there is never a launch room', () async {
-      expect(await takeLaunchRoomShortcut(capabilities: neither), isNull);
-      expect(calls, isEmpty);
-    });
-
-    test('pinning reports not added and never calls native', () async {
-      final pinned = await pinRoomShortcut(
-        roomId: '!abc:example.org',
-        label: 'Alice',
-        capabilities: neither,
-      );
-
-      expect(pinned, isFalse);
-      expect(calls, isEmpty);
-    });
-
-    test('no handler is registered for opened rooms', () async {
-      channel.setMethodCallHandler(null);
-      initHomeScreenShortcutChannel(capabilities: neither);
-
-      var replied = false;
-      ByteData? reply;
-      await messenger.handlePlatformMessage(
-        channel.name,
-        channel.codec.encodeMethodCall(
-          const MethodCall('openRoom', '!live:example.org'),
-        ),
-        (data) {
-          replied = true;
-          reply = data;
-        },
-      );
-
-      expect(replied, isTrue);
-      expect(reply, isNull);
     });
   });
 }

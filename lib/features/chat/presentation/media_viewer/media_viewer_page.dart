@@ -252,7 +252,7 @@ class _MediaViewerPageState extends ConsumerState<MediaViewerPage>
   void _play(Event event) {
     final playback = _playbacks.putIfAbsent(
       event.eventId,
-      () => VideoPlayback(
+      () => VideoPlayback.event(
         event,
         muted: _muted,
         audio: ref.read(mediaAudioSessionProvider),

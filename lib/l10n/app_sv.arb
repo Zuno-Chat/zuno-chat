@@ -1435,7 +1435,6 @@
   "settingsRecoveryCodeHint": "{count, plural, other{{count} ord med mellanslag emellan}}",
   "settingsRecoveryConfirmBody": "Skriv det {first} och {second} ordet från din sparade kopia.",
   "settingsRecoveryConfirmTitle": "Kontrollera din sparade kopia",
-  "commonCopiedStays": "Kopierat. Koden ligger kvar i urklipp tills du kopierar något annat.",
   "settingsRecoveryLooksRight": "Ser rätt ut.",
   "settingsRecoveryMismatch": "Det stämmer inte. Kontrollera din sparade kopia.",
   "settingsRecoveryNotACode": "Filen innehåller ingen återställningskod.",

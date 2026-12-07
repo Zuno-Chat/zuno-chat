@@ -39,30 +39,18 @@ class ScreenSecurityService {
 
   VoidCallback allowAccessibilityServices() => _signInScreens.take();
 
-  Future<void> _applyScreenshots() => _send(
-    'setPreventScreenshots',
-    enabled: _preferred || _secretScreens.any,
-    supported: _capabilities.screenSecurity,
-  );
+  Future<void> _applyScreenshots() =>
+      _send('setPreventScreenshots', enabled: _preferred || _secretScreens.any);
 
-  Future<void> _applyOverlays() => _send(
-    'setHideOverlays',
-    enabled: _secretScreens.any,
-    supported: _capabilities.overlayHiding,
-  );
+  Future<void> _applyOverlays() => _capabilities.overlayHiding
+      ? _send('setHideOverlays', enabled: _secretScreens.any)
+      : Future.value();
 
-  Future<void> _applyAccessibility() => _send(
-    'setAccessibilitySensitive',
-    enabled: !_signInScreens.any,
-    supported: _capabilities.accessibilitySensitivity,
-  );
+  Future<void> _applyAccessibility() => _capabilities.accessibilitySensitivity
+      ? _send('setAccessibilitySensitive', enabled: !_signInScreens.any)
+      : Future.value();
 
-  Future<void> _send(
-    String method, {
-    required bool enabled,
-    required bool supported,
-  }) async {
-    if (!supported) return;
+  Future<void> _send(String method, {required bool enabled}) async {
     try {
       await privacyChannel.invokeMethod(method, {'enabled': enabled});
     } on MissingPluginException catch (e, s) {

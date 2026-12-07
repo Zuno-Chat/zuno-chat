@@ -1436,7 +1436,6 @@
   "settingsRecoveryCodeHint": "{count, plural, one{{count} palavra, separada por espaços} other{{count} palavras, separadas por espaços}}",
   "settingsRecoveryConfirmBody": "Digite a {first} e a {second} palavras da sua cópia salva.",
   "settingsRecoveryConfirmTitle": "Confira sua cópia salva",
-  "commonCopiedStays": "Copiado. Fica na área de transferência até você copiar outra coisa.",
   "settingsRecoveryLooksRight": "Parece correto.",
   "settingsRecoveryMismatch": "Não combina. Confira sua cópia salva.",
   "settingsRecoveryNotACode": "Esse arquivo não contém um código de recuperação.",

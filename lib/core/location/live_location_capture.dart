@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../errors/best_effort.dart';
 import '../errors/caught_errors.dart';
-import '../platform/platform_capabilities.dart';
 import 'geo_uri.dart';
 import 'live_location_policy.dart';
 import 'live_location_protocol.dart';
@@ -95,25 +94,22 @@ abstract interface class LiveLocationCapture {
 }
 
 class ChannelLiveLocationCapture implements LiveLocationCapture {
-  ChannelLiveLocationCapture({required PlatformCapabilities capabilities})
-    : _enabled = capabilities.liveLocation {
-    if (_enabled) _methods.setMethodCallHandler(_onNativeCall);
+  ChannelLiveLocationCapture() {
+    _methods.setMethodCallHandler(_onNativeCall);
   }
 
-  final bool _enabled;
   final _stopRequests = StreamController<void>.broadcast();
 
   @override
-  late final Stream<LiveCaptureEvent> events = _enabled
-      ? _fixes.receiveBroadcastStream().transform(_captureEvents)
-      : const Stream.empty();
+  late final Stream<LiveCaptureEvent> events = _fixes
+      .receiveBroadcastStream()
+      .transform(_captureEvents);
 
   @override
   Stream<void> get stopRequests => _stopRequests.stream;
 
   @override
   Future<void> start(LiveLocationMode mode, LiveLocationNotice notice) async {
-    if (!_enabled) throw const LiveCaptureUnavailable();
     try {
       await _methods.invokeMethod('start', {
         'mode': mode.name,
@@ -145,17 +141,15 @@ class ChannelLiveLocationCapture implements LiveLocationCapture {
   Future<void> stop() => _call('stop', null);
 
   void dispose() {
-    if (_enabled) _methods.setMethodCallHandler(null);
+    _methods.setMethodCallHandler(null);
     unawaited(_stopRequests.close());
   }
 
-  Future<void> _call(String method, Map<String, Object?>? arguments) async {
-    if (!_enabled) return;
-    await runBestEffort(
-      () => _methods.invokeMethod(method, arguments),
-      label: 'live location $method',
-    );
-  }
+  Future<void> _call(String method, Map<String, Object?>? arguments) =>
+      runBestEffort(
+        () => _methods.invokeMethod(method, arguments),
+        label: 'live location $method',
+      );
 
   Future<void> _onNativeCall(MethodCall call) async {
     if (call.method == 'stopRequested') _stopRequests.add(null);
@@ -218,9 +212,7 @@ LiveCaptureEvent? _eventFrom(Object? raw) {
 }
 
 final liveLocationCaptureProvider = Provider<LiveLocationCapture>((ref) {
-  final capture = ChannelLiveLocationCapture(
-    capabilities: ref.watch(platformCapabilitiesProvider),
-  );
+  final capture = ChannelLiveLocationCapture();
   ref.onDispose(capture.dispose);
   return capture;
 });

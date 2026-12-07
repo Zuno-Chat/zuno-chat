@@ -10,7 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zuno/core/matrix/events/forwarded_message.dart';
 import 'package:zuno/core/matrix/media/attachments/attachment_cache.dart';
 import 'package:zuno/core/matrix/media/media_gallery_group.dart';
-import 'package:zuno/core/platform/platform_capabilities.dart';
 import 'package:zuno/features/chat/data/discarded_sends.dart';
 import 'package:zuno/features/chat/data/forward_uploads.dart';
 import 'package:zuno/features/chat/data/pending_attachment_send.dart';
@@ -20,7 +19,6 @@ import '../../../helpers/caught_reports.dart';
 import '../../../helpers/fake_attachments.dart';
 import '../../../helpers/fake_matrix.dart';
 import '../../../helpers/native_method_calls.dart';
-import '../../../helpers/platform_capabilities.dart';
 
 void main() {
   late AttachmentServer server;
@@ -261,10 +259,6 @@ void main() {
   test(
     'a forward that uploads keeps the upload alive in the background',
     () async {
-      ambientCapabilities = capabilitiesLike(
-        androidCapabilities,
-        uploadForegroundService: true,
-      );
       final service = recordChannel(const MethodChannel('zuno/upload_service'));
 
       await sender.forward([secretPhoto()]);

@@ -3,28 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zuno/core/matrix/media/media_quality.dart';
 
 void main() {
-  group('pickerImageLimits', () {
-    test('with a native resizer the picker hands over the original', () {
-      for (final reduce in [true, false]) {
-        expect(
-          pickerImageLimits(nativeImageResize: true, reduceMediaSize: reduce),
-          (maxDimension: null, quality: null),
-        );
-      }
-    });
-
-    test('without one the picker shrinks to the send size and quality', () {
-      expect(
-        pickerImageLimits(nativeImageResize: false, reduceMediaSize: false),
-        (maxDimension: 1080.0, quality: 85),
-      );
-      expect(
-        pickerImageLimits(nativeImageResize: false, reduceMediaSize: true),
-        (maxDimension: 720.0, quality: 75),
-      );
-    });
-  });
-
   group('scaledToFit', () {
     test('shrinks a landscape source down, preserving aspect ratio', () {
       final result = scaledToFit(width: 1920, height: 1080, maxLongEdge: 720);

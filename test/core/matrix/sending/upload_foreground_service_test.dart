@@ -3,8 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:zuno/core/matrix/sending/upload_foreground_service.dart';
 
-import '../../../helpers/platform_capabilities.dart';
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('zuno/upload_service');
@@ -15,7 +13,7 @@ void main() {
 
   setUp(() {
     calls = [];
-    service = UploadForegroundService.forTest();
+    service = UploadForegroundService();
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       return null;
@@ -117,40 +115,6 @@ void main() {
     await service.acquire();
     await service.updateProgress('a', label: 'Uploading…', fraction: 0.5);
     expect(methods(), ['start', 'update', 'stop', 'start', 'update']);
-  });
-
-  test('with android capabilities the service is held natively', () async {
-    final android = UploadForegroundService.forTest(
-      capabilities: androidCapabilities,
-    );
-    await android.acquire();
-    await android.updateProgress('a', label: 'Uploading…', fraction: 0.5);
-    await android.release();
-    expect(methods(), ['start', 'update', 'stop']);
-  });
-
-  test('with iOS capabilities the upload is held natively too', () async {
-    final ios = UploadForegroundService.forTest(capabilities: iosCapabilities);
-    await ios.acquire();
-    await ios.updateProgress('a', label: 'Uploading…', fraction: 0.5);
-    await ios.release();
-    expect(methods(), ['start', 'update', 'stop']);
-  });
-
-  test('without a native hold every call is a no-op', () async {
-    final none = UploadForegroundService.forTest(
-      capabilities: capabilitiesLike(
-        androidCapabilities,
-        uploadForegroundService: false,
-      ),
-    );
-    await none.acquire();
-    await none.acquire();
-    await none.updateProgress('a', label: 'Uploading…', fraction: 0.5);
-    await none.release();
-    await none.release();
-    await none.release();
-    expect(calls, isEmpty);
   });
 
   test(

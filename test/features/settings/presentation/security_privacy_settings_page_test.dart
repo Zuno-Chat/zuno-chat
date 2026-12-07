@@ -110,25 +110,6 @@ void main() {
     expect(find.byType(BlockedPeoplePage), findsOneWidget);
   });
 
-  group('where the platform cannot block screenshots', () {
-    testWidgets('there is no Prevent screenshots toggle', (tester) async {
-      await pumpPage(
-        tester,
-        capabilities: capabilitiesLike(
-          androidCapabilities,
-          screenSecurity: false,
-        ),
-      );
-
-      expect(switchTile('Prevent screenshots'), findsNothing);
-      expect(
-        find.textContaining('recent apps preview', skipOffstage: false),
-        findsNothing,
-      );
-      expect(switchTile('Incognito keyboard'), findsOneWidget);
-    });
-  });
-
   group('where screen content can be hidden but screenshots not blocked', () {
     testWidgets('the toggle says what it hides, and that screenshots still '
         'work', (tester) async {

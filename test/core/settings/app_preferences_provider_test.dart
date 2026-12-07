@@ -171,8 +171,7 @@ void main() {
         );
       });
 
-      test('the fallback is the platform default, not the first mode it '
-          'offers', () async {
+      test('the fallback is the first mode the platform offers', () async {
         final container = await containerOn(
           capabilitiesLike(
             androidCapabilities,
@@ -180,14 +179,13 @@ void main() {
               NotificationDeliveryMode.unifiedPush,
               NotificationDeliveryMode.backgroundService,
             ],
-            defaultDeliveryMode: NotificationDeliveryMode.backgroundService,
           ),
           {'settings.notification_delivery_mode': 'fcm'},
         );
 
         expect(
           container.read(notificationDeliveryModeProvider),
-          NotificationDeliveryMode.backgroundService,
+          NotificationDeliveryMode.unifiedPush,
         );
       });
 

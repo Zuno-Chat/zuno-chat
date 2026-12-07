@@ -1,30 +1,22 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 
 import '../../errors/best_effort.dart';
 import '../../l10n/l10n.dart';
-import '../../platform/platform_capabilities.dart';
 
 const _channel = MethodChannel('zuno/upload_service');
 
 class UploadForegroundService {
-  UploadForegroundService._({PlatformCapabilities? capabilities})
-    : _injectedCapabilities = capabilities;
-  UploadForegroundService.forTest({PlatformCapabilities? capabilities})
-    : this._(capabilities: capabilities);
+  @visibleForTesting
+  UploadForegroundService();
 
-  static final instance = UploadForegroundService._();
-
-  final PlatformCapabilities? _injectedCapabilities;
-
-  PlatformCapabilities get _capabilities =>
-      _injectedCapabilities ?? ambientCapabilities;
+  static final instance = UploadForegroundService();
 
   int _holders = 0;
   final _sends = <String, ({String label, double? fraction})>{};
   ({String label, int? percent})? _lastPosted;
 
   Future<void> acquire() async {
-    if (!_capabilities.uploadForegroundService) return;
     if (_holders++ > 0) return;
     _lastPosted = null;
     await runBestEffort(

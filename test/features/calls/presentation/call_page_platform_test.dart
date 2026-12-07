@@ -221,34 +221,6 @@ void main() {
     await harness.close();
   });
 
-  testWidgets('an android build without a call service or native call audio '
-      'still runs and ends the call, and asks for neither', (tester) async {
-    final harness = CallPageHarness(
-      tester,
-      capabilities: capabilitiesLike(
-        androidCapabilities,
-        callForegroundService: false,
-        nativeCallAudio: false,
-      ),
-    );
-    final session = await callerSession();
-    await harness.open(session);
-
-    expect(find.byType(CallPage), findsOneWidget);
-    expect(harness.audioRoute, isNull);
-
-    session.end();
-    await harness.settle();
-
-    expect(find.byType(CallPage), findsNothing);
-    expect(harness.count('startCallForegroundService'), 0);
-    expect(harness.count('stopCallForegroundService'), 0);
-    expect(harness.count('startRingbackTone'), 0);
-    expect(harness.count('stopRingbackTone'), 0);
-    expect(harness.count('startCallAudio'), 0);
-    expect(harness.count('stopCallAudio'), 0);
-  });
-
   group('ios audio route', () {
     testWidgets('the call starts on the route the system reports, and nothing '
         'is sent to change it, even once the call goes active', (tester) async {

@@ -13,11 +13,8 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/location/live_location_availability.dart';
 import '../../../core/location/live_location_sharing.dart';
 import '../../../core/location/location_message.dart';
-import '../../../core/matrix/media/media_quality.dart';
 import '../../../core/matrix/media/picker_access.dart';
 import '../../../core/matrix/media/video/looks_like_video.dart';
-import '../../../core/platform/platform_capabilities.dart';
-import '../../../core/settings/app_preferences_provider.dart';
 import '../../../core/share/inbound_share.dart';
 import '../../../core/ui/notice.dart';
 import '../../../core/ui/sheet.dart';
@@ -115,12 +112,10 @@ Future<void> _sendLocation(
   final sharing = ref.read(liveLocationSharingProvider);
   final choice = await showLocationShareSheet(
     context,
-    liveLocation: ref.read(platformCapabilitiesProvider).liveLocation
-        ? liveLocationAvailability(
-            room,
-            sharingHere: sharing.isSharingIn(room.id),
-          )
-        : LiveLocationAvailability.unavailable,
+    liveLocation: liveLocationAvailability(
+      room,
+      sharingHere: sharing.isSharingIn(room.id),
+    ),
     inChat: room.isDirectChat,
   );
   if (choice == null || !context.mounted) return;
@@ -154,20 +149,13 @@ class _AttachmentFlow {
       _navigator = Navigator.of(context),
       _messenger = ScaffoldMessenger.of(context),
       _l10n = context.l10n,
-      _sender = ref.read(roomSenderProvider(room)),
-      _limits = pickerImageLimits(
-        nativeImageResize: ref
-            .read(platformCapabilitiesProvider)
-            .nativeImageResize,
-        reduceMediaSize: ref.read(reduceMediaSizeProvider),
-      );
+      _sender = ref.read(roomSenderProvider(room));
 
   final BuildContext _chat;
   final NavigatorState _navigator;
   final ScaffoldMessengerState _messenger;
   final AppLocalizations _l10n;
   final RoomSender _sender;
-  final ({double? maxDimension, int? quality}) _limits;
 
   Future<T?> guarded<T>(_Attachment choice, Future<T> Function() action) async {
     try {
@@ -191,12 +179,7 @@ class _AttachmentFlow {
           ? null
           : PickedVideo(path: file.path, name: file.name);
     }
-    final file = await ImagePicker().pickImage(
-      source: ImageSource.camera,
-      maxWidth: _limits.maxDimension,
-      maxHeight: _limits.maxDimension,
-      imageQuality: _limits.quality,
-    );
+    final file = await ImagePicker().pickImage(source: ImageSource.camera);
     return file == null ? null : PickedImage(path: file.path, name: file.name);
   }
 
@@ -204,11 +187,7 @@ class _AttachmentFlow {
       _composeAndSend([?await capture(camera)]);
 
   Future<void> pickGalleryMedia() async {
-    final picked = await ImagePicker().pickMultipleMedia(
-      maxWidth: _limits.maxDimension,
-      maxHeight: _limits.maxDimension,
-      imageQuality: _limits.quality,
-    );
+    final picked = await ImagePicker().pickMultipleMedia();
     await _composeAndSend([for (final file in picked) _pickedMedia(file)]);
   }
 

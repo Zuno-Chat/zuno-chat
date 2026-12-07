@@ -8,7 +8,6 @@ import 'package:zuno/core/security/sensitive_clipboard.dart';
 
 import '../../helpers/app_lifecycle.dart';
 import '../../helpers/fake_privacy_channel.dart';
-import '../../helpers/platform_capabilities.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -144,27 +143,7 @@ void main() {
     expect(clipboardWrites, ['recovery code']);
   });
 
-  test('a platform without a sensitive clipboard copies plainly and never '
-      'calls native', () {
-    fakeAsync((async) {
-      SensitiveClipboard(
-        capabilities: capabilitiesLike(
-          androidCapabilities,
-          sensitiveClipboard: false,
-        ),
-      ).copy('recovery code');
-      async.flushMicrotasks();
-
-      expect(clipboardWrites, ['recovery code']);
-
-      async.elapse(sensitiveClipboardLifetime * 2);
-
-      expect(native, isEmpty);
-    });
-  });
-
-  testWidgets('the copy notice says the clipboard clears only where it '
-      'does', (tester) async {
+  testWidgets('the copy notice says the clipboard clears', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -176,27 +155,10 @@ void main() {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
 
-    final clearing = SensitiveClipboard(
-      capabilities: capabilitiesLike(
-        androidCapabilities,
-        sensitiveClipboard: true,
-      ),
-    );
+    final clearing = SensitiveClipboard();
     await clearing.copyWithNotice(messenger, l10n, 'recovery code');
     await tester.pump();
     expect(find.text(l10n.commonCopiedSensitive), findsOneWidget);
-
-    messenger.removeCurrentSnackBar();
-    await tester.pumpAndSettle();
-
-    await SensitiveClipboard(
-      capabilities: capabilitiesLike(
-        androidCapabilities,
-        sensitiveClipboard: false,
-      ),
-    ).copyWithNotice(messenger, l10n, 'recovery code');
-    await tester.pump();
-    expect(find.text(l10n.commonCopiedStays), findsOneWidget);
     clearing.cancelPendingClear();
   });
 }

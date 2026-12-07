@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 
 import '../../platform/platform_capabilities.dart';
+import '../delivery/notification_delivery_mode.dart';
 
 const _channel = MethodChannel('zuno/background_sync');
 
@@ -13,16 +14,17 @@ class BackgroundSyncService {
 
   final PlatformCapabilities? _injectedCapabilities;
 
-  PlatformCapabilities get _capabilities =>
-      _injectedCapabilities ?? ambientCapabilities;
+  bool get _offered => (_injectedCapabilities ?? ambientCapabilities)
+      .deliveryModes
+      .contains(NotificationDeliveryMode.backgroundService);
 
   Future<void> start() async {
-    if (!_capabilities.foregroundSyncService) return;
+    if (!_offered) return;
     await _channel.invokeMethod('startBackgroundSyncService');
   }
 
   Future<void> stop() async {
-    if (!_capabilities.foregroundSyncService) return;
+    if (!_offered) return;
     await _channel.invokeMethod('stopBackgroundSyncService');
   }
 }

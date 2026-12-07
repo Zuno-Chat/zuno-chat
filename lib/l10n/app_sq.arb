@@ -1435,7 +1435,6 @@
   "settingsRecoveryCodeHint": "{count, plural, one{{count} fjalë} other{{count} fjalë, të ndara me hapësira}}",
   "settingsRecoveryConfirmBody": "Shkruaj fjalët {first} dhe {second} nga kopja që ke ruajtur.",
   "settingsRecoveryConfirmTitle": "Kontrollo kopjen e ruajtur",
-  "commonCopiedStays": "U kopjua. Mbetet në kujtesën e fragmenteve derisa të kopjosh diçka tjetër.",
   "settingsRecoveryLooksRight": "Duket në rregull.",
   "settingsRecoveryMismatch": "Nuk përputhet. Kontrollo kopjen e ruajtur.",
   "settingsRecoveryNotACode": "Ky skedar nuk përmban kod rikuperimi.",

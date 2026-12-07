@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zuno/core/matrix/client/client_lease.dart';
 
 import '../../../helpers/native_method_calls.dart';
-import '../../../helpers/platform_capabilities.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -24,7 +23,7 @@ void main() {
       calls.add(call);
       return answer(call);
     });
-    leases = ClientLeases(capabilities: androidCapabilities, channel: channel);
+    leases = ClientLeases(channel: channel);
   });
 
   tearDown(() {
@@ -65,22 +64,6 @@ void main() {
 
     expect(methods(), ['acquire', 'release']);
     expect(calls.last.arguments, {'token': 'token-1'});
-  });
-
-  test('where the platform has no lease, every client is let through with '
-      'no native call', () async {
-    leases = ClientLeases(
-      capabilities: capabilitiesLike(androidCapabilities, clientLease: false),
-      channel: channel,
-    );
-
-    final app = await leases.acquire(ClientLeaseKind.app);
-    final background = await leases.acquire(ClientLeaseKind.background);
-    await background.release();
-    await leases.acquire(ClientLeaseKind.background);
-
-    expect(app.token, isNull);
-    expect(calls, isEmpty);
   });
 
   test('an engine without the native side lets the client through', () async {

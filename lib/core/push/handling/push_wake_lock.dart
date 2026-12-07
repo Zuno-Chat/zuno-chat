@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 
 import '../../errors/caught_errors.dart';
-import '../../platform/platform_capabilities.dart';
 
 const _channel = MethodChannel('zuno/push_wakelock');
 const _refinementChannel = MethodChannel('zuno/wake_lock');
@@ -12,16 +11,9 @@ const refinementWakeLockCap = Duration(seconds: 8);
 final _refinementTagPrefix = 'push_refine_${Random().nextInt(1 << 30)}';
 var _refinements = 0;
 
-bool _holdsWakeLocks(PlatformCapabilities? capabilities) =>
-    (capabilities ?? ambientCapabilities).headlessWakeLocks;
-
 typedef PushWakeLockRelease = Future<void> Function({String? key});
 
-Future<void> releasePushWakeLock({
-  String? key,
-  PlatformCapabilities? capabilities,
-}) async {
-  if (!_holdsWakeLocks(capabilities)) return;
+Future<void> releasePushWakeLock({String? key}) async {
   try {
     await _channel.invokeMethod<void>(
       'release',
@@ -32,8 +24,7 @@ Future<void> releasePushWakeLock({
   }
 }
 
-Future<bool> nativePushAppInFront({PlatformCapabilities? capabilities}) async {
-  if (!_holdsWakeLocks(capabilities)) return true;
+Future<bool> nativePushAppInFront() async {
   try {
     return await _channel.invokeMethod<bool>('appInFront') ?? true;
   } catch (e, s) {
@@ -42,11 +33,7 @@ Future<bool> nativePushAppInFront({PlatformCapabilities? capabilities}) async {
   }
 }
 
-Future<void> keepAwakeWhile(
-  Future<void> work, {
-  PlatformCapabilities? capabilities,
-}) async {
-  if (!_holdsWakeLocks(capabilities)) return work;
+Future<void> keepAwakeWhile(Future<void> work) async {
   final tag = '${_refinementTagPrefix}_${_refinements++}';
   final acquiring = _refinementLock('acquire', {
     'tag': tag,

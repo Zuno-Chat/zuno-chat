@@ -48,11 +48,10 @@ abstract interface class CallTonePlayer {
   Future<void> playJoinCue();
 }
 
-CallTonePlayer callTonePlayerFor(PlatformCapabilities capabilities) {
-  if (capabilities.callKit) return NativeCallTonePlayer.callKit;
-  if (capabilities.nativeCallAudio) return NativeCallTonePlayer.callAudio;
-  return const NoopCallTonePlayer();
-}
+CallTonePlayer callTonePlayerFor(PlatformCapabilities capabilities) =>
+    capabilities.callKit
+    ? NativeCallTonePlayer.callKit
+    : NativeCallTonePlayer.callAudio;
 
 final callTonePlayerProvider = Provider<CallTonePlayer>(
   (ref) => callTonePlayerFor(ref.watch(platformCapabilitiesProvider)),
@@ -102,20 +101,4 @@ class NativeCallTonePlayer implements CallTonePlayer {
     callKit._playing.clear();
     callAudio._playing.clear();
   }
-}
-
-class NoopCallTonePlayer implements CallTonePlayer {
-  const NoopCallTonePlayer();
-
-  @override
-  Future<void> start(CallTone tone) async {}
-
-  @override
-  Future<void> stop(CallTone tone) async {}
-
-  @override
-  Future<void> prepareJoinCue() async {}
-
-  @override
-  Future<void> playJoinCue() async {}
 }

@@ -21,7 +21,6 @@ void main() {
   final labels = testDateLabels(use24Hour: false);
   final ios = capabilitiesLike(
     iosCapabilities,
-    pushDiagnostics: true,
     voipRing: true,
     nseNotifications: true,
   );
@@ -217,12 +216,7 @@ void main() {
 
   test('the call and extension sections follow their flags', () {
     final titles = buildPushDiagnostics(
-      inputs(
-        capabilities: capabilitiesLike(
-          androidCapabilities,
-          pushDiagnostics: true,
-        ),
-      ),
+      inputs(capabilities: androidCapabilities),
       labels,
     ).map((s) => s.title);
     expect(titles, ['Permission', 'This device', 'Delivery']);
@@ -579,10 +573,7 @@ void main() {
   });
 
   group('Android', () {
-    final android = capabilitiesLike(
-      androidCapabilities,
-      pushDiagnostics: true,
-    );
+    final android = androidCapabilities;
 
     test('permission reads notifications, each category, full-screen alerts, '
         'battery, background data and standby', () {

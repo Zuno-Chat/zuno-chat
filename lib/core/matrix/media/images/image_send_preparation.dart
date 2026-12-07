@@ -36,10 +36,9 @@ MatrixImageFile matrixImageFile(
 Future<PreparedImage> prepareImageForSend(
   Uint8List bytes, {
   required bool reduceMediaSize,
-  NativeImageResizer? resizer,
   void Function(double fraction)? onProgress,
 }) async {
-  final native = resizer ?? NativeImageResizer.instance;
+  const native = NativeImageResizer.instance;
   final quality = imageJpegQuality(reduceMediaSize: reduceMediaSize);
   onProgress?.call(0);
   final main = await native.resize(

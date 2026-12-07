@@ -28,13 +28,8 @@ abstract interface class CallAudioOutput {
   Future<void> end();
 }
 
-CallAudioOutput callAudioOutputFor(PlatformCapabilities capabilities) {
-  if (capabilities.callKit) return NativeCallAudioOutput(startsSession: false);
-  if (capabilities.nativeCallAudio) {
-    return NativeCallAudioOutput(startsSession: true);
-  }
-  return const NoCallAudioOutput();
-}
+CallAudioOutput callAudioOutputFor(PlatformCapabilities capabilities) =>
+    NativeCallAudioOutput(startsSession: !capabilities.callKit);
 
 CallAudioSnapshot callAudioSnapshotFrom(Map<Object?, Object?>? state) {
   final byName = CallAudioRoute.values.asNameMap();
@@ -124,27 +119,4 @@ class NativeCallAudioOutput implements CallAudioOutput {
       return;
     }
   }
-}
-
-class NoCallAudioOutput implements CallAudioOutput {
-  const NoCallAudioOutput();
-
-  @override
-  Future<CallAudioSnapshot> read() async =>
-      (headsets: const <CallAudioRoute>{}, route: null);
-
-  @override
-  Future<CallAudioSnapshot?> begin(CallAudioRoute route) async => null;
-
-  @override
-  Future<void> apply(CallAudioRoute route) async {}
-
-  @override
-  void watch(void Function() onChanged) {}
-
-  @override
-  void unwatch() {}
-
-  @override
-  Future<void> end() async {}
 }

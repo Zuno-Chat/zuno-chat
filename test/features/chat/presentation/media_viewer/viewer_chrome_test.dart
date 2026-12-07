@@ -197,12 +197,10 @@ void main() {
   });
 
   testWidgets('a playing video shows its times and mute', (tester) async {
-    final playback = await startedPlayback(
-      tester,
-      server.video(eventId: r'$clip'),
-    );
+    final clip = server.video(eventId: r'$clip');
+    final playback = await startedPlayback(tester, clip);
 
-    await pumpChrome(tester, playback.event, playback: playback);
+    await pumpChrome(tester, clip, playback: playback);
 
     expect(find.text('0:00'), findsOneWidget);
     expect(find.text('0:42'), findsOneWidget);
@@ -210,7 +208,7 @@ void main() {
     await tester.tap(find.byTooltip('Mute'));
     expect(pressed, ['touch', 'mute']);
 
-    await pumpChrome(tester, playback.event, playback: playback, muted: true);
+    await pumpChrome(tester, clip, playback: playback, muted: true);
     expect(find.byTooltip('Unmute'), findsOneWidget);
     expect(player.calls, contains('play'));
     playback.dispose();
@@ -238,11 +236,9 @@ void main() {
   });
 
   testWidgets('dragging the timeline seeks once, on release', (tester) async {
-    final playback = await startedPlayback(
-      tester,
-      server.video(eventId: r'$scrub'),
-    );
-    await pumpChrome(tester, playback.event, playback: playback);
+    final clip = server.video(eventId: r'$scrub');
+    final playback = await startedPlayback(tester, clip);
+    await pumpChrome(tester, clip, playback: playback);
 
     await tester.drag(find.byType(Slider), const Offset(120, 0));
     await tester.pump();

@@ -251,7 +251,7 @@ void main() {
   );
 
   group('conversation shortcuts', () {
-    test('are pushed only where notifications show avatars', () async {
+    test('are pushed only where notifications are conversations', () async {
       final conversations = installFakeConversationsChannel();
       const content = MessageNotificationContent(
         roomId: '!r:x',
@@ -270,7 +270,7 @@ void main() {
       await MessageNotifications(
         capabilities: capabilitiesLike(
           iosCapabilities,
-          notificationAvatars: true,
+          conversationNotifications: true,
         ),
       ).showMessage(
         const MessageNotificationContent(

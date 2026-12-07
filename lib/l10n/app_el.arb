@@ -1435,7 +1435,6 @@
   "settingsRecoveryCodeHint": "{count, plural, one{{count} λέξη} other{{count} λέξεις, χωρισμένες με κενά}}",
   "settingsRecoveryConfirmBody": "Πληκτρολογήστε την {first} και την {second} λέξη από το αντίγραφο που αποθηκεύσατε.",
   "settingsRecoveryConfirmTitle": "Ελέγξτε το αντίγραφο που αποθηκεύσατε",
-  "commonCopiedStays": "Αντιγράφηκε. Παραμένει στο πρόχειρο μέχρι να αντιγράψετε κάτι άλλο.",
   "settingsRecoveryLooksRight": "Φαίνεται εντάξει.",
   "settingsRecoveryMismatch": "Δεν ταιριάζει. Ελέγξτε το αντίγραφο που αποθηκεύσατε.",
   "settingsRecoveryNotACode": "Αυτό το αρχείο δεν περιέχει κωδικό ανάκτησης.",

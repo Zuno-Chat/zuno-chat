@@ -179,12 +179,12 @@ void main() {
     expect(find.text('Full-screen call alerts'), findsOneWidget);
   });
 
-  testWidgets('with push diagnostics a Diagnostics row opens the diagnostics, '
-      'the only way to Push target', (tester) async {
+  testWidgets('a Diagnostics row opens the diagnostics, the only way to Push '
+      'target', (tester) async {
     await _pumpPage(
       tester,
       NotificationDeliveryMode.apns,
-      capabilities: capabilitiesLike(iosCapabilities, pushDiagnostics: true),
+      capabilities: iosCapabilities,
       overrides: [
         pushDiagnosticsSourceProvider.overrideWithValue(_DiagnosticsSource()),
       ],

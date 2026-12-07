@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../core/errors/caught_errors.dart';
 import '../../../core/files/file_system.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/matrix/media/media_audio_session.dart';
@@ -16,6 +15,7 @@ import '../../../core/ui/zuno_colors.dart';
 import '../data/composed_media.dart';
 import 'caption_bar.dart';
 import 'emoji_panel.dart';
+import 'media_viewer/video_playback.dart';
 import 'preview_decode_width.dart';
 
 export '../data/composed_media.dart';
@@ -55,8 +55,7 @@ class _MediaCaptionComposerPageState
   late final List<TextEditingController> _captionControllers;
   final _seenVideos = <PickedVideo, VideoPlayerValue>{};
   PickedVideo? _shownVideo;
-  _PreviewPlayback? _player;
-  Future<void>? _playerReady;
+  VideoPlayback? _player;
   final _pageController = PageController();
   int _page = 0;
   late final _emojiPanel = EmojiPanelController(
@@ -90,38 +89,31 @@ class _MediaCaptionComposerPageState
     if (identical(item, _shownVideo)) return;
     _releasePlayer();
     if (item is! PickedVideo) return;
-    final player = _PreviewPlayback(
-      VideoPlayerController.file(
-        fileSystem.file(item.path),
-        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-      ),
-      ref.read(mediaAudioSessionProvider),
+    final player = VideoPlayback(
+      () async => fileSystem.file(item.path),
+      label: 'preview video',
+      muted: false,
+      audio: ref.read(mediaAudioSessionProvider),
     );
     _shownVideo = item;
     _player = player;
-    _playerReady = reportFailureOf(
-      player.controller.initialize(),
-      label: 'preview video',
-    )..ignore();
+    unawaited(player.load());
   }
 
   void _releasePlayer() {
     final shown = _shownVideo;
-    final player = _player;
-    if (shown != null &&
-        player != null &&
-        player.controller.value.isInitialized) {
-      _seenVideos[shown] = player.controller.value;
+    final value = _player?.controller?.value;
+    if (shown != null && value != null && value.isInitialized) {
+      _seenVideos[shown] = value;
     }
-    player?.dispose();
+    _player?.dispose();
     _shownVideo = null;
     _player = null;
-    _playerReady = null;
   }
 
   VideoPlayerValue _valueOf(PickedVideo video) {
     final live = identical(video, _shownVideo)
-        ? _player?.controller.value
+        ? _player?.controller?.value
         : null;
     if (live != null && live.isInitialized) return live;
     return _seenVideos[video] ?? const VideoPlayerValue.uninitialized();
@@ -273,99 +265,54 @@ class _MediaCaptionComposerPageState
     if (!identical(item, _shownVideo) || player == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    return _VideoPreview(player: player, loading: _playerReady);
-  }
-}
-
-class _PreviewPlayback implements MediaPlayback {
-  _PreviewPlayback(this.controller, this._audio) {
-    controller.addListener(_followController);
-  }
-
-  final VideoPlayerController controller;
-  final MediaAudioSession _audio;
-  bool _wasPlaying = false;
-  bool _disposed = false;
-
-  @override
-  MediaSound get sound => MediaSound.video;
-
-  @override
-  Future<void> pause() => controller.pause();
-
-  Future<void> togglePlay() async {
-    if (controller.value.isPlaying) return controller.pause();
-    await _audio.beginPlayback(this);
-    if (_disposed) return;
-    await controller.play();
-  }
-
-  void _followController() {
-    final playing = controller.value.isPlaying;
-    if (playing == _wasPlaying) return;
-    _wasPlaying = playing;
-    if (!playing) unawaited(_audio.endPlayback(this));
-  }
-
-  void dispose() {
-    _disposed = true;
-    controller.removeListener(_followController);
-    unawaited(_audio.endPlayback(this));
-    unawaited(controller.dispose());
+    return _VideoPreview(player: player);
   }
 }
 
 class _VideoPreview extends StatelessWidget {
-  final _PreviewPlayback player;
-  final Future<void>? loading;
+  final VideoPlayback player;
 
-  const _VideoPreview({required this.player, required this.loading});
+  const _VideoPreview({required this.player});
 
   @override
-  Widget build(BuildContext context) {
-    final controller = player.controller;
-    return FutureBuilder<void>(
-      future: loading,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError || !controller.value.isInitialized) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                context.l10n.chatVideoNoPreview,
-                textAlign: TextAlign.center,
-              ),
-            ),
-          );
-        }
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: player,
+    builder: (context, _) {
+      final controller = player.controller;
+      if (player.error != null) {
         return Center(
-          child: GestureDetector(
-            onTap: () => unawaited(player.togglePlay()),
-            child: AspectRatio(
-              aspectRatio: controller.value.aspectRatio,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  VideoPlayer(controller),
-                  AnimatedBuilder(
-                    animation: controller,
-                    builder: (context, _) => controller.value.isPlaying
-                        ? const SizedBox.shrink()
-                        : const Icon(
-                            Icons.play_arrow,
-                            size: 64,
-                            color: onMediaVariantColor,
-                          ),
-                  ),
-                ],
-              ),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              context.l10n.chatVideoNoPreview,
+              textAlign: TextAlign.center,
             ),
           ),
         );
-      },
-    );
-  }
+      }
+      if (controller == null) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      return Center(
+        child: GestureDetector(
+          onTap: player.togglePlay,
+          child: AspectRatio(
+            aspectRatio: controller.value.aspectRatio,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                VideoPlayer(controller),
+                if (!player.playing)
+                  const Icon(
+                    Icons.play_arrow,
+                    size: 64,
+                    color: onMediaVariantColor,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }

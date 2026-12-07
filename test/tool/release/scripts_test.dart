@@ -76,7 +76,7 @@ void main() {
         git(origin, ['ls-tree', '--name-only', ref, 'docs/release-notes/']);
 
     Future<void> cutFix() async {
-      write('docs/release-notes/next.txt', 'Fixed 1 bug.\n');
+      write('docs/release-notes/next.txt', 'Fixed\n• Calls ring.\n');
       commit('fix: crash');
       push();
       final cut = await script('cut.sh');
@@ -189,7 +189,7 @@ void main() {
     );
 
     test('a waiting rc at an older master commit is absorbed', () async {
-      write('docs/release-notes/next.txt', 'Fixed 1 bug.\n');
+      write('docs/release-notes/next.txt', 'Fixed\n• Calls ring.\n');
       commit('fix: crash');
       push(['master', 'master:refs/heads/rc/1.3.1']);
       commit('fix: another');
@@ -198,7 +198,10 @@ void main() {
       final result = await script('cut.sh');
 
       expect(result.exitCode, 0, reason: '${result.stderr}');
-      expect(remote('master', 'docs/release-notes/1.3.1.txt'), 'Fixed 1 bug.');
+      expect(
+        remote('master', 'docs/release-notes/1.3.1.txt'),
+        'Fixed\n• Calls ring.',
+      );
       expect(head('rc/1.3.1'), head('master'));
     });
 
@@ -208,7 +211,7 @@ void main() {
       push();
       await script('cut.sh');
       refuseRcUpdates();
-      write('docs/release-notes/next.txt', 'Fixed 1 bug.\n');
+      write('docs/release-notes/next.txt', 'Fixed\n• Calls ring.\n');
       commit('fix: later');
 
       final rerun = await script('cut.sh');
@@ -216,7 +219,7 @@ void main() {
       expect(rerun.exitCode, 0, reason: '${rerun.stderr}');
       expect(
         remote('master', 'docs/release-notes/1.4.0.txt'),
-        'New\n• Maps.\n\nFixed 1 bug.',
+        'New\n• Maps.\n\nFixed\n• Calls ring.',
       );
       expect(remote('master', 'docs/release-notes/next.txt'), '');
       expect(head('rc/1.4.0'), head('master'));
@@ -233,7 +236,7 @@ void main() {
       expect(result.exitCode, 0, reason: '${result.stderr}');
       expect(
         remote('master', 'docs/release-notes/1.4.0.txt'),
-        'New\n• Maps.\n\nFixed 1 bug.',
+        'New\n• Maps.\n\nFixed\n• Calls ring.',
       );
       expect(releaseNotes('master'), isNot(contains('1.3.1.txt')));
       expect(rcBranches(), 'rc/1.4.0');
@@ -249,14 +252,17 @@ void main() {
     test('absorbs a waiting cut of the same version', () async {
       await cutFix();
       refuseRcUpdates();
-      write('docs/release-notes/next.txt', 'Fixed 2 bugs.\n');
+      write('docs/release-notes/next.txt', 'Fixed\n• +2 more bugs.\n');
       commit('fix: hang');
       push();
 
       final result = await script('cut.sh');
 
       expect(result.exitCode, 0, reason: '${result.stderr}');
-      expect(remote('master', 'docs/release-notes/1.3.1.txt'), 'Fixed 3 bugs.');
+      expect(
+        remote('master', 'docs/release-notes/1.3.1.txt'),
+        'Fixed\n• Calls ring.\n• +2 more bugs.',
+      );
       expect(head('rc/1.3.1'), head('master'));
     });
 
@@ -324,7 +330,7 @@ void main() {
     test('notes edited by hand on a waiting rc stop the cut', () async {
       await cutFix();
       onRc('rc/1.3.1', () {
-        write('docs/release-notes/1.3.1.txt', 'Fixed 2 bugs.\n');
+        write('docs/release-notes/1.3.1.txt', 'Fixed\n• +2 more bugs.\n');
         commit('docs: two bugs');
       });
       commit('fix: another');
@@ -344,7 +350,7 @@ void main() {
       push();
       final hotfix = await script('hotfix.sh', {
         'COMMITS': git(work, ['rev-parse', 'HEAD']),
-        'NOTES': 'Fixes a crash.',
+        'NOTES': 'Fixed\n• Calls ring.',
       });
       expect(hotfix.exitCode, 0, reason: '${hotfix.stderr}');
       git(work, ['switch', '--quiet', 'master']);
@@ -404,7 +410,7 @@ void main() {
     test('a pick pushed mid-cut onto a same-version rc keeps it', () async {
       await cutFix();
       final moved = git(work, ['rev-parse', 'master~1']);
-      write('docs/release-notes/next.txt', 'Fixed 2 bugs.\n');
+      write('docs/release-notes/next.txt', 'Fixed\n• +2 more bugs.\n');
       commit('fix: hang');
       push();
       prePush(
@@ -507,7 +513,7 @@ void main() {
 
       final result = await script('hotfix.sh', {
         'COMMITS': git(work, ['rev-parse', 'HEAD']),
-        'NOTES': 'Fixes a crash.',
+        'NOTES': 'Fixed\n• Calls ring.',
       });
 
       expect(result.exitCode, isNot(0));
@@ -524,7 +530,7 @@ void main() {
 
       final result = await script('hotfix.sh', {
         'COMMITS': fix,
-        'NOTES': 'Fixes a crash.',
+        'NOTES': 'Fixed\n• Calls ring.',
       });
 
       expect(result.exitCode, 0, reason: '${result.stderr}');
@@ -535,7 +541,7 @@ void main() {
       );
       expect(
         remote('rc/1.3.1', 'docs/release-notes/1.3.1.txt'),
-        'Fixes a crash.',
+        'Fixed\n• Calls ring.',
       );
       expect(
         git(origin, ['log', '-1', '--format=%s', 'rc/1.3.1']),
@@ -560,7 +566,7 @@ void main() {
 
       final result = await script('hotfix.sh', {
         'COMMITS': fix,
-        'NOTES': 'Fixes a crash.',
+        'NOTES': 'Fixed\n• Calls ring.',
       });
 
       expect(result.exitCode, 0, reason: '${result.stderr}');
@@ -585,7 +591,7 @@ void main() {
 
       final result = await script('hotfix.sh', {
         'COMMITS': side,
-        'NOTES': 'Fixes.',
+        'NOTES': 'Fixed\n• Calls ring.',
       });
 
       expect(result.exitCode, isNot(0));
@@ -604,7 +610,7 @@ void main() {
 
       final result = await script('hotfix.sh', {
         'COMMITS': git(work, ['rev-parse', 'HEAD']),
-        'NOTES': 'Fixes.',
+        'NOTES': 'Fixed\n• Calls ring.',
       });
 
       expect(result.exitCode, isNot(0));
@@ -626,7 +632,7 @@ void main() {
 
       final result = await script('hotfix.sh', {
         'COMMITS': '$first $second',
-        'NOTES': 'Fixes.',
+        'NOTES': 'Fixed\n• Calls ring.',
       });
 
       expect(result.exitCode, isNot(0));
@@ -638,7 +644,7 @@ void main() {
     test('a fix the base tag already has stops the hotfix', () async {
       final result = await script('hotfix.sh', {
         'COMMITS': git(work, ['rev-parse', 'v1.3.0']),
-        'NOTES': 'Fixes.',
+        'NOTES': 'Fixed\n• Calls ring.',
       });
 
       expect(result.exitCode, isNot(0));
@@ -656,7 +662,7 @@ void main() {
 
       final result = await script('hotfix.sh', {
         'COMMITS': git(work, ['rev-parse', 'HEAD']),
-        'NOTES': 'Fixes.',
+        'NOTES': 'Fixed\n• Calls ring.',
       });
 
       expect(result.exitCode, isNot(0));
@@ -673,7 +679,7 @@ void main() {
 
       final result = await script('hotfix.sh', {
         'COMMITS': git(work, ['rev-parse', 'HEAD']),
-        'NOTES': 'Fixes.',
+        'NOTES': 'Fixed\n• Calls ring.',
       });
 
       expect(result.exitCode, isNot(0));
@@ -691,6 +697,20 @@ void main() {
 
       expect(result.exitCode, isNot(0));
       expect(result.stderr, contains('empty'));
+      expect(ghLog.existsSync(), isFalse);
+    });
+
+    test('notes on one line stop the hotfix', () async {
+      commit('fix: crash');
+      push();
+
+      final result = await script('hotfix.sh', {
+        'COMMITS': git(work, ['rev-parse', 'HEAD']),
+        'NOTES': 'Fixed • Calls ring.',
+      });
+
+      expect(result.exitCode, isNot(0));
+      expect(result.stderr, contains('is not a bullet under New or Fixed'));
       expect(ghLog.existsSync(), isFalse);
     });
   });

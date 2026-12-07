@@ -65,8 +65,7 @@ class LivePushDiagnosticsSource implements PushDiagnosticsSource {
     PlatformCapabilities capabilities,
     NotificationDeliveryMode mode,
   ) async {
-    final snapshot = await PushDiagnostics(capabilities: capabilities)
-        .rawSnapshot();
+    final snapshot = await const PushDiagnostics().rawSnapshot();
     final ringDevice = await _ringDeviceStatus(capabilities);
     final (health, reach) = await _health();
     final pushers = await fetchPushers(client);
@@ -121,7 +120,7 @@ class LivePushDiagnosticsSource implements PushDiagnosticsSource {
         );
       case NotificationDeliveryMode.apns:
         final snapshot = PushDiagnosticsSnapshot.fromChannel(
-          await PushDiagnostics(capabilities: capabilities).rawSnapshot(),
+          await const PushDiagnostics().rawSnapshot(),
         );
         return recentPushesFromLogs(
           l10n,

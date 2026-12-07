@@ -56,10 +56,7 @@ void main() {
 
   ApnsDeliveryProvider providerWith({required bool registration}) =>
       ApnsDeliveryProvider(
-          capabilities: capabilitiesLike(
-            iosCapabilities,
-            apnsRegistration: registration,
-          ),
+          capabilities: registration ? iosCapabilities : androidCapabilities,
         )
         ..tokenReader = () async {
           tokenReads++;
@@ -788,7 +785,7 @@ void main() {
         overrides: [
           matrixClientProvider.overrideWithValue(client),
           platformCapabilitiesProvider.overrideWithValue(
-            capabilitiesLike(iosCapabilities, apnsRegistration: applePush),
+            applePush ? iosCapabilities : androidCapabilities,
           ),
         ],
       );

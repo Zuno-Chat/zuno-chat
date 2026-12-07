@@ -11,7 +11,6 @@ import '../../errors/best_effort.dart';
 import '../../errors/caught_errors.dart';
 import '../../matrix/client/client_lease.dart';
 import '../../matrix/events/read_receipts.dart';
-import '../../platform/platform_capabilities.dart';
 
 enum MessageNotificationActionKind { reply, markRead }
 
@@ -97,17 +96,14 @@ final _wakeLockRunPrefix = Random().nextInt(1 << 30);
 var _wakeLockRuns = 0;
 
 class HeadlessWakeLock {
-  const HeadlessWakeLock({this.capabilities, this.tag = 'message_action'});
+  const HeadlessWakeLock({this.tag = 'message_action'});
 
-  final PlatformCapabilities? capabilities;
   final String tag;
 
   static const _channel = MethodChannel('zuno/wake_lock');
 
-  HeadlessWakeLock forRun() => HeadlessWakeLock(
-    capabilities: capabilities,
-    tag: '${tag}_${_wakeLockRunPrefix}_${_wakeLockRuns++}',
-  );
+  HeadlessWakeLock forRun() =>
+      HeadlessWakeLock(tag: '${tag}_${_wakeLockRunPrefix}_${_wakeLockRuns++}');
 
   Future<void> acquire() => _invoke('acquire', {
     'tag': tag,
@@ -117,8 +113,6 @@ class HeadlessWakeLock {
   Future<void> release() => _invoke('release', {'tag': tag});
 
   Future<void> _invoke(String method, Map<String, Object?> args) async {
-    final supported = (capabilities ?? ambientCapabilities).headlessWakeLocks;
-    if (!supported) return;
     try {
       await _channel.invokeMethod<void>(method, args);
     } catch (e, s) {

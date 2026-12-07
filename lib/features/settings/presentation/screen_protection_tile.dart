@@ -10,10 +10,10 @@ class ScreenProtectionTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final capabilities = ref.watch(platformCapabilitiesProvider);
-    if (!capabilities.screenSecurity) return const SizedBox.shrink();
     final l10n = context.l10n;
-    final blocksScreenshots = capabilities.screenshotBlocking;
+    final blocksScreenshots = ref
+        .watch(platformCapabilitiesProvider)
+        .screenshotBlocking;
     return SwitchListTile(
       secondary: const Icon(Icons.screenshot_outlined),
       title: Text(

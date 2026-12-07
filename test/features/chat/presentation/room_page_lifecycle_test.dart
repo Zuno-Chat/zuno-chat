@@ -12,7 +12,6 @@ import 'package:matrix/matrix.dart';
 import 'package:zuno/core/matrix/rooms/currently_open_room_provider.dart';
 import 'package:zuno/core/matrix/sync/connection_monitor.dart';
 import 'package:zuno/core/matrix/sync/connectivity_provider.dart';
-import 'package:zuno/core/platform/platform_capabilities.dart';
 import 'package:zuno/core/share/inbound_share.dart';
 import 'package:zuno/features/chat/presentation/media_caption_composer_page.dart';
 import 'package:zuno/features/chat/presentation/message_contents/media_message.dart';
@@ -27,7 +26,6 @@ import '../../../helpers/fake_matrix.dart';
 import '../../../helpers/fake_video_player.dart';
 import '../../../helpers/fixtures.dart';
 import '../../../helpers/gated_timeline_database.dart';
-import '../../../helpers/platform_capabilities.dart';
 import '../../../helpers/pump_until.dart';
 import 'room_page_harness.dart';
 
@@ -190,10 +188,6 @@ void main() {
       uploadsFail = false;
       probeGate = null;
       installFakeVideoPlayer();
-      ambientCapabilities = capabilitiesLike(
-        androidCapabilities,
-        nativeImageResize: false,
-      );
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       const share = MethodChannel('zuno/share');

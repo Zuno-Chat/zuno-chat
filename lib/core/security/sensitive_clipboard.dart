@@ -7,7 +7,6 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener;
 
 import '../errors/caught_errors.dart';
 import '../l10n/l10n.dart';
-import '../platform/platform_capabilities.dart';
 import '../ui/notice.dart';
 import 'privacy_channel.dart';
 
@@ -15,23 +14,13 @@ const sensitiveClipboardLifetime = Duration(seconds: 90);
 
 class SensitiveClipboard {
   @visibleForTesting
-  SensitiveClipboard({PlatformCapabilities? capabilities})
-    : _injectedCapabilities = capabilities;
+  SensitiveClipboard();
   static final instance = SensitiveClipboard();
-
-  final PlatformCapabilities? _injectedCapabilities;
-
-  PlatformCapabilities get _capabilities =>
-      _injectedCapabilities ?? ambientCapabilities;
 
   Timer? _clearTimer;
   AppLifecycleListener? _clearOnResume;
 
   Future<void> copy(String text) async {
-    if (!_capabilities.sensitiveClipboard) {
-      await Clipboard.setData(ClipboardData(text: text));
-      return;
-    }
     try {
       await privacyChannel.invokeMethod('copySensitive', {'text': text});
     } on MissingPluginException catch (e, s) {
@@ -53,11 +42,7 @@ class SensitiveClipboard {
     String text,
   ) async {
     await copy(text);
-    messenger.say(
-      _capabilities.sensitiveClipboard
-          ? l10n.commonCopiedSensitive
-          : l10n.commonCopiedStays,
-    );
+    messenger.say(l10n.commonCopiedSensitive);
   }
 
   Future<void> _clearIfMatches(String text) async {

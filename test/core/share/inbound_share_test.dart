@@ -4,12 +4,9 @@ import 'package:cross_file/cross_file.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:zuno/core/platform/app_platform.dart';
-import 'package:zuno/core/platform/platform_capabilities.dart';
 import 'package:zuno/core/share/inbound_share.dart';
 
 import '../../helpers/native_method_calls.dart';
-import '../../helpers/platform_capabilities.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -226,7 +223,6 @@ void main() {
 
   test('iOS takes its launch share and copies shared files over the '
       'channel', () async {
-    final ios = capabilitiesFor(AppPlatform.ios);
     final calls = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
@@ -245,11 +241,8 @@ void main() {
       };
     });
 
-    final share = await takeLaunchShare(capabilities: ios);
-    final copies = await copySharedFilesToCache(
-      share!.files,
-      capabilities: ios,
-    );
+    final share = await takeLaunchShare();
+    final copies = await copySharedFilesToCache(share!.files);
 
     expect(copies.single.path, '/Caches/Share/Copies/b/0/IMG_0001.HEIC');
     expect(copies.single.mimeType, 'image/heic');
@@ -260,54 +253,6 @@ void main() {
     expect(calls.last.arguments, {
       'uris': ['file:///Caches/Share/Imports/a/0/IMG_0001.HEIC'],
       'names': ['IMG_0001.HEIC'],
-    });
-  });
-
-  group('on a platform without inbound share', () {
-    final ios = capabilitiesLike(iosCapabilities, inboundShare: false);
-    late List<String> calls;
-
-    setUp(() {
-      calls = [];
-      messenger.setMockMethodCallHandler(channel, (call) async {
-        calls.add(call.method);
-        return {'text': 'cold'};
-      });
-    });
-
-    test('there is never a launch share', () async {
-      expect(await takeLaunchShare(capabilities: ios), isNull);
-      expect(calls, isEmpty);
-    });
-
-    test('shared files are never copied', () async {
-      final copies = await copySharedFilesToCache(const [
-        SharedFile(uri: 'content://a/1', name: 'a.jpg'),
-      ], capabilities: ios);
-
-      expect(copies, isEmpty);
-      expect(calls, isEmpty);
-    });
-
-    test('no handler is registered for incoming shares', () async {
-      channel.setMethodCallHandler(null);
-      initInboundShareChannel(capabilities: ios);
-
-      ByteData? reply;
-      var replied = false;
-      await messenger.handlePlatformMessage(
-        'zuno/share',
-        const StandardMethodCodec().encodeMethodCall(
-          const MethodCall('share', {'text': 'hello'}),
-        ),
-        (data) {
-          replied = true;
-          reply = data;
-        },
-      );
-
-      expect(replied, isTrue);
-      expect(reply, isNull);
     });
   });
 }

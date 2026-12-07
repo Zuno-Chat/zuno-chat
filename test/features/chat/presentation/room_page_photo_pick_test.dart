@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../helpers/platform_capabilities.dart';
 import 'room_page_harness.dart';
 
 void main() {
@@ -36,72 +35,30 @@ void main() {
     return picks.single.arguments as Map<Object?, Object?>;
   }
 
-  testWidgets('without a native resizer, gallery photos arrive at the send '
-      'size', (tester) async {
+  testWidgets('gallery photos arrive as the original', (tester) async {
     final args = await pickFrom(
       tester,
-      await RoomPageHarness.create(
-        capabilities: capabilitiesLike(
-          iosCapabilities,
-          nativeImageResize: false,
-        ),
-      ),
+      await RoomPageHarness.create(),
       'Choose from gallery',
     );
 
     expect(picks.single.method, 'pickMedia');
     expect(
       (args['maxImageWidth'], args['maxImageHeight'], args['imageQuality']),
-      (720.0, 720.0, 75),
+      (null, null, null),
     );
   });
 
-  testWidgets('without a native resizer, a camera photo arrives at the send '
-      'size', (tester) async {
+  testWidgets('a camera photo arrives as the original', (tester) async {
     final args = await pickFrom(
       tester,
-      await RoomPageHarness.create(
-        capabilities: capabilitiesLike(
-          iosCapabilities,
-          nativeImageResize: false,
-        ),
-      ),
+      await RoomPageHarness.create(),
       'Take photo',
     );
 
     expect(picks.single.method, 'pickImage');
     expect(
       (args['maxWidth'], args['maxHeight'], args['imageQuality']),
-      (720.0, 720.0, 75),
-    );
-  });
-
-  testWidgets('with a native resizer the picker hands over the original', (
-    tester,
-  ) async {
-    final args = await pickFrom(
-      tester,
-      await RoomPageHarness.create(capabilities: androidCapabilities),
-      'Choose from gallery',
-    );
-
-    expect(
-      (args['maxImageWidth'], args['maxImageHeight'], args['imageQuality']),
-      (null, null, null),
-    );
-  });
-
-  testWidgets('on iOS the native resizer takes the original too', (
-    tester,
-  ) async {
-    final args = await pickFrom(
-      tester,
-      await RoomPageHarness.create(capabilities: iosCapabilities),
-      'Choose from gallery',
-    );
-
-    expect(
-      (args['maxImageWidth'], args['maxImageHeight'], args['imageQuality']),
       (null, null, null),
     );
   });

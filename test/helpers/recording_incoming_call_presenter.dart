@@ -1,5 +1,7 @@
 import 'package:zuno/core/calls/platform/incoming_call_presenter.dart';
 
+import 'noop_incoming_call_presenter.dart';
+
 typedef EndedRing = ({String? roomId, String? callId, RingEnd end});
 
 class RecordingIncomingCallPresenter extends NoopIncomingCallPresenter {

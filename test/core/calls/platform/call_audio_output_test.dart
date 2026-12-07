@@ -109,23 +109,6 @@ void main() {
         );
       }
     });
-
-    test('a platform without native call audio or CallKit reads nothing and '
-        'asks native for nothing', () async {
-      final output = callAudioOutputFor(
-        capabilitiesLike(androidCapabilities, nativeCallAudio: false),
-      );
-
-      expectNothingConnected(await output.read());
-      expect(await output.begin(CallAudioRoute.speaker), isNull);
-      await output.apply(CallAudioRoute.earpiece);
-      output.watch(() {});
-      output.unwatch();
-      await output.end();
-
-      expect(output, isA<NoCallAudioOutput>());
-      expect(native.calls, isEmpty);
-    });
   });
 
   group('running the audio session', () {

@@ -34,6 +34,7 @@ import '../../../helpers/fake_matrix.dart';
 import '../../../helpers/fixed_open_room.dart';
 import '../../../helpers/hybrid_fake_async.dart';
 import '../../../helpers/native_method_calls.dart';
+import '../../../helpers/noop_incoming_call_presenter.dart';
 import '../../../helpers/notifying_client.dart';
 import '../../../helpers/platform_capabilities.dart';
 import '../../../helpers/preferences_container.dart';

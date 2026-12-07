@@ -39,6 +39,7 @@ import '../../../helpers/fake_encryption.dart';
 import '../../../helpers/fake_local_notifications.dart';
 import '../../../helpers/fake_matrix.dart';
 import '../../../helpers/hybrid_fake_async.dart';
+import '../../../helpers/noop_incoming_call_presenter.dart';
 import '../../../helpers/notifying_client.dart';
 
 class _ScriptedClient extends ZunoClient with TestDecryption {

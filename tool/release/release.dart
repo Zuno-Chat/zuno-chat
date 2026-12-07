@@ -112,32 +112,45 @@ Set<String> cherryPickSources(String messages) => {
 const maxNotesLength = 500;
 
 const _newHeading = 'New';
+const _fixedHeading = 'Fixed';
 const _bullet = '• ';
-final _fixedLine = RegExp(r'^Fixed (\d+) bugs?\.?$');
+final _moreBugs = RegExp(r'^• \+(\d+) more bugs?\.?$');
 
 String mergeNotes(Iterable<({String path, String text})> files) {
   final features = <String>{};
-  var fixes = 0;
+  final fixes = <String>{};
+  var moreBugs = 0;
   for (final file in files) {
+    Set<String>? section;
     for (final raw in file.text.split('\n')) {
       final line = raw.trim();
-      if (line.isEmpty || line == _newHeading) continue;
-      if (line.startsWith(_bullet)) {
-        features.add(line);
+      if (line.isEmpty) continue;
+      if (line == _newHeading || line == _fixedHeading) {
+        section = line == _newHeading ? features : fixes;
         continue;
       }
-      final fixed = _fixedLine.firstMatch(line);
-      if (fixed == null) {
+      final more = _moreBugs.firstMatch(line);
+      if (more != null && section == fixes) {
+        moreBugs += int.parse(more[1]!);
+        continue;
+      }
+      if (more != null || section == null || !line.startsWith(_bullet)) {
         throw FormatException(
-          '${file.path}: "$line" is neither a New bullet nor a Fixed count',
+          '${file.path}: "$line" is not a bullet under New or Fixed',
         );
       }
-      fixes += int.parse(fixed[1]!);
+      section.add(line);
     }
   }
   return [
     if (features.isNotEmpty) [_newHeading, ...features].join('\n'),
-    if (fixes > 0) 'Fixed $fixes ${fixes == 1 ? 'bug' : 'bugs'}.',
+    if (fixes.isNotEmpty || moreBugs > 0)
+      [
+        _fixedHeading,
+        ...fixes,
+        if (moreBugs > 0)
+          '• +$moreBugs more ${moreBugs == 1 ? 'bug' : 'bugs'}.',
+      ].join('\n'),
   ].join('\n\n');
 }
 
@@ -151,12 +164,17 @@ bool isReleaseCommit(String subject, Iterable<String> paths) =>
           path == 'pubspec.yaml' || path.startsWith('docs/release-notes/'),
     );
 
-String? notesProblem(String notes) {
+String? notesProblem(String path, String notes) {
   final text = notes.replaceAll('\r\n', '\n').trim();
-  if (text.isEmpty) return 'the release notes are empty';
+  if (text.isEmpty) return '$path: the release notes are empty';
+  try {
+    mergeNotes([(path: path, text: text)]);
+  } on FormatException catch (error) {
+    return error.message;
+  }
   final length = text.runes.length;
   if (length > maxNotesLength) {
-    return 'the release notes are $length characters; '
+    return '$path: the release notes are $length characters; '
         'Play allows $maxNotesLength';
   }
   return null;

@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zuno/core/push/handling/push_wake_lock.dart';
 
 import '../../../helpers/native_method_calls.dart';
-import '../../../helpers/platform_capabilities.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -133,51 +132,6 @@ void main() {
       });
 
       await expectLater(keepAwakeWhile(Future<void>.value()), completes);
-    });
-  });
-
-  group('on a platform without wake locks', () {
-    final noLocks = capabilitiesLike(
-      androidCapabilities,
-      headlessWakeLocks: false,
-    );
-    late List<String> calls;
-
-    setUp(() {
-      calls = [];
-      for (final lockChannel in [channel, refinementChannel]) {
-        messenger.setMockMethodCallHandler(lockChannel, (call) async {
-          calls.add('${lockChannel.name} ${call.method}');
-          return null;
-        });
-      }
-    });
-
-    test('releasing the push lock never reaches the native side', () async {
-      await releasePushWakeLock(capabilities: noLocks);
-
-      expect(calls, isEmpty);
-    });
-
-    test(
-      'asking whether the app is in front never reaches it either',
-      () async {
-        expect(await nativePushAppInFront(capabilities: noLocks), isTrue);
-
-        expect(calls, isEmpty);
-      },
-    );
-
-    test('work still runs, with no lock taken', () async {
-      var ran = false;
-
-      await keepAwakeWhile(
-        Future<void>(() => ran = true),
-        capabilities: noLocks,
-      );
-
-      expect(ran, isTrue);
-      expect(calls, isEmpty);
     });
   });
 }
