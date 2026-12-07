@@ -37,7 +37,7 @@ MapTiles _offlineTiles() => MapTiles(
 );
 
 void main() {
-  testWidgets('without a tile proxy the pin shows coordinates, not a map', (
+  testWidgets('without a tile proxy the pin shows coordinates, not tiles', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -53,7 +53,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('52.5163, 13.3777'), findsOneWidget);
-    expect(find.byType(FlutterMap), findsNothing);
+    expect(find.byType(TileLayer), findsNothing);
     expect(find.text('14:02'), findsOneWidget);
   });
 

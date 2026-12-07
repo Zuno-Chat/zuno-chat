@@ -205,7 +205,10 @@ one rule for what counts.
   photo or video thumbnail shows the event's `xyz.amorgan.blurhash`, laid
   out at the media's own size, until its first frame paints, so there is
   no blank gap between download and decode; without one it is a plain grey
-  fill. A failed photo or video in the viewer says so with Try again.
+  fill. The viewer stands a photo in with the chat's thumbnail instead,
+  the very picture the opening flight showed, so landing never blanks or
+  blurs while the full photo loads. A failed photo or video in the viewer
+  says so with Try again.
 - **A loading spinner waits before it shows.** A photo still downloading,
   in a bubble, a gallery tile or the viewer, shows its spinner only after
   a short wait, so a picture already on the phone (decoded in a few
@@ -220,6 +223,13 @@ one rule for what counts.
   rebuilds and byte-cache churn. A failed download is tried again when the
   connection comes back, when the image is shown afresh or on Try again;
   one that downloaded but cannot be decoded is not.
+- **A thumbnail the SDK answers with the full file shares the full file's
+  cache key** (no thumbnail, or one no smaller than the photo), so the chat
+  and the viewer download and keep that file once.
+- **A photo's shape is its event's width and height, else its decoded
+  picture's**: Matrix lets senders leave `info` out, so the image provider
+  records the shape of the first frame it decodes for such an event, for
+  the viewer to lay it out by.
 - **A message sent in clear wears a red lock badge** straddling its
   bubble's top corner on the side facing the middle of the screen, clear of
   the avatar and the reactions. It sits level with the bubble's top, so it
@@ -360,7 +370,8 @@ client can resolve.
   forwarded** (`attachment_actions.dart` owns the rule): a voice message
   shows a spinner in place of play while it sends and a greyed play once
   not sent, and a gallery still sending shares and saves only its sent
-  items.
+  items. The rule is checked before the byte cache, since a thumbnail
+  fetch can leave the full file's bytes there.
 - **Anything whose upload already finished resends its content as is**,
   because the SDK lets go of its copy once the upload finishes, and its own
   resend would upload again and drop the row when it finds nothing.
@@ -645,6 +656,10 @@ edit.
 - **Opening flies the photo from its thumbnail, and closing flies it
   back.** Only the opened item flies back; one reached by swiping fades
   out. With reduced motion the viewer appears and leaves at once.
+- **The viewer frames a photo at its shape**, following a shape learned
+  while it shows without rebuilding the photo, since a frame filling the
+  screen made the flight swell the cropped thumbnail to screen height and
+  snap on landing.
 - **Not built**: Show in chat (dropped), editing, cropping, a slideshow
   and video zoom.
 

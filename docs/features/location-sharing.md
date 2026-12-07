@@ -39,8 +39,8 @@ cache.
 
 **Server contract** (the server repo): `https://maps.zuno.chat/{z}/{x}/{y}`
 answers the app's User-Agent with a 256 px raster tile, up to zoom 19, and
-refuses other clients. The credit ships in the app and must not start with
-`©`, because flutter_map adds its own.
+refuses other clients. The credit ships in the app, its `©` marks
+included.
 
 ## Pin: decisions
 
@@ -53,8 +53,12 @@ refuses other clients. The credit ships in the app and must not start with
   can be extracted and buys the vendor's whole API, while the proxy passes
   only tile coordinates, caps spend and never shows the vendor a user's
   address; a key rotation or style change is a server edit, not a release.
-- **Degrade, never fail.** With no usable source, the map becomes a grid
-  with the pin, the coordinates and Open in Maps.
+- **Degrade, never fail.** With no usable source, the map works the same
+  over its grid, with the pin, the coordinates and Open in Maps, and tiles
+  that arrive later fill it in without moving it.
+- **The grid is the map's own background**, flutter_map's in the media
+  placeholder's grey, so it pans and zooms with the map and shows wherever
+  a tile has not loaded.
 - **`flutter_map`, not `google_maps_flutter`**, which would pull in Play
   Services. **`geolocator` owns location** because it sees states
   `permission_handler` cannot, such as services turned off and approximate

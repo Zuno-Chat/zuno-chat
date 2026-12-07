@@ -13,15 +13,22 @@ import '../../../errors/best_effort.dart';
 import '../../../errors/caught_errors.dart';
 import '../../../files/file_system.dart';
 import '../../../files/unique_name.dart';
+import '../media_size.dart';
 
-String attachmentCacheKey(Event event, {required bool thumbnail}) =>
-    '${event.eventId}:${thumbnail ? 'thumb' : 'full'}';
+String attachmentCacheKey(Event event, {required bool thumbnail}) {
+  final own =
+      thumbnail &&
+      event.attachmentOrThumbnailMxcUrl(getThumbnail: true) !=
+          event.attachmentMxcUrl;
+  return '${event.eventId}:${own ? 'thumb' : 'full'}';
+}
 
 var _accountGeneration = 0;
 
 void forgetAccountAttachments() {
   _accountGeneration++;
   AttachmentCache.instance.clear();
+  forgetDecodedShapes();
 }
 
 class _AccountForgotten implements Exception {

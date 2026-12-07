@@ -37,11 +37,36 @@ class ViewerFrame extends StatelessWidget {
   const ViewerFrame({required this.event, required this.child, super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final size = mediaSize(event.mediaWidth, event.mediaHeight);
-    if (size == null) return SizedBox.expand(child: child);
-    return Center(
-      child: AspectRatio(aspectRatio: size.$1 / size.$2, child: child),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: learnedMediaShapes,
+    builder: (context, child) => CustomSingleChildLayout(
+      delegate: _CenteredShape(event.mediaShape),
+      child: child,
+    ),
+    child: child,
+  );
+}
+
+class _CenteredShape extends SingleChildLayoutDelegate {
+  final double? shape;
+
+  const _CenteredShape(this.shape);
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final box = constraints.biggest;
+    final shape = this.shape;
+    return BoxConstraints.tight(
+      shape == null
+          ? box
+          : applyBoxFit(BoxFit.contain, Size(shape, 1), box).destination,
     );
   }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) =>
+      Alignment.center.inscribe(childSize, Offset.zero & size).topLeft;
+
+  @override
+  bool shouldRelayout(_CenteredShape oldDelegate) => oldDelegate.shape != shape;
 }

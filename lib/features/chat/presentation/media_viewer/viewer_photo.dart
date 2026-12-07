@@ -3,6 +3,7 @@ import 'package:matrix/matrix.dart';
 
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/matrix/media/attachments/cached_attachment_image.dart';
+import '../../../../core/matrix/media/attachments/cover_image.dart';
 import '../../../../core/ui/failure_notice.dart';
 import '../../../../core/ui/media_loading.dart';
 import '../../../../core/ui/zoomable.dart';
@@ -48,6 +49,10 @@ class _ViewerPhotoState extends State<ViewerPhoto> {
       image: _decoded,
       gaplessPlayback: true,
       fit: BoxFit.contain,
+      standIn: attachmentThumbnail(
+        widget.event,
+        placeholder: const SizedBox.shrink(),
+      ),
       progress: const MediaSpinner(),
       failure: (retry) => Center(
         child: FittedBox(

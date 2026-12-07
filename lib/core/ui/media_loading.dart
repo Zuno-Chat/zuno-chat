@@ -7,9 +7,11 @@ import 'zuno_colors.dart';
 class MediaPlaceholder extends StatelessWidget {
   const MediaPlaceholder({super.key});
 
+  static Color colorOf(ColorScheme colors) => colors.surfaceContainerHighest;
+
   @override
   Widget build(BuildContext context) =>
-      ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest);
+      ColoredBox(color: colorOf(Theme.of(context).colorScheme));
 }
 
 class MediaSpinner extends StatelessWidget {

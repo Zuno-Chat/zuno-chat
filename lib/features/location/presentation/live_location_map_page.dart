@@ -275,41 +275,24 @@ class _LiveMapState extends ConsumerState<_LiveMap> with VisibleInFront {
         if (share.position case final position?)
           (share: share, geo: position.geo),
     ];
-    final attribution = tiles?.attribution;
     final map = LayoutBuilder(
-      builder: (context, constraints) => FlutterMap(
-        mapController: _map,
-        options: MapOptions(
-          initialCenter: _start,
-          initialZoom: locationMapZoom,
-          minZoom: math.min(
-            minFullMapZoom,
-            zoomToFit(
-              _spread!,
-              constraints.biggest,
-              padding: const EdgeInsets.all(_markerSize),
-            ),
+      builder: (context, constraints) => BaseMap(
+        controller: _map,
+        tiles: tiles,
+        persistTiles: false,
+        initialCenter: _start,
+        minZoom: math.min(
+          minFullMapZoom,
+          zoomToFit(
+            _spread!,
+            constraints.biggest,
+            padding: const EdgeInsets.all(_markerSize),
           ),
-          maxZoom: maxTileZoom,
-          cameraConstraint: CameraConstraint.containCenter(bounds: _region),
-          backgroundColor: tiles == null
-              ? Colors.transparent
-              : colors.surfaceContainerHighest,
-          interactionOptions: const InteractionOptions(
-            flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-          ),
-          onMapReady: _onMapReady,
-          onPositionChanged: _onPositionChanged,
         ),
-        children: [
-          if (tiles != null)
-            TileLayer(
-              urlTemplate: tiles.urlTemplate,
-              tileProvider: tiles.ephemeralTileProvider,
-              userAgentPackageName: 'im.zuno.chat',
-              maxNativeZoom: maxTileZoom.toInt(),
-              panBuffer: 0,
-            ),
+        cameraConstraint: CameraConstraint.containCenter(bounds: _region),
+        onMapReady: _onMapReady,
+        onPositionChanged: _onPositionChanged,
+        layers: [
           CircleLayer(
             circles: [
               for (final geo in [
@@ -352,22 +335,13 @@ class _LiveMapState extends ConsumerState<_LiveMap> with VisibleInFront {
                 ),
             ],
           ),
-          if (attribution != null) MapAttribution(attribution),
         ],
       ),
     );
-    final layered = tiles != null
-        ? map
-        : Stack(
-            children: [
-              const Positioned.fill(child: MapGrid()),
-              Positioned.fill(child: map),
-            ],
-          );
-    if (!widget.canShowMe) return layered;
+    if (!widget.canShowMe) return map;
     return Stack(
       children: [
-        Positioned.fill(child: layered),
+        Positioned.fill(child: map),
         Positioned(
           right: 12,
           bottom: 12,

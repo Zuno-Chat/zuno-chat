@@ -8,4 +8,4 @@ Fixed
 • Unsent photos and files are no longer stored on your device.
 • Sending videos in two chats at once no longer fails.
 • Two sends at once each show their own progress.
-• +5 more bugs.
+• +8 more bugs.

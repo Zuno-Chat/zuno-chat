@@ -22,7 +22,7 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           channel: stable
-          flutter-version: 3.47.5
+          flutter-version-file: pubspec.yaml
           cache: true
       - run: bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" flutter pub get
       - run: bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" dart pub get
@@ -75,7 +75,7 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           channel: stable
-          flutter-version: 3.47.5
+          flutter-version-file: pubspec.yaml
           cache: true
       - run: bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" flutter pub get
       - run: bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" flutter build apk --debug
@@ -94,7 +94,7 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           channel: stable
-          flutter-version: 3.47.5
+          flutter-version-file: pubspec.yaml
           cache: true
       - run: bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" flutter pub get
       - run: bash "$GITHUB_WORKSPACE/tool/ci/retry_network.sh" flutter build ios --config-only --no-codesign

@@ -23,25 +23,21 @@ class LocationMapView extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tiles = ref.watch(mapTilesProvider).value;
-    if (tiles == null) return const _GridFallback();
-    return _TiledMap(
-      tiles: tiles,
-      point: LatLng(geo.latitude, geo.longitude),
-      interactive: interactive,
-      persistTiles: persistTiles,
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => _PinMap(
+    tiles: ref.watch(mapTilesProvider).value,
+    point: LatLng(geo.latitude, geo.longitude),
+    interactive: interactive,
+    persistTiles: persistTiles,
+  );
 }
 
-class _TiledMap extends StatefulWidget {
-  final MapTiles tiles;
+class _PinMap extends StatefulWidget {
+  final MapTiles? tiles;
   final LatLng point;
   final bool interactive;
   final bool persistTiles;
 
-  const _TiledMap({
+  const _PinMap({
     required this.tiles,
     required this.point,
     required this.interactive,
@@ -49,17 +45,17 @@ class _TiledMap extends StatefulWidget {
   });
 
   @override
-  State<_TiledMap> createState() => _TiledMapState();
+  State<_PinMap> createState() => _PinMapState();
 }
 
-class _TiledMapState extends State<_TiledMap> {
+class _PinMapState extends State<_PinMap> {
   final _map = MapController();
   late final LatLng _start = widget.point;
   late LatLngBounds _reach = neighbourhoodBounds([_start]);
   var _ready = false;
 
   @override
-  void didUpdateWidget(_TiledMap old) {
+  void didUpdateWidget(_PinMap old) {
     super.didUpdateWidget(old);
     if (old.point == widget.point) return;
     _reach = grownNeighbourhood(_reach, widget.point);
@@ -85,53 +81,31 @@ class _TiledMapState extends State<_TiledMap> {
 
   @override
   Widget build(BuildContext context) {
-    final tiles = widget.tiles;
     final interactive = widget.interactive;
-    final colors = Theme.of(context).colorScheme;
-    return IgnorePointer(
-      ignoring: !interactive,
-      child: FlutterMap(
-        mapController: _map,
-        options: MapOptions(
-          initialCenter: _start,
-          initialZoom: locationMapZoom,
-          minZoom: interactive ? minFullMapZoom : null,
-          maxZoom: maxTileZoom,
-          cameraConstraint: interactive
-              ? CameraConstraint.contain(bounds: _reach)
-              : const CameraConstraint.unconstrained(),
-          backgroundColor: colors.surfaceContainerHighest,
-          interactionOptions: InteractionOptions(
-            flags: interactive
-                ? InteractiveFlag.all & ~InteractiveFlag.rotate
-                : InteractiveFlag.none,
-          ),
-          onMapReady: _onMapReady,
+    return BaseMap(
+      controller: _map,
+      tiles: widget.tiles,
+      persistTiles: widget.persistTiles,
+      initialCenter: _start,
+      minZoom: interactive ? minFullMapZoom : null,
+      cameraConstraint: interactive
+          ? CameraConstraint.contain(bounds: _reach)
+          : const CameraConstraint.unconstrained(),
+      interactive: interactive,
+      onMapReady: _onMapReady,
+      layers: [
+        MarkerLayer(
+          markers: [
+            Marker(
+              point: widget.point,
+              width: _pinSize,
+              height: _pinSize,
+              alignment: Alignment.topCenter,
+              child: const _LocationPin(),
+            ),
+          ],
         ),
-        children: [
-          TileLayer(
-            urlTemplate: tiles.urlTemplate,
-            tileProvider: widget.persistTiles
-                ? tiles.tileProvider
-                : tiles.ephemeralTileProvider,
-            userAgentPackageName: 'im.zuno.chat',
-            maxNativeZoom: maxTileZoom.toInt(),
-            panBuffer: 0,
-          ),
-          MarkerLayer(
-            markers: [
-              Marker(
-                point: widget.point,
-                width: _pinSize,
-                height: _pinSize,
-                alignment: Alignment.topCenter,
-                child: const _LocationPin(),
-              ),
-            ],
-          ),
-          if (interactive) MapAttribution(tiles.attribution),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -145,19 +119,5 @@ class _LocationPin extends StatelessWidget {
     size: _pinSize,
     color: Theme.of(context).colorScheme.primary,
     shadows: const [Shadow(blurRadius: 4, color: mapMarkerShadowColor)],
-  );
-}
-
-class _GridFallback extends StatelessWidget {
-  const _GridFallback();
-
-  @override
-  Widget build(BuildContext context) => const MapGrid(
-    child: Center(
-      child: Padding(
-        padding: EdgeInsets.only(bottom: _pinSize),
-        child: _LocationPin(),
-      ),
-    ),
   );
 }

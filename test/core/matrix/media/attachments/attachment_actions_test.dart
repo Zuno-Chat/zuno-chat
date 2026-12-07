@@ -477,6 +477,50 @@ void main() {
         expect(p.basename(device.exported.single.path), 'report');
       });
     });
+
+    group('cachedAttachmentBytes', () {
+      test('a photo without a thumbnail downloads once for its thumbnail '
+          'and itself', () async {
+        final event = photo();
+
+        await cachedAttachmentBytes(event, thumbnail: true);
+
+        expect(await cachedAttachmentBytes(event), server.served);
+        expect(server.downloads, hasLength(1));
+      });
+
+      test('a photo whose thumbnail is no smaller than itself downloads '
+          'once', () async {
+        final event = server.attachment(
+          eventId: r'$tiny',
+          thumbnailId: 'tiny-thumb',
+          info: {
+            'size': 10,
+            'thumbnail_info': {'size': 10},
+          },
+        );
+
+        await cachedAttachmentBytes(event, thumbnail: true);
+        await cachedAttachmentBytes(event);
+
+        expect(server.downloads.single.pathSegments.last, 'tiny');
+      });
+
+      test('a photo with a thumbnail downloads each on its own', () async {
+        final event = server.attachment(
+          eventId: r'$framed',
+          thumbnailId: 'framed-thumb',
+        );
+
+        await cachedAttachmentBytes(event, thumbnail: true);
+        await cachedAttachmentBytes(event);
+
+        expect(
+          [for (final download in server.downloads) download.pathSegments.last],
+          ['framed-thumb', 'framed'],
+        );
+      });
+    });
   });
 
   group('an unsent message', () {
@@ -522,5 +566,23 @@ void main() {
         expect(server.downloads, isEmpty);
       });
     }
+
+    test('never opens from bytes already in memory, such as the ones its '
+        'thumbnail left', () async {
+      final event = unsent();
+      AttachmentCache.instance.put(
+        attachmentCacheKey(event, thumbnail: true),
+        recording,
+      );
+
+      await expectLater(
+        cachedAttachmentBytes(event),
+        throwsA(isA<FileNoLongerInCacheException>()),
+      );
+      await expectLater(
+        cachedAttachmentFile(event),
+        throwsA(isA<FileNoLongerInCacheException>()),
+      );
+    });
   });
 }

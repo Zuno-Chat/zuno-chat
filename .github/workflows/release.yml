@@ -33,7 +33,7 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           channel: stable
-          flutter-version: 3.47.5
+          flutter-version-file: pubspec.yaml
           cache: true
       - id: guard
         env:
@@ -90,7 +90,7 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           channel: stable
-          flutter-version: 3.47.5
+          flutter-version-file: pubspec.yaml
           cache: true
       - env:
           DOTENV: ${{ secrets.DOTENV }}
@@ -148,7 +148,7 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           channel: stable
-          flutter-version: 3.47.5
+          flutter-version-file: pubspec.yaml
           cache: true
       - uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38
         with:

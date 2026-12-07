@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:matrix/matrix.dart';
 
 import '../../../ui/zuno_motion.dart';
+import '../media_size.dart';
 import 'attachment_actions.dart';
 import 'attachment_cache.dart';
 import 'blurhash_image.dart';
@@ -28,6 +29,7 @@ class CachedAttachmentImage extends StatefulWidget {
   image;
   final BoxFit? fit;
   final Widget placeholder;
+  final Widget? standIn;
   final Widget? progress;
   final Widget Function(VoidCallback? retry)? failure;
   final bool gaplessPlayback;
@@ -38,6 +40,7 @@ class CachedAttachmentImage extends StatefulWidget {
     this.image,
     this.fit,
     this.placeholder = const SizedBox.shrink(),
+    this.standIn,
     this.progress,
     this.failure,
     this.gaplessPlayback = false,
@@ -75,6 +78,7 @@ class _CachedAttachmentImageState extends State<CachedAttachmentImage> {
   }
 
   Widget get _standIn {
+    if (widget.standIn case final standIn?) return standIn;
     final blurhash = BlurhashImage.of(
       widget.event,
       thumbnail: widget.thumbnail,
@@ -169,10 +173,10 @@ class _DownloadFailed implements Exception {
 class _AttachmentImage extends ImageProvider<(Type, String)> {
   final Event event;
   final bool thumbnail;
+  final String _cacheKey;
 
-  const _AttachmentImage(this.event, {required this.thumbnail});
-
-  String get _cacheKey => attachmentCacheKey(event, thumbnail: thumbnail);
+  _AttachmentImage(this.event, {required this.thumbnail})
+    : _cacheKey = attachmentCacheKey(event, thumbnail: thumbnail);
 
   @override
   Future<(Type, String)> obtainKey(ImageConfiguration configuration) =>
@@ -182,11 +186,25 @@ class _AttachmentImage extends ImageProvider<(Type, String)> {
   ImageStreamCompleter loadImage(
     (Type, String) key,
     ImageDecoderCallback decode,
-  ) => MultiFrameImageStreamCompleter(
-    codec: _load(key, decode),
-    scale: 1,
-    debugLabel: _cacheKey,
-  );
+  ) {
+    final completer = MultiFrameImageStreamCompleter(
+      codec: _load(key, decode),
+      scale: 1,
+      debugLabel: _cacheKey,
+    );
+    if (event.mediaShape == null) _learnShape(completer);
+    return completer;
+  }
+
+  void _learnShape(ImageStreamCompleter completer) {
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener((info, _) {
+      completer.removeListener(listener);
+      rememberDecodedShape(event, info.image.width, info.image.height);
+      info.dispose();
+    }, onError: (_, _) => completer.removeListener(listener));
+    completer.addListener(listener);
+  }
 
   Future<ui.Codec> _load(
     (Type, String) key,
