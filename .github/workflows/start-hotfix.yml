@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       notes:
-        description: Store release notes, plain text, 500 characters max
+        description: Store release notes, a Fixed heading then one bullet per fix, 500 characters max. They span lines, so start it with gh workflow run start-hotfix.yml -f commits=SHA -F notes=@notes.txt
         required: true
         type: string
 

@@ -46,9 +46,11 @@ upload is a job in `release.yml`.
   patch.
 - **Notes**: at the cut, every unshipped `docs/release-notes/X.Y.Z.txt`
   (above the highest tag) and `next.txt` merge into the new version's file,
-  "New" lines joined and bug counts added, and `next.txt` is emptied. The
-  result must keep the New/Fixed shape, be non-empty and stay at most 500
-  characters (Play's limit), or the cut stops.
+  New and Fixed bullets joined and their closing `• +N more bugs.` lines
+  added up, and `next.txt` is emptied. Notes must be bullets under New or
+  Fixed, non-empty and at most 500 characters (Play's limit), checked at
+  the cut, the hotfix start and the guard, so malformed notes never reach a
+  store.
 
 ## Workflows
 
@@ -107,8 +109,7 @@ upload is a job in `release.yml`.
   release, so a bad release reaches everyone and the fix is a hotfix.
 - **The next cut skips commits named in a `cherry picked from`
   trailer**, so a fix shipped as a hotfix or picked onto a waiting cut is
-  not counted twice. Take such fixes off the bug count in `next.txt` for the
-  same reason.
+  not counted twice. Take such fixes out of `next.txt` for the same reason.
 - **`start-hotfix` refuses while a cut waits to ship**: pick the fix onto
   the waiting rc with `-x` and run `ship-release` to ship it now, so two
   releases never race for the next version.
@@ -195,6 +196,9 @@ green without FCM or crash reporting.
   all on the hour, so both crons run off the hour; confirm `cut-release`
   ran on Wednesday and `ship-release` on Saturday, and start a missed one by
   hand.
+- **Hotfix notes span lines, which the Actions form's one-line field cannot
+  hold**, so start a hotfix with `gh workflow run start-hotfix.yml -f
+  commits=… -F notes=@notes.txt`.
 - **A hotfix must be done by hand** when its base tag predates the pipeline
   (`v1.3.0` and earlier) or the fix touches `.github/workflows/`, which
   `GITHUB_TOKEN` cannot push.

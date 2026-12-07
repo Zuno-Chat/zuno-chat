@@ -165,13 +165,16 @@ void main() {
   });
 
   group('mergeNotes', () {
-    test('joins New lines oldest first and adds up the fixes', () {
+    test('joins bullets oldest first and adds up the uncounted fixes', () {
       expect(
         mergeNotes([
-          (path: '1.7.1.txt', text: 'Fixed 1 bug.\n'),
-          (path: 'next.txt', text: 'New\n• Photos.\n\nFixed 9 bugs.\n'),
+          (path: '1.7.1.txt', text: 'Fixed\n• Calls ring.\n• +1 more bug.\n'),
+          (
+            path: 'next.txt',
+            text: 'New\n• Photos.\n\nFixed\n• Maps load.\n• +2 more bugs.\n',
+          ),
         ]),
-        'New\n• Photos.\n\nFixed 10 bugs.',
+        'New\n• Photos.\n\nFixed\n• Calls ring.\n• Maps load.\n• +3 more bugs.',
       );
       expect(
         mergeNotes([
@@ -182,20 +185,20 @@ void main() {
       );
     });
 
-    test('drops a New line both carry', () {
+    test('drops a bullet both carry', () {
       expect(
         mergeNotes([
-          (path: '1.7.1.txt', text: 'New\n• Maps.\n'),
-          (path: 'next.txt', text: 'New\n• Maps.\n\nFixed 2 bugs.\n'),
+          (path: '1.7.1.txt', text: 'New\n• Maps.\n\nFixed\n• Calls ring.\n'),
+          (path: 'next.txt', text: 'New\n• Maps.\n\nFixed\n• Calls ring.\n'),
         ]),
-        'New\n• Maps.\n\nFixed 2 bugs.',
+        'New\n• Maps.\n\nFixed\n• Calls ring.',
       );
     });
 
     test('leaves out an empty section and counts one bug singular', () {
       expect(
-        mergeNotes([(path: 'next.txt', text: 'Fixed 1 bug.')]),
-        'Fixed 1 bug.',
+        mergeNotes([(path: 'next.txt', text: 'Fixed\n• +1 more bug.')]),
+        'Fixed\n• +1 more bug.',
       );
       expect(
         mergeNotes([(path: 'next.txt', text: 'New\n• Maps.')]),
@@ -213,31 +216,42 @@ void main() {
     test('accepts CRLF, trailing spaces and either plural', () {
       expect(
         mergeNotes([
-          (path: 'next.txt', text: 'New\r\n• Maps.  \r\n\r\nFixed 1 bugs.\r\n'),
+          (
+            path: 'next.txt',
+            text: 'New\r\n• Maps.  \r\n\r\nFixed\r\n• +1 more bugs.\r\n',
+          ),
         ]),
-        'New\n• Maps.\n\nFixed 1 bug.',
+        'New\n• Maps.\n\nFixed\n• +1 more bug.',
       );
       expect(
-        mergeNotes([(path: 'next.txt', text: 'Fixed 2 bug.')]),
-        'Fixed 2 bugs.',
+        mergeNotes([(path: 'next.txt', text: 'Fixed\n• +2 more bug.')]),
+        'Fixed\n• +2 more bugs.',
       );
       expect(
-        mergeNotes([(path: 'next.txt', text: 'Fixed 2 bugs')]),
-        'Fixed 2 bugs.',
+        mergeNotes([(path: 'next.txt', text: 'Fixed\n• +2 more bugs')]),
+        'Fixed\n• +2 more bugs.',
       );
     });
 
-    test('refuses a line that is neither a New line nor a fix count', () {
-      expect(
-        () => mergeNotes([(path: 'next.txt', text: 'Maps in chats.\n')]),
-        throwsA(
-          isA<FormatException>().having(
-            (error) => error.message,
-            'message',
-            contains('next.txt: "Maps in chats."'),
+    test('refuses a line that is not a bullet under New or Fixed', () {
+      for (final (:text, :line) in [
+        (text: 'Maps in chats.\n', line: 'Maps in chats.'),
+        (text: '• Maps in chats.\n', line: '• Maps in chats.'),
+        (text: 'New\n• +2 more bugs.\n', line: '• +2 more bugs.'),
+        (text: 'Fixed 2 bugs.\n', line: 'Fixed 2 bugs.'),
+      ]) {
+        expect(
+          () => mergeNotes([(path: 'next.txt', text: text)]),
+          throwsA(
+            isA<FormatException>().having(
+              (error) => error.message,
+              'message',
+              startsWith('next.txt: "$line"'),
+            ),
           ),
-        ),
-      );
+          reason: text,
+        );
+      }
     });
   });
 
@@ -301,22 +315,45 @@ void main() {
 
   group('notesProblem', () {
     test('accepts notes up to 500 characters', () {
-      expect(notesProblem('Calls ring on the lock screen.\n'), isNull);
-      expect(notesProblem('a' * 500), isNull);
+      expect(
+        notesProblem('1.3.1.txt', 'Fixed\n• Calls ring on the lock screen.\n'),
+        isNull,
+      );
+      expect(notesProblem('1.3.1.txt', 'Fixed\n• ${'a' * 492}'), isNull);
     });
 
     test('rejects empty or whitespace-only notes', () {
-      expect(notesProblem(''), contains('empty'));
-      expect(notesProblem(' \r\n\n'), contains('empty'));
+      expect(
+        notesProblem('1.3.1.txt', ''),
+        '1.3.1.txt: the release notes are empty',
+      );
+      expect(notesProblem('1.3.1.txt', ' \r\n\n'), contains('empty'));
     });
 
     test('rejects notes over 500 characters', () {
-      expect(notesProblem('a' * 501), contains('501'));
+      expect(
+        notesProblem('1.3.1.txt', 'Fixed\n• ${'a' * 493}'),
+        startsWith('1.3.1.txt: the release notes are 501 characters'),
+      );
+    });
+
+    test('rejects a line that is not a bullet under New or Fixed', () {
+      expect(
+        notesProblem('1.3.1.txt', 'Fixed • Calls ring.'),
+        '1.3.1.txt: "Fixed • Calls ring." is not a bullet under New or Fixed',
+      );
+      expect(notesProblem('1.3.1.txt', 'Fixed 1 bug.\n'), isNotNull);
     });
 
     test('counts characters, not code units or CRLF bytes', () {
-      expect(notesProblem('${'🎉' * 500}\r\n'), isNull);
-      expect(notesProblem(List.filled(250, 'a').join('\r\n')), isNull);
+      expect(notesProblem('1.3.1.txt', 'Fixed\n• ${'🎉' * 492}\r\n'), isNull);
+      expect(
+        notesProblem(
+          '1.3.1.txt',
+          'Fixed\r\n${List.filled(123, '• a').join('\r\n')}',
+        ),
+        isNull,
+      );
     });
   });
 

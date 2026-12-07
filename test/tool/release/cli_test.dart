@@ -89,7 +89,7 @@ void main() {
     await release(['bump', '1.3.1']);
     File('${repo.path}/docs/release-notes/1.3.1.txt')
       ..createSync(recursive: true)
-      ..writeAsStringSync('Fixes a crash.\n');
+      ..writeAsStringSync('Fixed\n• Calls ring.\n');
     final result = await guard('rc/1.3.1');
     expect(result.stdout, '1.3.1\n', reason: '${result.stderr}');
   });
@@ -98,7 +98,7 @@ void main() {
     await release(['bump', '1.3.1']);
     File('${repo.path}/docs/release-notes/1.3.1.txt')
       ..createSync(recursive: true)
-      ..writeAsStringSync('Fixes a crash.\n');
+      ..writeAsStringSync('Fixed\n• Calls ring.\n');
     git(['add', '.']);
     commit('chore: release 1.3.1');
     git(['push', '--quiet', 'origin', 'HEAD~1:refs/heads/rc/1.3.1']);
@@ -121,7 +121,7 @@ void main() {
       await release(['bump', '1.4.0']);
       File('${repo.path}/docs/release-notes/1.4.0.txt')
         ..createSync(recursive: true)
-        ..writeAsStringSync('Maps.\n');
+        ..writeAsStringSync('New\n• Maps.\n');
       git(['add', '.']);
       commit('chore: release 1.4.0');
       git(['branch', 'rc/1.4.0']);

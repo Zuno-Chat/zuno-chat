@@ -178,8 +178,8 @@ String? _cutNotes(String root, Version version) {
       (path: '$dir/$older.txt', text: notes[older]!.readAsStringSync()),
     (path: '$dir/next.txt', text: draft.readAsStringSync()),
   ]);
-  final problem = notesProblem(merged);
-  if (problem != null) throw ReleaseFailure('$dir/$version.txt: $problem');
+  final problem = notesProblem('$dir/$version.txt', merged);
+  if (problem != null) throw ReleaseFailure(problem);
   for (final older in pending) {
     notes[older]!.deleteSync();
   }
@@ -260,7 +260,7 @@ String? _bump(String root, Version version) {
 String? _checkNotes(String path) {
   final file = File(path);
   if (!file.existsSync()) throw ReleaseFailure('$path is missing');
-  final problem = notesProblem(file.readAsStringSync());
-  if (problem != null) throw ReleaseFailure('$path: $problem');
+  final problem = notesProblem(path, file.readAsStringSync());
+  if (problem != null) throw ReleaseFailure(problem);
   return null;
 }

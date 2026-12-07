@@ -1,1 +1,2 @@
-Fixed 1 bug.
+Fixed
+• Zoomed-in photos move with your finger on Android.
