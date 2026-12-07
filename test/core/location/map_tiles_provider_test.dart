@@ -67,7 +67,7 @@ void main() {
       final served = await tiles(container);
 
       expect(served?.urlTemplate, 'https://maps.zuno.chat/{z}/{x}/{y}');
-      expect(served?.attribution, 'MapTiler © OpenStreetMap contributors');
+      expect(served?.attribution, '© MapTiler © OpenStreetMap contributors');
       expect(served?.httpClient, same(tileClients.single));
       expect(tileRequests.map((uri) => '$uri'), [
         'https://maps.zuno.chat/0/0/0',

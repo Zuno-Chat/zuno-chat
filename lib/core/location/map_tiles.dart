@@ -12,7 +12,7 @@ class TileSource {
 
 const zunoTileSource = TileSource(
   urlTemplate: 'https://maps.zuno.chat/{z}/{x}/{y}',
-  attribution: 'MapTiler © OpenStreetMap contributors',
+  attribution: '© MapTiler © OpenStreetMap contributors',
 );
 
 Uri mapTileProbeUri(TileSource source) => Uri.parse(

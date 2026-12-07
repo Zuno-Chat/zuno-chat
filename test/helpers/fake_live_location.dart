@@ -237,6 +237,7 @@ class LiveLocationHarness {
   late final LiveLocationTestRoom room;
   LiveLocationSharing? _sharing;
   LiveLocationViewing? _viewing;
+  MapTiles? tiles;
 
   LiveLocationSharing get sharing => _sharing ??= LiveLocationSharing(
     client: client,
@@ -260,7 +261,7 @@ class LiveLocationHarness {
       ref.onDispose(viewing.dispose);
       return viewing;
     }),
-    mapTilesProvider.overrideWith((ref) async => null),
+    mapTilesProvider.overrideWith((ref) async => tiles),
   ];
 
   Future<void> startSharing({

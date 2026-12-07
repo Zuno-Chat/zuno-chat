@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:zuno/core/ui/media_loading.dart';
 import 'package:zuno/features/location/presentation/map_parts.dart';
 
 const _berlin = LatLng(52.52, 13.405);
@@ -181,12 +182,24 @@ void main() {
       find.descendant(of: find.byType(MapGrid), matching: find.text('pin')),
       findsOneWidget,
     );
+    final colors = Theme.of(tester.element(find.text('pin'))).colorScheme;
+    final grid = tester.widget<PlaceholderGridLayer>(
+      find.descendant(
+        of: find.byType(MapGrid),
+        matching: find.byType(PlaceholderGridLayer),
+      ),
+    );
+    expect(grid.gridOptions, MapGrid.optionsOf(colors));
     expect(
       find.descendant(
         of: find.byType(MapGrid),
-        matching: find.byType(CustomPaint),
+        matching: find.byType(MediaPlaceholder),
       ),
       findsOneWidget,
+    );
+    expect(
+      tester.getSize(find.byType(PlaceholderGridLayer)),
+      tester.getSize(find.byType(MapGrid)),
     );
   });
 }

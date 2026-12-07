@@ -4,15 +4,21 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import 'package:zuno/core/l10n/l10n.dart';
 import 'package:zuno/core/location/geo_uri.dart';
 import 'package:zuno/core/location/live_location_protocol.dart';
+import 'package:zuno/core/location/map_tiles.dart';
+import 'package:zuno/core/location/map_tiles_provider.dart';
+import 'package:zuno/core/ui/media_loading.dart';
 import 'package:zuno/features/location/presentation/live_location_map_page.dart';
+import 'package:zuno/features/location/presentation/map_parts.dart';
 
 import '../../../helpers/fake_device_keys.dart';
 import '../../../helpers/fake_geolocator.dart';
+import '../../../helpers/fake_http.dart';
 import '../../../helpers/fake_live_location.dart';
 
 void main() {
@@ -162,6 +168,43 @@ void main() {
       await pumpMap(tester);
 
       expect(optionsOf(tester).minZoom, 12);
+    });
+
+    testWidgets('without tiles the grid is the map\'s own, moving with it', (
+      tester,
+    ) async {
+      await harness.shareFrom('@bea:x', deviceId: 'TABLET');
+      harness.positionFrom('@bea:x', deviceId: 'TABLET', geo: berlin);
+      await tester.pump();
+      await pumpMap(tester);
+
+      expect(find.byType(TileLayer), findsNothing);
+      final options = optionsOf(tester);
+      final colors = Theme.of(tester.element(find.byType(FlutterMap)))
+          .colorScheme;
+      expect(options.backgroundColor, MediaPlaceholder.colorOf(colors));
+      expect(options.backgroundGridOptions, MapGrid.optionsOf(colors));
+    });
+
+    testWidgets('keeps its tiles off the disk, since they trace a route', (
+      tester,
+    ) async {
+      final tiles = harness.tiles = MapTiles(
+        source: const TileSource(
+          urlTemplate: 'https://tiles.example.org/{z}/{x}/{y}.png',
+          attribution: '© MapTiler',
+        ),
+        httpClient: FakeHttpClient((_) async => http.Response('', 404)),
+      );
+      await harness.shareFrom('@bea:x', deviceId: 'TABLET');
+      harness.positionFrom('@bea:x', deviceId: 'TABLET', geo: berlin);
+      await tester.pump();
+      await pumpMap(tester);
+
+      expect(
+        tester.widget<TileLayer>(find.byType(TileLayer)).tileProvider,
+        same(tiles.ephemeralTileProvider),
+      );
     });
 
     testWidgets('pans no further than the people sharing', (tester) async {

@@ -139,6 +139,10 @@ upload is a job in `release.yml`.
   of unused files finishes before the cache is saved; a daemon cleans up
   only when it stops, which CI never asks for and `gradlew --stop` does not
   wait on, and the carried-forward cache would grow forever.
+- **Flutter's version is `environment.flutter` in `pubspec.yaml`**, which
+  every workflow reads and Dependabot resolves against, so the lock it
+  writes holds the packages Flutter pins (such as `test_api`) at the
+  versions CI's Flutter has; an upgrade is that one line.
 - **Third-party actions are pinned to commit SHAs**, so a moved tag cannot
   change what a release runs, and Dependabot bumps them; GitHub's own
   `actions/*` stay on major tags.

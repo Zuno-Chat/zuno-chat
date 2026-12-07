@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../../core/location/map_tiles_provider.dart';
+import '../../../core/ui/media_loading.dart';
+
 const maxTileZoom = 19.0;
 const minFullMapZoom = 12.0;
 const locationMapZoom = 16.0;
@@ -68,23 +71,91 @@ LatLngBounds _union(LatLngBounds a, LatLngBounds b) => LatLngBounds.unsafe(
   west: math.min(a.west, b.west),
 );
 
-class MapAttribution extends StatelessWidget {
-  final String credit;
+class BaseMap extends StatelessWidget {
+  final MapController controller;
+  final MapTiles? tiles;
+  final bool persistTiles;
+  final LatLng initialCenter;
+  final double? minZoom;
+  final CameraConstraint cameraConstraint;
+  final bool interactive;
+  final VoidCallback? onMapReady;
+  final PositionCallback? onPositionChanged;
+  final List<Widget> layers;
 
-  const MapAttribution(this.credit, {super.key});
+  const BaseMap({
+    required this.controller,
+    required this.tiles,
+    required this.persistTiles,
+    required this.initialCenter,
+    this.minZoom,
+    required this.cameraConstraint,
+    this.interactive = true,
+    this.onMapReady,
+    this.onPositionChanged,
+    required this.layers,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final tiles = this.tiles;
     final colors = Theme.of(context).colorScheme;
-    return DefaultTextStyle(
-      style: TextStyle(
-        fontSize: 10,
-        color: colors.onSurfaceVariant.withValues(alpha: 0.7),
+    return IgnorePointer(
+      ignoring: !interactive,
+      child: FlutterMap(
+        mapController: controller,
+        options: MapOptions(
+          initialCenter: initialCenter,
+          initialZoom: locationMapZoom,
+          minZoom: minZoom,
+          maxZoom: maxTileZoom,
+          cameraConstraint: cameraConstraint,
+          backgroundColor: MediaPlaceholder.colorOf(colors),
+          backgroundGridOptions: MapGrid.optionsOf(colors),
+          interactionOptions: InteractionOptions(
+            flags: interactive
+                ? InteractiveFlag.all & ~InteractiveFlag.rotate
+                : InteractiveFlag.none,
+          ),
+          onMapReady: onMapReady,
+          onPositionChanged: onPositionChanged,
+        ),
+        children: [
+          if (tiles != null)
+            TileLayer(
+              urlTemplate: tiles.urlTemplate,
+              tileProvider: persistTiles
+                  ? tiles.tileProvider
+                  : tiles.ephemeralTileProvider,
+              userAgentPackageName: 'im.zuno.chat',
+              maxNativeZoom: maxTileZoom.toInt(),
+              panBuffer: 0,
+            ),
+          ...layers,
+          if (tiles != null && interactive) _Attribution(tiles.attribution),
+        ],
       ),
-      child: SimpleAttributionWidget(
+    );
+  }
+}
+
+class _Attribution extends StatelessWidget {
+  final String credit;
+
+  const _Attribution(this.credit);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SafeArea(
+      child: SimpleAttributionLayer.singleLink(
+        text: credit,
+        textStyle: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+        ),
         alignment: Alignment.topRight,
-        backgroundColor: colors.surface.withValues(alpha: 0.5),
-        source: Text(credit),
+        backgroundColor: theme.colorScheme.surface.withValues(alpha: 0.5),
       ),
     );
   }
@@ -95,44 +166,25 @@ class MapGrid extends StatelessWidget {
 
   const MapGrid({this.child, super.key});
 
+  static PlaceholderGridOptions optionsOf(ColorScheme colors) =>
+      PlaceholderGridOptions(
+        color: colors.outlineVariant,
+        spacing: 24,
+        majorStrokeWidth: 1,
+        numOfMinors: 0,
+      );
+
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return CustomPaint(
-      painter: _MapGridPainter(
-        background: colors.surfaceContainerHighest,
-        line: colors.outlineVariant,
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      const MediaPlaceholder(),
+      PlaceholderGridLayer(
+        gridOptions: optionsOf(Theme.of(context).colorScheme),
       ),
-      child: child,
-    );
-  }
-}
-
-class _MapGridPainter extends CustomPainter {
-  final Color background;
-  final Color line;
-
-  const _MapGridPainter({required this.background, required this.line});
-
-  static const _spacing = 24.0;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = background);
-    final paint = Paint()
-      ..color = line
-      ..strokeWidth = 1;
-    for (var x = _spacing; x < size.width; x += _spacing) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
-    }
-    for (var y = _spacing; y < size.height; y += _spacing) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_MapGridPainter old) =>
-      old.background != background || old.line != line;
+      ?child,
+    ],
+  );
 }
 
 class MapPreviewFrame extends StatelessWidget {
