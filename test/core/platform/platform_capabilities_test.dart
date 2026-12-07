@@ -253,6 +253,12 @@ final _capabilities = <_Capability>[
     ios: true,
   ),
   _Capability(
+    'videoReplayNeedsNewPlayer',
+    read: (c) => c.videoReplayNeedsNewPlayer,
+    android: true,
+    ios: false,
+  ),
+  _Capability(
     'apnsRegistration',
     read: (c) => c.apnsRegistration,
     android: false,

@@ -3,9 +3,9 @@ New
 
 Fixed
 • Zuno no longer signs you out unexpectedly.
+• Finished videos play again on Android.
 • Photos still loading show a spinner, not an empty frame.
 • Unsent photos and files are no longer stored on your device.
 • Sending videos in two chats at once no longer fails.
 • Two sends at once each show their own progress.
-• A community's page closes once you're removed from it.
-• +4 more bugs.
+• +5 more bugs.

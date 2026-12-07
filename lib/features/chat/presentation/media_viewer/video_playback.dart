@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:matrix/matrix.dart';
@@ -11,17 +12,42 @@ import '../../../../core/matrix/media/playable_media_file.dart';
 import '../../../../core/platform/platform_capabilities.dart';
 
 class VideoPlayback extends ChangeNotifier implements MediaPlayback {
-  final Event event;
+  final Future<File> Function() _file;
+  final String _label;
   final MediaAudioSession _audio;
   VideoPlayerController? _controller;
-  bool _loading = false;
+  Future<VideoPlayerController?>? _opening;
   Object? _error;
   bool _muted;
   bool _wasPlaying = false;
   bool _holdsSession = false;
   bool _disposed = false;
 
-  VideoPlayback(this.event, {required this._muted, required this._audio});
+  VideoPlayback(
+    this._file, {
+    required this._label,
+    required this._muted,
+    required this._audio,
+  });
+
+  VideoPlayback.event(
+    Event event, {
+    required bool muted,
+    required MediaAudioSession audio,
+  }) : this(
+         () => _attachmentFile(event),
+         label: 'load video',
+         muted: muted,
+         audio: audio,
+       );
+
+  static Future<File> _attachmentFile(Event event) async => playableMediaFile(
+    await cachedAttachmentFile(event),
+    mimetype: attachmentMimeType(event),
+    fileName: attachmentFileName(event),
+    fallbackExtension: '.mp4',
+    capabilities: ambientCapabilities,
+  );
 
   @override
   MediaSound get sound => MediaSound.video;
@@ -30,56 +56,69 @@ class VideoPlayback extends ChangeNotifier implements MediaPlayback {
   Object? get error => _error;
   bool get playing => _controller?.value.isPlaying ?? false;
 
+  Future<void> load() => _usable();
+
   Future<void> start() async {
-    final loaded = _controller;
-    if (loaded != null) return _play(loaded);
-    if (_loading) return;
-    _loading = true;
+    final controller = await _usable();
+    if (controller != null) await _play(controller);
+  }
+
+  Future<VideoPlayerController?> _usable() {
+    final current = _controller;
+    if (current != null &&
+        !(current.value.isCompleted &&
+            ambientCapabilities.videoReplayNeedsNewPlayer)) {
+      return Future.value(current);
+    }
+    return _opening ??= _replace(current).whenComplete(() => _opening = null);
+  }
+
+  Future<VideoPlayerController?> _replace(VideoPlayerController? old) async {
     _error = null;
     notifyListeners();
     try {
-      final controller = await _open();
+      final fresh = await _open();
       if (_disposed) {
-        await controller.dispose();
-        return;
+        await fresh.dispose();
+        return null;
       }
-      _controller = controller..addListener(_followController);
-      _loading = false;
+      if (old != null) _release(old);
+      _controller = fresh..addListener(_followController);
       notifyListeners();
-      await _play(controller);
+      return fresh;
     } catch (e, s) {
-      reportCaught('load video', e, s);
-      if (_disposed) return;
-      _loading = false;
-      _error = e;
-      notifyListeners();
+      reportCaught(_label, e, s);
+      if (!_disposed) {
+        _error = e;
+        notifyListeners();
+      }
+      return null;
     }
   }
 
   Future<VideoPlayerController> _open() async {
-    final file = await playableMediaFile(
-      await cachedAttachmentFile(event),
-      mimetype: attachmentMimeType(event),
-      fileName: attachmentFileName(event),
-      fallbackExtension: '.mp4',
-      capabilities: ambientCapabilities,
-    );
     final controller = VideoPlayerController.file(
-      file,
+      await _file(),
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
     );
     try {
       await controller.initialize();
       if (_muted) await controller.setVolume(0);
     } catch (_) {
-      await controller.dispose();
+      unawaited(controller.dispose());
       rethrow;
     }
     return controller;
   }
 
+  void _release(VideoPlayerController controller) {
+    controller.removeListener(_followController);
+    unawaited(controller.dispose());
+  }
+
   Future<void> _play(VideoPlayerController controller) async {
     await _holdSession(!_muted);
+    if (_disposed) return;
     await controller.play();
   }
 
@@ -98,17 +137,17 @@ class VideoPlayback extends ChangeNotifier implements MediaPlayback {
   }
 
   void togglePlay() {
-    final controller = _controller;
-    if (controller == null) return;
-    unawaited(
-      controller.value.isPlaying ? controller.pause() : _play(controller),
-    );
+    if (_controller == null) return;
+    unawaited(playing ? pause() : start());
   }
 
   @override
   Future<void> pause() async => _controller?.pause();
 
-  Future<void> seekTo(Duration position) async => _controller?.seekTo(position);
+  Future<void> seekTo(Duration position) async {
+    if (_controller == null) return;
+    await (await _usable())?.seekTo(position);
+  }
 
   set muted(bool value) {
     if (_muted == value) return;
@@ -127,10 +166,7 @@ class VideoPlayback extends ChangeNotifier implements MediaPlayback {
       unawaited(_audio.endPlayback(this));
     }
     final controller = _controller;
-    if (controller != null) {
-      controller.removeListener(_followController);
-      unawaited(controller.dispose());
-    }
+    if (controller != null) _release(controller);
     super.dispose();
   }
 }

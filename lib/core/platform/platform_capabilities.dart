@@ -43,6 +43,7 @@ class PlatformCapabilities {
   final bool callKit;
   final bool pictureInPicture;
   final bool playerNeedsMediaType;
+  final bool videoReplayNeedsNewPlayer;
   final bool recorderWritesOgg;
   final bool callMuteByInputMixer;
   final bool signOutWipeKeepsProcess;
@@ -106,6 +107,7 @@ class PlatformCapabilities {
     required this.callKit,
     required this.pictureInPicture,
     required this.playerNeedsMediaType,
+    required this.videoReplayNeedsNewPlayer,
     required this.recorderWritesOgg,
     required this.callMuteByInputMixer,
     required this.signOutWipeKeepsProcess,
@@ -176,6 +178,7 @@ PlatformCapabilities capabilitiesFor(AppPlatform platform) =>
         callKit: false,
         pictureInPicture: true,
         playerNeedsMediaType: false,
+        videoReplayNeedsNewPlayer: true,
         recorderWritesOgg: true,
         callMuteByInputMixer: false,
         signOutWipeKeepsProcess: false,
@@ -243,6 +246,7 @@ PlatformCapabilities capabilitiesFor(AppPlatform platform) =>
         callKit: true,
         pictureInPicture: true,
         playerNeedsMediaType: true,
+        videoReplayNeedsNewPlayer: false,
         recorderWritesOgg: false,
         callMuteByInputMixer: true,
         signOutWipeKeepsProcess: true,

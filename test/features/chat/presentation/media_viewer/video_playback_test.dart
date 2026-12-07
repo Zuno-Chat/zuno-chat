@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 
 import 'package:zuno/core/matrix/media/media_audio_session.dart';
+import 'package:zuno/core/platform/platform_capabilities.dart';
 
 import 'package:zuno/features/chat/presentation/media_viewer/video_playback.dart';
 
 import '../../../../helpers/fake_attachments.dart';
 import '../../../../helpers/fake_audio_session.dart';
 import '../../../../helpers/fake_video_player.dart';
+import '../../../../helpers/platform_capabilities.dart';
 import '../../../../helpers/pump_until.dart';
 
 void main() {
@@ -59,7 +63,7 @@ void main() {
   });
 
   testWidgets('a playback created muted starts silent', (tester) async {
-    final playback = VideoPlayback(
+    final playback = VideoPlayback.event(
       clip(r'$silent'),
       muted: true,
       audio: fakeMediaAudioSession(FakeAudioSessionPort()),
@@ -172,6 +176,127 @@ void main() {
       expect(player.calls.last, 'pause');
       expect(playback.playing, isFalse);
       playback.dispose();
+    });
+  });
+  group('after the video ends', () {
+    Future<VideoPlayback> ended(WidgetTester tester, String id) async {
+      final playback = await startedPlayback(tester, clip(id));
+      player.finish();
+      await pumpUntil(
+        tester,
+        () => playback.controller!.value.isCompleted && !playback.playing,
+        reason: 'the video to end',
+      );
+      return playback;
+    }
+
+    testWidgets('Play opens a fresh player and plays it from the start', (
+      tester,
+    ) async {
+      final playback = await ended(tester, r'$replay');
+      final first = playback.controller;
+
+      playback.togglePlay();
+      await pumpUntil(
+        tester,
+        () => playback.playing,
+        reason: 'the replay to play',
+      );
+
+      expect(playback.controller, isNot(same(first)));
+      expect(player.opened, hasLength(2));
+      expect(player.calls, contains('dispose'));
+      expect(playback.controller!.value.position, Duration.zero);
+      playback.dispose();
+    });
+
+    testWidgets('a seek opens a fresh player at that point, paused', (
+      tester,
+    ) async {
+      final playback = await ended(tester, r'$replay-seek');
+      final first = playback.controller;
+
+      unawaited(playback.seekTo(const Duration(seconds: 10)));
+      await pumpUntil(
+        tester,
+        () => player.calls.contains('seek 10000'),
+        reason: 'the fresh player to seek',
+      );
+
+      expect(playback.controller, isNot(same(first)));
+      expect(playback.playing, isFalse);
+      expect(playback.controller!.value.position, const Duration(seconds: 10));
+      playback.dispose();
+    });
+
+    testWidgets('where the player can replay, Play rewinds the same player', (
+      tester,
+    ) async {
+      ambientCapabilities = capabilitiesLike(
+        androidCapabilities,
+        videoReplayNeedsNewPlayer: false,
+      );
+      final playback = await ended(tester, r'$replay-same');
+      final first = playback.controller;
+
+      playback.togglePlay();
+      await pumpUntil(
+        tester,
+        () => playback.playing,
+        reason: 'the replay to play',
+      );
+
+      expect(playback.controller, same(first));
+      expect(player.opened, hasLength(1));
+      expect(player.calls, containsAllInOrder(['seek 0', 'play']));
+      playback.dispose();
+    });
+
+    testWidgets('a fresh player that does not open says so, and trying '
+        'again opens one', (tester) async {
+      final playback = await ended(tester, r'$replay-fails');
+      player.unplayable.add(player.opened.first);
+
+      playback.togglePlay();
+      await pumpUntil(
+        tester,
+        () => playback.error != null,
+        reason: 'the fresh player to fail',
+      );
+      expect(playback.playing, isFalse);
+
+      player.unplayable.clear();
+      unawaited(playback.start());
+      await pumpUntil(
+        tester,
+        () => playback.playing,
+        reason: 'the retry to play',
+      );
+      expect(playback.error, isNull);
+      expect(player.opened, hasLength(3));
+      playback.dispose();
+    });
+
+    testWidgets('closing while the fresh player opens disposes it', (
+      tester,
+    ) async {
+      final playback = await ended(tester, r'$replay-closed');
+      player.loadGate = Completer<void>();
+
+      playback.togglePlay();
+      await pumpUntil(
+        tester,
+        () => player.opened.length == 2,
+        reason: 'the fresh player to start opening',
+      );
+      playback.dispose();
+      player.loadGate!.complete();
+
+      await pumpUntil(
+        tester,
+        () => player.calls.where((call) => call == 'dispose').length == 2,
+        reason: 'both players to be disposed',
+      );
     });
   });
 }

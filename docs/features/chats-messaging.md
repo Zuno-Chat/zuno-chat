@@ -876,6 +876,11 @@ flowchart TD
 - **Video players are created to mix with others**, so Android's player
   never takes audio focus itself; otherwise it and the session owner take
   focus from each other and each pauses the other.
+- **Some Android hardware decoders never decode again after a seek once a
+  video has ended** (the Pixel 8a's H.264 decoder buffers forever), so on
+  Android `video_playback.dart`, which plays both the viewer's videos and
+  the caption screen's preview, swaps in a fresh player before Play or a
+  seek on an ended video, while iOS replays the same player.
 - **A media hero's tag pairs the opening screen's route with the event**,
   or the same photo in the chat and in Room info would fly between those
   two screens on every push and pop.

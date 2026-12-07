@@ -76,7 +76,7 @@ void main() {
     server.holdDownloads();
     addTearDown(server.releaseDownloads);
     final event = clip(r'$loading');
-    final playback = VideoPlayback(
+    final playback = VideoPlayback.event(
       event,
       muted: false,
       audio: fakeMediaAudioSession(FakeAudioSessionPort()),
@@ -102,7 +102,7 @@ void main() {
       'again', (tester) async {
     final event = clip(r'$gone');
     server.goneFromServer(event);
-    final playback = VideoPlayback(
+    final playback = VideoPlayback.event(
       event,
       muted: false,
       audio: fakeMediaAudioSession(FakeAudioSessionPort()),
@@ -133,7 +133,7 @@ void main() {
   testWidgets('a playing video shows Pause while its controls show, and '
       'Pause pauses it', (tester) async {
     final event = clip(r'$playing');
-    final playback = VideoPlayback(
+    final playback = VideoPlayback.event(
       event,
       muted: false,
       audio: fakeMediaAudioSession(FakeAudioSessionPort()),
@@ -159,7 +159,7 @@ void main() {
     tester,
   ) async {
     final event = clip(r'$hidden');
-    final playback = VideoPlayback(
+    final playback = VideoPlayback.event(
       event,
       muted: false,
       audio: fakeMediaAudioSession(FakeAudioSessionPort()),

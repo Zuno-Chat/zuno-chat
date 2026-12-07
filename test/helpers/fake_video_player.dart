@@ -53,6 +53,9 @@ class FakeVideoPlayer extends VideoPlayerPlatform {
     return id;
   }
 
+  void finish() =>
+      _events[_next - 1]!.add(VideoEvent(eventType: VideoEventType.completed));
+
   @override
   Stream<VideoEvent> videoEventsFor(int playerId) => _events[playerId]!.stream;
 
@@ -114,7 +117,7 @@ Future<VideoPlayback> startedPlayback(
   bool muted = false,
   MediaAudioSession? audio,
 }) async {
-  final playback = VideoPlayback(
+  final playback = VideoPlayback.event(
     event,
     muted: muted,
     audio: audio ?? fakeMediaAudioSession(FakeAudioSessionPort()),

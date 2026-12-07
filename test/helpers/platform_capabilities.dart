@@ -51,6 +51,7 @@ PlatformCapabilities capabilitiesLike(
   bool? nativeNotificationActions,
   bool? externalPaymentLinks,
   bool? liveLocation,
+  bool? videoReplayNeedsNewPlayer,
   AppLanguageSetting? appLanguage,
   MapsApp? mapsApp,
   List<NotificationDeliveryMode>? deliveryModes,
@@ -93,6 +94,8 @@ PlatformCapabilities capabilitiesLike(
   callKit: callKit ?? base.callKit,
   pictureInPicture: pictureInPicture ?? base.pictureInPicture,
   playerNeedsMediaType: base.playerNeedsMediaType,
+  videoReplayNeedsNewPlayer:
+      videoReplayNeedsNewPlayer ?? base.videoReplayNeedsNewPlayer,
   recorderWritesOgg: base.recorderWritesOgg,
   callMuteByInputMixer: base.callMuteByInputMixer,
   signOutWipeKeepsProcess:
