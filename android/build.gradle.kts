@@ -66,6 +66,18 @@ subprojects {
     }
 }
 
+subprojects {
+    if (name == "unifiedpush_android") {
+        tasks.withType(
+            org.jetbrains.kotlin.gradle.tasks.KotlinCompile::class.java,
+        ).configureEach {
+            compilerOptions.languageVersion.set(
+                org.jetbrains.kotlin.gradle.dsl.KotlinVersion.DEFAULT,
+            )
+        }
+    }
+}
+
 val newBuildDir: Directory =
     rootProject.layout.buildDirectory
         .dir("../../build")
