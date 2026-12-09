@@ -1,2 +1,0 @@
-Fixed
-• Zoomed-in photos move with your finger on Android.
