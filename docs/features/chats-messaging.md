@@ -226,6 +226,10 @@ one rule for what counts.
 - **A thumbnail the SDK answers with the full file shares the full file's
   cache key** (no thumbnail, or one no smaller than the photo), so the chat
   and the viewer download and keep that file once.
+- **A preview bigger than its sender claimed is refused for good**: the
+  SDK stops at the claimed size and remembers it, so the chat shows the
+  stand-in with no retry and a notification or forward goes without the
+  picture, unreported, since the fault is the sender's.
 - **A photo's shape is its event's width and height, else its decoded
   picture's**: Matrix lets senders leave `info` out, so the image provider
   records the shape of the first frame it decodes for such an event, for

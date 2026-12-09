@@ -74,16 +74,17 @@ class _ActiveSessionsPageState extends ConsumerState<ActiveSessionsPage> {
       final sessions = mergeSessionInfo(
         deviceKeys: [
           for (final d in deviceKeys)
-            (
-              deviceId: d.deviceId ?? '',
-              displayName: d.deviceDisplayName,
-              verified: d.verified,
-            ),
+            if (d.deviceId case final deviceId?)
+              (
+                deviceId: deviceId,
+                displayName: d.deviceDisplayName,
+                verified: d.verified,
+              ),
         ],
         devices: [
           for (final d in devices ?? <Device>[])
             (
-              deviceId: d.deviceId,
+              deviceId: DeviceId(d.deviceId),
               displayName: d.displayName,
               lastSeenTs: d.lastSeenTs,
               lastSeenIp: d.lastSeenIp,
@@ -224,7 +225,7 @@ class _ActiveSessionsPageState extends ConsumerState<ActiveSessionsPage> {
     tone: ConfirmTone.destructive,
   );
 
-  Future<void> _verify(String deviceId) async {
+  Future<void> _verify(DeviceId deviceId) async {
     final client = ref.read(matrixClientProvider);
     final device = client.userDeviceKeys[client.userID]?.deviceKeys[deviceId];
     if (device == null) return;

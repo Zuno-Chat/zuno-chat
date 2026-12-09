@@ -1,12 +1,14 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zuno/core/security/alerts/known_devices_store.dart';
 import 'package:zuno/core/security/alerts/security_alert.dart';
 import 'package:zuno/core/security/alerts/security_alert_store.dart';
 
 const _me = '@me:example.org';
+const _pixelSignIn = NewSignInAlert(deviceId: DeviceId('PIXEL'));
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -17,12 +19,12 @@ void main() {
       final alerts = [
         const RecoveryResetAlert('NEW'),
         NewSignInAlert(
-          deviceId: 'PIXEL',
+          deviceId: DeviceId('PIXEL'),
           displayName: 'Pixel 9',
           ipAddress: '81.2.69.160',
           seenAt: DateTime.fromMillisecondsSinceEpoch(1760000000000),
         ),
-        const NewSignInAlert(deviceId: 'LAPTOP'),
+        const NewSignInAlert(deviceId: DeviceId('LAPTOP')),
         const UnvouchedDeviceAlert(
           userId: '@alice:example.org',
           deviceIds: {'A2', 'A3'},
@@ -36,7 +38,7 @@ void main() {
     test('alerts belong to the account that raised them', () async {
       final store = SecurityAlertStore(await SharedPreferences.getInstance());
 
-      await store.save(_me, const [NewSignInAlert(deviceId: 'PIXEL')]);
+      await store.save(_me, const [_pixelSignIn]);
 
       expect(store.open('@other:example.org'), isEmpty);
     });
@@ -44,7 +46,7 @@ void main() {
     test('saving none leaves nothing stored', () async {
       final prefs = await SharedPreferences.getInstance();
       final store = SecurityAlertStore(prefs);
-      await store.save(_me, const [NewSignInAlert(deviceId: 'PIXEL')]);
+      await store.save(_me, const [_pixelSignIn]);
 
       await store.save(_me, const []);
 
@@ -61,7 +63,7 @@ void main() {
       });
       final store = SecurityAlertStore(await SharedPreferences.getInstance());
 
-      expect(store.open(_me), const [NewSignInAlert(deviceId: 'PIXEL')]);
+      expect(store.open(_me), const [_pixelSignIn]);
     });
   });
 

@@ -121,13 +121,13 @@ class ZunoClient extends Client with TypedServerAnswers {
   }
 
   @override
-  Future<String> sendMessage(
-    String roomId,
+  Future<EventId> sendMessage(
+    RoomId roomId,
     String eventType,
     String txnId,
     Map<String, Object?> body,
   ) {
-    Future<String> send() => super.sendMessage(roomId, eventType, txnId, body);
+    Future<EventId> send() => super.sendMessage(roomId, eventType, txnId, body);
     return keepAwake?.hold(send) ?? send();
   }
 

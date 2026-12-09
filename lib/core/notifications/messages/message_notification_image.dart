@@ -24,6 +24,8 @@ Future<NotificationImage?> fetchMessageNotificationImage(
   try {
     final file = await fetch().timeout(timeout);
     return NotificationImage(bytes: file.bytes, mimeType: file.mimeType);
+  } on FileTooBigMatrixException {
+    return null;
   } catch (e, s) {
     reportCaught('notification image fetch', e, s);
     return null;

@@ -390,9 +390,12 @@ class LiveLocationSharing {
     final previous = _stateWrites[roomId] ?? Future<void>.value();
     final write = previous.then(
       (_) => retryWithBackoff(
-        () => _client
-            .setRoomStateWithKey(roomId, liveLocationStateType, userId, content)
-            .then(EventId.new),
+        () => _client.setRoomStateWithKey(
+          roomId,
+          liveLocationStateType,
+          userId,
+          content,
+        ),
         label: 'live location state',
         retryIf: (error) => error is! MatrixException,
       ),

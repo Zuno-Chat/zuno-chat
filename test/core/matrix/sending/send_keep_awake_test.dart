@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:matrix/matrix.dart';
 import 'package:zuno/core/matrix/client/zuno_client.dart';
 import 'package:zuno/core/matrix/sending/send_keep_awake.dart';
 
@@ -18,6 +19,8 @@ class _Clock {
     release: (tag) async => events.add('release $tag'),
   );
 }
+
+const _room = RoomId('!r:zuno.im');
 
 void main() {
   test(
@@ -79,7 +82,7 @@ void main() {
     String? eventId;
     time.run((_) {
       client
-          .sendMessage('!r:zuno.im', 'm.room.message', 'txn', {'body': 'hi'})
+          .sendMessage(_room, 'm.room.message', 'txn', {'body': 'hi'})
           .then((id) => eventId = id);
     });
     await time.advance(const Duration(milliseconds: 300));
@@ -93,9 +96,7 @@ void main() {
 
     expect(client.keepAwake, isNull);
     expect(
-      await client.sendMessage('!r:zuno.im', 'm.room.message', 'txn', {
-        'body': 'hi',
-      }),
+      await client.sendMessage(_room, 'm.room.message', 'txn', {'body': 'hi'}),
       r'$sent',
     );
   });

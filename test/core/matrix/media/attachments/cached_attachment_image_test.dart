@@ -271,6 +271,25 @@ void main() {
       expect(find.text('…'), findsNothing);
     });
 
+    testWidgets('a preview bigger than its sender claimed says so, with no '
+        'retry', (tester) async {
+      final event = server.attachment(
+        thumbnailId: 'thumb',
+        info: {
+          'thumbnail_info': {'size': server.served.length - 1},
+        },
+      );
+
+      await pumpImage(tester, event, thumbnail: true, failure: failure);
+      await pumpUntil(
+        tester,
+        () => shows('cannot show'),
+        reason: 'the preview to be refused',
+      );
+
+      expect(find.text('failed'), findsNothing);
+    });
+
     testWidgets('a picture that cannot be decoded says so, with no retry', (
       tester,
     ) async {

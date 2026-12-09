@@ -184,7 +184,7 @@ class _CommunityPageState extends ConsumerState<CommunityPage>
   }
 
   Future<void> _act(SpaceRoomsChunk$2 chunk) {
-    final id = RoomId(chunk.roomId);
+    final id = chunk.roomId;
     return switch (joinEntryFor(chunk, ref.read(joinRequestsProvider))) {
       JoinEntry.join => _join(id),
       JoinEntry.ask => _answer(

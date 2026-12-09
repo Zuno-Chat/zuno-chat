@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:matrix/matrix.dart';
 
 import '../../../core/errors/caught_errors.dart';
@@ -56,7 +58,12 @@ class _PlainUpload {
   Future<Uri?> _uploadThumbnail(Event item) async {
     final mimeType = item.thumbnailMimetype;
     try {
-      final bytes = await cachedAttachmentBytes(item, thumbnail: true);
+      final Uint8List bytes;
+      try {
+        bytes = await cachedAttachmentBytes(item, thumbnail: true);
+      } on FileTooBigMatrixException {
+        return null;
+      }
       return await SendScope().run(
         () => item.room.client.uploadContent(
           bytes,

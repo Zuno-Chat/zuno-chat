@@ -302,9 +302,9 @@ void main() {
   });
 
   group('listedRoomTitle', () {
-    PublishedRoomsChunk listed({String? name, String? alias}) =>
+    PublishedRoomsChunk listed({String? name, RoomAlias? alias}) =>
         PublishedRoomsChunk(
-          roomId: '!abc123:example.org',
+          roomId: const RoomId('!abc123:example.org'),
           name: name,
           canonicalAlias: alias,
           numJoinedMembers: 3,
@@ -322,7 +322,7 @@ void main() {
     test('without a name, the address without its server', () {
       expect(
         listedRoomTitle(
-          listed(name: '  ', alias: '#beginners:example.org'),
+          listed(name: '  ', alias: const RoomAlias('#beginners:example.org')),
           englishLocalizations,
         ),
         '#beginners',

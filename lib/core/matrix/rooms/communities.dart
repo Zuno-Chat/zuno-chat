@@ -161,17 +161,15 @@ Future<RoomId> createCommunity(
   final public = access == RoomAccess.public;
   final RoomId id;
   try {
-    id = await client
-        .createRoom(
-          name: name,
-          creationContent: {'type': RoomCreationTypes.mSpace},
-          preset: public
-              ? CreateRoomPreset.publicChat
-              : CreateRoomPreset.privateChat,
-          visibility: public ? Visibility.public : null,
-          powerLevelContentOverride: communityPowerLevels,
-        )
-        .then(RoomId.new);
+    id = await client.createRoom(
+      name: name,
+      creationContent: {'type': RoomCreationTypes.mSpace},
+      preset: public
+          ? CreateRoomPreset.publicChat
+          : CreateRoomPreset.privateChat,
+      visibility: public ? Visibility.public : null,
+      powerLevelContentOverride: communityPowerLevels,
+    );
   } on MatrixException catch (e) {
     if (isListingRefusal(e)) throw RoomListingRefused();
     rethrow;

@@ -11,7 +11,7 @@ const callLivenessTimeout = Duration(seconds: 5);
 
 Future<CallLiveness> checkCallLiveness(
   Client client, {
-  required String roomId,
+  required RoomId roomId,
   required String callId,
   required String callerId,
   Duration timeout = callLivenessTimeout,

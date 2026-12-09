@@ -74,15 +74,15 @@ class _PublishCountingClient extends Client {
   DeviceId? get deviceID => const DeviceId('TESTDEVICE');
 
   @override
-  Future<String> setRoomStateWithKey(
-    String roomId,
+  Future<EventId> setRoomStateWithKey(
+    RoomId roomId,
     String eventType,
     String stateKey,
     Map<String, Object?> body,
   ) async {
     if (eventType == callMemberEventType) publishes.add(jsonEncode(body));
     if (refusal case final error?) throw error;
-    return '\$evt';
+    return const EventId('\$evt');
   }
 }
 

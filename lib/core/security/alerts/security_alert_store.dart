@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'security_alert.dart';
@@ -58,7 +59,7 @@ RecordedSecurityAlert? _decode(Map<String, Object?> json) =>
     switch (json['kind']) {
       'recoveryReset' => RecoveryResetAlert(json['identityKey']! as String),
       'newSignIn' => NewSignInAlert(
-        deviceId: json['deviceId']! as String,
+        deviceId: DeviceId(json['deviceId']! as String),
         displayName: json['displayName'] as String?,
         ipAddress: json['ipAddress'] as String?,
         seenAt: switch (json['seenAtMs']) {

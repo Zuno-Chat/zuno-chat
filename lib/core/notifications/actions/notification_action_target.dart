@@ -63,7 +63,7 @@ Future<EventId?> markReadEventIn(
         bound,
         Direction.b,
       );
-      return (id: EventId(found.eventId), ts: found.originServerTs);
+      return (id: found.eventId, ts: found.originServerTs);
     },
   );
 }

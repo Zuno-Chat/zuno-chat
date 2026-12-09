@@ -223,6 +223,8 @@ class _AttachmentImage extends ImageProvider<(Type, String)> {
   Future<Uint8List> _download() async {
     try {
       return await cachedAttachmentBytes(event, thumbnail: thumbnail);
+    } on FileTooBigMatrixException {
+      rethrow;
     } catch (e) {
       throw _DownloadFailed(e);
     }

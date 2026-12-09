@@ -61,7 +61,7 @@ class _RoomInvitePageState extends ConsumerState<RoomInvitePage> {
     if (join) openRoom(navigator, widget.room);
   }
 
-  Future<void> _reportAndDecline(String inviter) async {
+  Future<void> _reportAndDecline(UserId inviter) async {
     final room = widget.room;
     final l10n = context.l10n;
     final sent = await showReportSheet(

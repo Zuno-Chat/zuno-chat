@@ -13,12 +13,12 @@ import '../../../helpers/fake_matrix.dart';
 PublishedRoomsChunk _room(
   String id, {
   String? name,
-  String? alias,
+  RoomAlias? alias,
   String? topic,
   int members = 3,
   String? roomType,
 }) => PublishedRoomsChunk(
-  roomId: id,
+  roomId: RoomId(id),
   name: name,
   canonicalAlias: alias,
   topic: topic,
@@ -118,7 +118,7 @@ void main() {
     await _open(
       tester,
       ({term, since}) async => _page([
-        _room('!a:example.org', alias: '#chess:example.org'),
+        _room('!a:example.org', alias: const RoomAlias('#chess:example.org')),
         _room('!b:example.org'),
       ]),
     );

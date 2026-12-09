@@ -95,7 +95,7 @@ void main() {
         tester,
         const SecurityAlertBanners.account(),
         recorded: const [
-          NewSignInAlert(deviceId: 'BBB', displayName: 'Pixel 8a'),
+          NewSignInAlert(deviceId: DeviceId('BBB'), displayName: 'Pixel 8a'),
         ],
       );
 
@@ -113,7 +113,8 @@ void main() {
           tester,
           const SecurityAlertBanners.account(),
           recorded: [
-            for (var i = 0; i < count; i++) NewSignInAlert(deviceId: 'DEV$i'),
+            for (var i = 0; i < count; i++)
+              NewSignInAlert(deviceId: DeviceId('DEV$i')),
           ],
         );
 
@@ -126,8 +127,8 @@ void main() {
         tester,
         const SecurityAlertBanners.account(),
         recorded: const [
-          NewSignInAlert(deviceId: 'BBB', displayName: 'First'),
-          NewSignInAlert(deviceId: 'CCC', displayName: 'Second'),
+          NewSignInAlert(deviceId: DeviceId('BBB'), displayName: 'First'),
+          NewSignInAlert(deviceId: DeviceId('CCC'), displayName: 'Second'),
         ],
       );
 
@@ -145,7 +146,7 @@ void main() {
         tester,
         const SecurityAlertBanners.account(),
         recorded: const [
-          NewSignInAlert(deviceId: 'BBB'),
+          NewSignInAlert(deviceId: DeviceId('BBB')),
           RecoveryResetAlert('NEW'),
         ],
       );
@@ -167,7 +168,7 @@ void main() {
         const SecurityAlertBanners.account(),
         recorded: [
           NewSignInAlert(
-            deviceId: 'BBB',
+            deviceId: DeviceId('BBB'),
             displayName: 'Pixel 8a',
             ipAddress: '81.2.69.160',
             seenAt: seenAt,
@@ -197,7 +198,7 @@ void main() {
       await pump(
         tester,
         const SecurityAlertBanners.account(),
-        recorded: const [NewSignInAlert(deviceId: 'BBB')],
+        recorded: const [NewSignInAlert(deviceId: DeviceId('BBB'))],
         status: AccountSecurityStatus.deviceWaiting,
       );
       expect(find.text('New sign-in'), findsOneWidget);

@@ -4,9 +4,9 @@ import 'package:matrix/matrix.dart';
 
 final publicRoomsFixture = <PublishedRoomsChunk>[
   PublishedRoomsChunk(
-    roomId: '!chess:example.org',
+    roomId: const RoomId('!chess:example.org'),
     name: 'Chess club',
-    canonicalAlias: '#chess:example.org',
+    canonicalAlias: const RoomAlias('#chess:example.org'),
     topic: 'Openings and endgames',
     numJoinedMembers: 12,
     joinRule: 'public',
@@ -14,7 +14,7 @@ final publicRoomsFixture = <PublishedRoomsChunk>[
     worldReadable: true,
   ),
   PublishedRoomsChunk(
-    roomId: '!garden:example.org',
+    roomId: const RoomId('!garden:example.org'),
     name: 'Gardening',
     topic: 'Seeds, soil and seasons',
     numJoinedMembers: 4,
@@ -23,7 +23,7 @@ final publicRoomsFixture = <PublishedRoomsChunk>[
     worldReadable: false,
   ),
   PublishedRoomsChunk(
-    roomId: '!knit:example.org',
+    roomId: const RoomId('!knit:example.org'),
     name: 'Knitting circle',
     numJoinedMembers: 1,
     joinRule: 'public',
@@ -31,7 +31,7 @@ final publicRoomsFixture = <PublishedRoomsChunk>[
     worldReadable: false,
   ),
   PublishedRoomsChunk(
-    roomId: '!hobbies:example.org',
+    roomId: const RoomId('!hobbies:example.org'),
     name: 'Hobbies',
     roomType: 'm.space',
     numJoinedMembers: 30,

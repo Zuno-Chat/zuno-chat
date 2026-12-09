@@ -22,7 +22,7 @@ Client _clientAnswering(FutureOr<http.Response> Function(http.Request) answer) {
 
 Future<CallLiveness> _check(Client client) => checkCallLiveness(
   client,
-  roomId: '!r:zuno.im',
+  roomId: const RoomId('!r:zuno.im'),
   callId: 'c1',
   callerId: '@alice:zuno.im',
 );
@@ -127,7 +127,7 @@ void main() {
     expect(
       await checkCallLiveness(
         client,
-        roomId: '!r:zuno.im',
+        roomId: const RoomId('!r:zuno.im'),
         callId: 'c1',
         callerId: '',
       ),

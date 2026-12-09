@@ -89,7 +89,7 @@ void main() {
 
       await reportPerson(
         client,
-        '@bob:example.org',
+        const UserId('@bob:example.org'),
         ReportReason.spam,
         roomId: '!room:example.org',
       );
@@ -111,7 +111,11 @@ void main() {
       });
 
       expect(
-        reportPerson(client, '@bob:example.org', ReportReason.spam),
+        reportPerson(
+          client,
+          const UserId('@bob:example.org'),
+          ReportReason.spam,
+        ),
         throwsA(isA<MatrixException>()),
       );
     });

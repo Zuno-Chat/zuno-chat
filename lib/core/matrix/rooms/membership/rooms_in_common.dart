@@ -6,10 +6,10 @@ const _stableFlag = 'uk.half-shot.msc2666.query_mutual_rooms.stable';
 const _specVersion = (major: 1, minor: 19);
 final _versionPattern = RegExp(r'^v(\d+)\.(\d+)$');
 
-Future<List<Room>> roomsInCommon(Room here, String userId) async {
+Future<List<Room>> roomsInCommon(Room here, UserId userId) async {
   final client = here.client;
   if (!await _serverAnswers(client)) return const [];
-  final ids = <String>{};
+  final ids = <RoomId>{};
   String? from;
   do {
     final page = await client.getMutualRooms(userId, from: from);

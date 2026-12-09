@@ -197,7 +197,7 @@ class SecurityAlertsNotifier extends Notifier<List<RecordedSecurityAlert>> {
     if (keys == null) return const [];
     final current = {
       for (final entry in keys.deviceKeys.entries)
-        entry.key: entry.value.deviceDisplayName,
+        DeviceId(entry.key): entry.value.deviceDisplayName,
     };
     final alerts = newSignInAlerts(
       knownDeviceIds: knownDevices.knownDeviceIds(userId),

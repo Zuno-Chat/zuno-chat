@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:matrix/matrix.dart';
 
 import '../account_security_status.dart';
 
@@ -29,7 +30,7 @@ final class RecoveryResetAlert extends RecordedSecurityAlert {
 }
 
 final class NewSignInAlert extends RecordedSecurityAlert {
-  final String deviceId;
+  final DeviceId deviceId;
   final String? displayName;
   final String? ipAddress;
   final DateTime? seenAt;

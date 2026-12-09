@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:zuno/features/settings/presentation/session_info.dart';
 
 void main() {
@@ -6,24 +7,32 @@ void main() {
     test('current session sorts first regardless of activity time', () {
       final sessions = mergeSessionInfo(
         deviceKeys: [
-          (deviceId: 'CURRENT', displayName: 'This device', verified: true),
-          (deviceId: 'OLD', displayName: 'Old laptop', verified: false),
+          (
+            deviceId: DeviceId('CURRENT'),
+            displayName: 'This device',
+            verified: true,
+          ),
+          (
+            deviceId: DeviceId('OLD'),
+            displayName: 'Old laptop',
+            verified: false,
+          ),
         ],
         devices: [
           (
-            deviceId: 'CURRENT',
+            deviceId: DeviceId('CURRENT'),
             displayName: 'This device',
             lastSeenTs: 1000,
             lastSeenIp: '10.0.0.1',
           ),
           (
-            deviceId: 'OLD',
+            deviceId: DeviceId('OLD'),
             displayName: 'Old laptop',
             lastSeenTs: 999999999,
             lastSeenIp: '10.0.0.2',
           ),
         ],
-        currentDeviceId: 'CURRENT',
+        currentDeviceId: DeviceId('CURRENT'),
       );
 
       expect(sessions.map((s) => s.deviceId), ['CURRENT', 'OLD']);
@@ -34,9 +43,24 @@ void main() {
       final sessions = mergeSessionInfo(
         deviceKeys: [],
         devices: [
-          (deviceId: 'A', displayName: 'A', lastSeenTs: 100, lastSeenIp: null),
-          (deviceId: 'B', displayName: 'B', lastSeenTs: 300, lastSeenIp: null),
-          (deviceId: 'C', displayName: 'C', lastSeenTs: 200, lastSeenIp: null),
+          (
+            deviceId: DeviceId('A'),
+            displayName: 'A',
+            lastSeenTs: 100,
+            lastSeenIp: null,
+          ),
+          (
+            deviceId: DeviceId('B'),
+            displayName: 'B',
+            lastSeenTs: 300,
+            lastSeenIp: null,
+          ),
+          (
+            deviceId: DeviceId('C'),
+            displayName: 'C',
+            lastSeenTs: 200,
+            lastSeenIp: null,
+          ),
         ],
         currentDeviceId: null,
       );
@@ -49,13 +73,13 @@ void main() {
         deviceKeys: [],
         devices: [
           (
-            deviceId: 'HAS_TIME',
+            deviceId: DeviceId('HAS_TIME'),
             displayName: null,
             lastSeenTs: 100,
             lastSeenIp: null,
           ),
           (
-            deviceId: 'NO_TIME',
+            deviceId: DeviceId('NO_TIME'),
             displayName: null,
             lastSeenTs: null,
             lastSeenIp: null,
@@ -70,11 +94,15 @@ void main() {
     test('devices API display name wins over device_keys display name', () {
       final sessions = mergeSessionInfo(
         deviceKeys: [
-          (deviceId: 'X', displayName: 'From keys query', verified: true),
+          (
+            deviceId: DeviceId('X'),
+            displayName: 'From keys query',
+            verified: true,
+          ),
         ],
         devices: [
           (
-            deviceId: 'X',
+            deviceId: DeviceId('X'),
             displayName: 'From devices API',
             lastSeenTs: null,
             lastSeenIp: null,
@@ -92,11 +120,15 @@ void main() {
       () {
         final sessions = mergeSessionInfo(
           deviceKeys: [
-            (deviceId: 'X', displayName: 'From keys query', verified: false),
+            (
+              deviceId: DeviceId('X'),
+              displayName: 'From keys query',
+              verified: false,
+            ),
           ],
           devices: [
             (
-              deviceId: 'X',
+              deviceId: DeviceId('X'),
               displayName: null,
               lastSeenTs: null,
               lastSeenIp: null,
@@ -116,7 +148,7 @@ void main() {
           deviceKeys: [],
           devices: [
             (
-              deviceId: 'UNKNOWN_TO_KEYS_QUERY',
+              deviceId: DeviceId('UNKNOWN_TO_KEYS_QUERY'),
               displayName: 'Mystery',
               lastSeenTs: null,
               lastSeenIp: null,
@@ -133,7 +165,11 @@ void main() {
     test('a device present in only the device_keys list still gets a row', () {
       final sessions = mergeSessionInfo(
         deviceKeys: [
-          (deviceId: 'KEYS_ONLY', displayName: 'Keys only', verified: true),
+          (
+            deviceId: DeviceId('KEYS_ONLY'),
+            displayName: 'Keys only',
+            verified: true,
+          ),
         ],
         devices: [],
         currentDeviceId: null,

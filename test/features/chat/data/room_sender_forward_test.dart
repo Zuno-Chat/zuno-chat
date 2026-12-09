@@ -53,37 +53,43 @@ void main() {
     holdSends = null;
     silenceMethodChannels(['zuno/upload_service']);
     SharedPreferences.setMockInitialValues({});
-    server = installAttachmentServer(database: SendingFakeDatabaseApi())
-      ..respond = (request) async {
-        requests.add(request);
-        final path = request.url.path;
-        if (path.endsWith('/upload')) {
-          if (uploadsOffline) throw const SocketException('offline');
-          return refuseUploads
-              ? http.Response(
+    server =
+        installAttachmentServer(
+            database: SendingFakeDatabaseApi(),
+            encrypting: true,
+          )
+          ..respond = (request) async {
+            requests.add(request);
+            final path = request.url.path;
+            if (path.endsWith('/upload')) {
+              if (uploadsOffline) throw const SocketException('offline');
+              return refuseUploads
+                  ? http.Response(
+                      jsonEncode({'errcode': 'M_UNKNOWN', 'error': 'no'}),
+                      400,
+                    )
+                  : http.Response(
+                      jsonEncode({
+                        'content_uri': 'mxc://example.org/reuploaded',
+                      }),
+                      200,
+                    );
+            }
+            if (path.endsWith('/config')) return http.Response('{}', 200);
+            if (path.contains('/send/')) {
+              await holdSends?.future;
+              if (refuseSends) {
+                return http.Response(
                   jsonEncode({'errcode': 'M_UNKNOWN', 'error': 'no'}),
                   400,
-                )
-              : http.Response(
-                  jsonEncode({'content_uri': 'mxc://example.org/reuploaded'}),
-                  200,
                 );
-        }
-        if (path.endsWith('/config')) return http.Response('{}', 200);
-        if (path.contains('/send/')) {
-          await holdSends?.future;
-          if (refuseSends) {
-            return http.Response(
-              jsonEncode({'errcode': 'M_UNKNOWN', 'error': 'no'}),
-              400,
-            );
-          }
-        }
-        if (path.contains('/send/') || path.contains('/redact/')) {
-          return http.Response(jsonEncode({'event_id': r'$sent'}), 200);
-        }
-        return null;
-      };
+              }
+            }
+            if (path.contains('/send/') || path.contains('/redact/')) {
+              return http.Response(jsonEncode({'event_id': r'$sent'}), 200);
+            }
+            return null;
+          };
     source = server.room;
     target = buildTestRoom(server.client, id: '!target:example.org');
     server.client.rooms.addAll([source, target]);
@@ -118,7 +124,7 @@ void main() {
     return shown;
   }
 
-  Event secretPhoto({bool thumbnailCached = true}) {
+  Event secretPhoto({bool thumbnailCached = true, int? thumbnailSize}) {
     final secret = media(r'$secret', {
       'file': encryptedFileContent(),
       'info': {
@@ -128,7 +134,12 @@ void main() {
         'thumbnail_file': encryptedFileContent(
           url: 'mxc://example.org/secret-thumb',
         ),
-        'thumbnail_info': {'mimetype': 'image/png', 'w': 40, 'h': 30},
+        'thumbnail_info': {
+          'mimetype': 'image/png',
+          'w': 40,
+          'h': 30,
+          'size': ?thumbnailSize,
+        },
       },
     });
     AttachmentCache.instance.put(
@@ -254,6 +265,24 @@ void main() {
     expect(info.containsKey('thumbnail_url'), isFalse);
     expect(info.containsKey('thumbnail_file'), isFalse);
     expect(info.containsKey('thumbnail_info'), isFalse);
+  });
+
+  test('a thumbnail bigger than its sender claimed is left out without a '
+      'report, and the photo still goes', () async {
+    final secret = secretPhoto(
+      thumbnailCached: false,
+      thumbnailSize: server.served.length - 1,
+    );
+
+    Object? failure;
+    final reports = await caughtDuring(() async {
+      failure = await sender.forward([secret]);
+    });
+
+    expect(failure, isNull);
+    final info = sentContents().single['info']! as Map;
+    expect(info.containsKey('thumbnail_url'), isFalse);
+    expect(reports, isEmpty);
   });
 
   test(

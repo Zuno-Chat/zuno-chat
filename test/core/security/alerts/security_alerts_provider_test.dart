@@ -101,7 +101,10 @@ void main() {
         await syncFinished();
 
         expect(alerts(container), [
-          const NewSignInAlert(deviceId: 'PIXEL', displayName: 'Pixel 9'),
+          const NewSignInAlert(
+            deviceId: DeviceId('PIXEL'),
+            displayName: 'Pixel 9',
+          ),
         ]);
         expect(notifications.single.title, 'New sign-in');
         expect(notifications.single.body, contains('Pixel 9'));
@@ -127,7 +130,10 @@ void main() {
         final container = await watching();
 
         expect(alerts(container), [
-          const NewSignInAlert(deviceId: 'PIXEL', displayName: 'Pixel 9'),
+          const NewSignInAlert(
+            deviceId: DeviceId('PIXEL'),
+            displayName: 'Pixel 9',
+          ),
         ]);
       },
     );
@@ -337,7 +343,7 @@ void main() {
 
     expect(alerts(container), [
       NewSignInAlert(
-        deviceId: 'PIXEL',
+        deviceId: DeviceId('PIXEL'),
         displayName: 'Pixel 9',
         ipAddress: '81.2.69.160',
         seenAt: DateTime.fromMillisecondsSinceEpoch(1760000000000),
@@ -356,7 +362,10 @@ void main() {
       final second = await watching();
 
       expect(alerts(second), [
-        const NewSignInAlert(deviceId: 'PIXEL', displayName: 'Pixel 9'),
+        const NewSignInAlert(
+          deviceId: DeviceId('PIXEL'),
+          displayName: 'Pixel 9',
+        ),
       ]);
       expect(notifications.shown, hasLength(1));
     });

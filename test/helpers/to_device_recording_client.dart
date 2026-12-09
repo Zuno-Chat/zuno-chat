@@ -51,12 +51,12 @@ class ToDeviceRecordingClient extends Client {
       _olm.olmManager.olmSessions[device.curve25519Key]?.isNotEmpty ?? false;
 
   @override
-  Future<String> setRoomStateWithKey(
-    String roomId,
+  Future<EventId> setRoomStateWithKey(
+    RoomId roomId,
     String eventType,
     String stateKey,
     Map<String, Object?> body,
-  ) async => '\$evt';
+  ) async => const EventId('\$evt');
 
   @override
   Future<void> sendToDeviceEncrypted(

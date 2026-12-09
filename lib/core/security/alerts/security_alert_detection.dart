@@ -8,8 +8,8 @@ import 'security_alert.dart';
 
 List<NewSignInAlert> newSignInAlerts({
   required Set<String>? knownDeviceIds,
-  required Map<String, String?> currentDevices,
-  required String? ownDeviceId,
+  required Map<DeviceId, String?> currentDevices,
+  required DeviceId? ownDeviceId,
 }) {
   if (knownDeviceIds == null) return const [];
   return [

@@ -9,9 +9,9 @@ const _writeHold = Duration(seconds: 5);
 
 final _writers = Expando<_OwnCallMembershipWriter>('own call membership');
 
-Future<String> writeOwnCallMembership(
+Future<EventId> writeOwnCallMembership(
   Client client,
-  String roomId,
+  RoomId roomId,
   Map<String, Object?> content,
 ) => (_writers[client] ??= _OwnCallMembershipWriter(
   client,
@@ -21,12 +21,12 @@ class _OwnCallMembershipWriter {
   _OwnCallMembershipWriter(this._client);
 
   final Client _client;
-  final _tails = <String, Future<void>>{};
-  final _latest = <String, Map<String, Object?>>{};
+  final _tails = <RoomId, Future<void>>{};
+  final _latest = <RoomId, Map<String, Object?>>{};
 
-  Future<String> write(String roomId, Map<String, Object?> content) {
+  Future<EventId> write(RoomId roomId, Map<String, Object?> content) {
     _latest[roomId] = content;
-    final sent = Completer<String>();
+    final sent = Completer<EventId>();
     final tail = (_tails[roomId] ?? Future<void>.value()).then(
       (_) => _send(roomId, content, sent),
     );
@@ -40,11 +40,11 @@ class _OwnCallMembershipWriter {
   }
 
   Future<void> _send(
-    String roomId,
+    RoomId roomId,
     Map<String, Object?> content,
-    Completer<String> sent,
+    Completer<EventId> sent,
   ) async {
-    final Future<String> request;
+    final Future<EventId> request;
     try {
       request = _client.setRoomStateWithKey(
         roomId,
@@ -74,7 +74,7 @@ class _OwnCallMembershipWriter {
         );
   }
 
-  void _writeLatestAgain(String roomId, Map<String, Object?> stale) {
+  void _writeLatestAgain(RoomId roomId, Map<String, Object?> stale) {
     final latest = _latest[roomId];
     if (latest == null || identical(latest, stale)) return;
     unawaited(

@@ -495,8 +495,8 @@ void main() {
           eventId: r'$tiny',
           thumbnailId: 'tiny-thumb',
           info: {
-            'size': 10,
-            'thumbnail_info': {'size': 10},
+            'size': server.served.length,
+            'thumbnail_info': {'size': server.served.length},
           },
         );
 

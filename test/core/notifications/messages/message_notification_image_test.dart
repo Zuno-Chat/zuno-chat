@@ -7,6 +7,7 @@ import 'package:matrix/matrix.dart';
 
 import 'package:zuno/core/notifications/messages/message_notification_image.dart';
 
+import '../../../helpers/caught_reports.dart';
 import '../../../helpers/fake_matrix.dart';
 
 void main() {
@@ -39,13 +40,31 @@ void main() {
     expect(result?.mimeType, 'image/jpeg');
   });
 
-  test('returns null when the download throws', () async {
-    final result = await fetchMessageNotificationImage(
-      event,
-      download: () async => throw Exception('offline'),
-    );
+  test('returns null and reports it when the download throws', () async {
+    NotificationImage? result;
+    final reports = await reportsDuring(() async {
+      result = await fetchMessageNotificationImage(
+        event,
+        download: () async => throw Exception('offline'),
+      );
+    });
 
     expect(result, isNull);
+    expect(reports, ['notification image fetch']);
+  });
+
+  test('returns null without a report when the preview is bigger than its '
+      'sender claimed', () async {
+    NotificationImage? result;
+    final reports = await reportsDuring(() async {
+      result = await fetchMessageNotificationImage(
+        event,
+        download: () async => throw FileTooBigMatrixException(70, 10),
+      );
+    });
+
+    expect(result, isNull);
+    expect(reports, isEmpty);
   });
 
   test('gives up with null once the download outlasts the timeout', () {

@@ -12,6 +12,7 @@ import '../../../helpers/fake_matrix.dart';
 const _me = '@me:example.org';
 const _alice = '@alice:example.org';
 const _bob = '@bob:example.org';
+const _pixelSignIn = NewSignInAlert(deviceId: DeviceId('PIXEL'));
 
 User _member(Room room, String id, {String membership = 'join'}) =>
     User(UserId(id), membership: membership, room: room);
@@ -21,12 +22,18 @@ void main() {
     test('a device that was not there before is an alert', () {
       final alerts = newSignInAlerts(
         knownDeviceIds: {'AAA'},
-        currentDevices: {'AAA': 'Old phone', 'BBB': 'New phone'},
-        ownDeviceId: 'AAA',
+        currentDevices: {
+          DeviceId('AAA'): 'Old phone',
+          DeviceId('BBB'): 'New phone',
+        },
+        ownDeviceId: DeviceId('AAA'),
       );
 
       expect(alerts, [
-        const NewSignInAlert(deviceId: 'BBB', displayName: 'New phone'),
+        const NewSignInAlert(
+          deviceId: DeviceId('BBB'),
+          displayName: 'New phone',
+        ),
       ]);
     });
 
@@ -34,8 +41,8 @@ void main() {
       expect(
         newSignInAlerts(
           knownDeviceIds: {'AAA', 'BBB'},
-          currentDevices: {'AAA': null, 'BBB': null},
-          ownDeviceId: 'AAA',
+          currentDevices: {DeviceId('AAA'): null, DeviceId('BBB'): null},
+          ownDeviceId: DeviceId('AAA'),
         ),
         isEmpty,
       );
@@ -45,8 +52,12 @@ void main() {
       expect(
         newSignInAlerts(
           knownDeviceIds: null,
-          currentDevices: {'AAA': null, 'BBB': null, 'CCC': null},
-          ownDeviceId: 'AAA',
+          currentDevices: {
+            DeviceId('AAA'): null,
+            DeviceId('BBB'): null,
+            DeviceId('CCC'): null,
+          },
+          ownDeviceId: DeviceId('AAA'),
         ),
         isEmpty,
       );
@@ -56,8 +67,8 @@ void main() {
       expect(
         newSignInAlerts(
           knownDeviceIds: const {},
-          currentDevices: {'BBB': null},
-          ownDeviceId: 'AAA',
+          currentDevices: {DeviceId('BBB'): null},
+          ownDeviceId: DeviceId('AAA'),
         ),
         hasLength(1),
       );
@@ -67,8 +78,8 @@ void main() {
       expect(
         newSignInAlerts(
           knownDeviceIds: const {},
-          currentDevices: {'AAA': 'This device'},
-          ownDeviceId: 'AAA',
+          currentDevices: {DeviceId('AAA'): 'This device'},
+          ownDeviceId: DeviceId('AAA'),
         ),
         isEmpty,
       );
@@ -77,8 +88,12 @@ void main() {
     test('several at once are reported one by one, not as a count', () {
       final alerts = newSignInAlerts(
         knownDeviceIds: {'AAA'},
-        currentDevices: {'AAA': null, 'BBB': null, 'CCC': null},
-        ownDeviceId: 'AAA',
+        currentDevices: {
+          DeviceId('AAA'): null,
+          DeviceId('BBB'): null,
+          DeviceId('CCC'): null,
+        },
+        ownDeviceId: DeviceId('AAA'),
       );
 
       expect(alerts.map((a) => a.deviceId), ['BBB', 'CCC']);
@@ -89,7 +104,10 @@ void main() {
     test('names the device, and says what to do', () {
       final text = newSignInText(
         englishLocalizations,
-        const NewSignInAlert(deviceId: 'BBB', displayName: 'Pixel 8a'),
+        const NewSignInAlert(
+          deviceId: DeviceId('BBB'),
+          displayName: 'Pixel 8a',
+        ),
       );
 
       expect(text.title, 'New sign-in');
@@ -101,14 +119,14 @@ void main() {
       expect(
         newSignInText(
           englishLocalizations,
-          const NewSignInAlert(deviceId: 'BBB'),
+          const NewSignInAlert(deviceId: DeviceId('BBB')),
         ).body,
         contains('BBB'),
       );
       expect(
         newSignInText(
           englishLocalizations,
-          const NewSignInAlert(deviceId: 'BBB', displayName: '   '),
+          const NewSignInAlert(deviceId: DeviceId('BBB'), displayName: '   '),
         ).body,
         contains('BBB'),
       );
@@ -265,7 +283,7 @@ void main() {
 
   group('accountSecurityAlerts', () {
     const reset = RecoveryResetAlert('NEW');
-    const signIn = NewSignInAlert(deviceId: 'PIXEL');
+    const signIn = NewSignInAlert(deviceId: DeviceId('PIXEL'));
 
     List<SecurityAlert> alerts({
       List<RecordedSecurityAlert> recorded = const [],
@@ -393,12 +411,12 @@ void main() {
     test('adds new alerts after the open ones', () {
       expect(
         withRaised(
-          const [NewSignInAlert(deviceId: 'OLD')],
-          const [NewSignInAlert(deviceId: 'NEW')],
+          const [NewSignInAlert(deviceId: DeviceId('OLD'))],
+          const [NewSignInAlert(deviceId: DeviceId('NEW'))],
         ),
         const [
-          NewSignInAlert(deviceId: 'OLD'),
-          NewSignInAlert(deviceId: 'NEW'),
+          NewSignInAlert(deviceId: DeviceId('OLD')),
+          NewSignInAlert(deviceId: DeviceId('NEW')),
         ],
       );
     });
@@ -428,38 +446,26 @@ void main() {
     test('a new sign-in stays open while the device is there, unapproved', () {
       setTestDevices(client, _me, {'THIS': null, 'PIXEL': 'Pixel 9'});
 
-      expect(
-        securityAlertStillOpen(const NewSignInAlert(deviceId: 'PIXEL'), client),
-        isTrue,
-      );
+      expect(securityAlertStillOpen(_pixelSignIn, client), isTrue);
     });
 
     test('a new sign-in closes once that device is signed out', () {
       setTestDevices(client, _me, {'THIS': null});
 
-      expect(
-        securityAlertStillOpen(const NewSignInAlert(deviceId: 'PIXEL'), client),
-        isFalse,
-      );
+      expect(securityAlertStillOpen(_pixelSignIn, client), isFalse);
     });
 
     test('a new sign-in closes once that device is approved', () {
       setTestDevices(client, _me, {'THIS': null}).deviceKeys['PIXEL'] =
           ApprovedTestDeviceKeys(testDeviceKeysJson(_me, 'PIXEL'), client);
 
-      expect(
-        securityAlertStillOpen(const NewSignInAlert(deviceId: 'PIXEL'), client),
-        isFalse,
-      );
+      expect(securityAlertStillOpen(_pixelSignIn, client), isFalse);
     });
 
     test('a list the server is still refreshing closes nothing', () {
       setTestDevices(client, _me, {'THIS': null}, outdated: true);
 
-      expect(
-        securityAlertStillOpen(const NewSignInAlert(deviceId: 'PIXEL'), client),
-        isTrue,
-      );
+      expect(securityAlertStillOpen(_pixelSignIn, client), isTrue);
     });
 
     test('a flagged person stays flagged while a flagged device is there', () {
@@ -575,7 +581,7 @@ void main() {
         recorded: const [
           UnvouchedDeviceAlert(userId: _alice, deviceIds: {'A2'}),
           UnvouchedDeviceAlert(userId: _bob, deviceIds: {'B2'}),
-          NewSignInAlert(deviceId: 'PIXEL'),
+          _pixelSignIn,
         ],
         trustOf: changed(const {}),
       );

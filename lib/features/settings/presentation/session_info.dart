@@ -1,5 +1,7 @@
+import 'package:matrix/matrix.dart';
+
 class DeviceSessionInfo {
-  final String deviceId;
+  final DeviceId deviceId;
   final String? displayName;
   final bool verified;
   final bool isCurrent;
@@ -34,20 +36,20 @@ SessionApproval sessionApproval({
 }
 
 List<DeviceSessionInfo> mergeSessionInfo({
-  required List<({String deviceId, String? displayName, bool verified})>
+  required List<({DeviceId deviceId, String? displayName, bool verified})>
   deviceKeys,
   required List<
     ({
-      String deviceId,
+      DeviceId deviceId,
       String? displayName,
       int? lastSeenTs,
       String? lastSeenIp,
     })
   >
   devices,
-  required String? currentDeviceId,
+  required DeviceId? currentDeviceId,
 }) {
-  final byId = <String, DeviceSessionInfo>{};
+  final byId = <DeviceId, DeviceSessionInfo>{};
   for (final d in deviceKeys) {
     byId[d.deviceId] = DeviceSessionInfo(
       deviceId: d.deviceId,

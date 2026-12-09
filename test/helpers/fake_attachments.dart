@@ -145,7 +145,10 @@ Map<String, Object?> encryptedFileContent({
   'v': 'v2',
 };
 
-AttachmentServer installAttachmentServer({DatabaseApi? database}) {
+AttachmentServer installAttachmentServer({
+  DatabaseApi? database,
+  bool encrypting = false,
+}) {
   TestWidgetsFlutterBinding.ensureInitialized();
   final server = AttachmentServer._(
     Directory.systemTemp.createTempSync('zuno_attachments'),
@@ -167,6 +170,7 @@ AttachmentServer installAttachmentServer({DatabaseApi? database}) {
   server.client = buildTestClient(
     userId: '@me:example.org',
     database: database ?? MediaCapableFakeDatabaseApi(),
+    encrypting: encrypting,
     httpClient: FakeHttpClient((request) async {
       if (request.url.path.endsWith('/versions')) {
         return http.Response(

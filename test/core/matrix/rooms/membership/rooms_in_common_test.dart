@@ -8,6 +8,8 @@ import 'package:zuno/core/matrix/rooms/membership/rooms_in_common.dart';
 import '../../../../helpers/fake_http.dart';
 import '../../../../helpers/fake_matrix.dart';
 
+const _ann = UserId('@ann:example.org');
+
 void main() {
   late Client client;
   late Room here;
@@ -77,7 +79,7 @@ void main() {
       'count': 3,
     });
 
-    final rooms = await roomsInCommon(here, '@ann:example.org');
+    final rooms = await roomsInCommon(here, _ann);
 
     expect(rooms.map((room) => room.id), [
       '!new:example.org',
@@ -128,7 +130,7 @@ void main() {
       'count': 5,
     });
 
-    final rooms = await roomsInCommon(here, '@ann:example.org');
+    final rooms = await roomsInCommon(here, _ann);
 
     expect(rooms.map((room) => room.id), ['!group:example.org']);
   });
@@ -147,7 +149,7 @@ void main() {
         'count': 2,
       });
 
-    final rooms = await roomsInCommon(here, '@ann:example.org');
+    final rooms = await roomsInCommon(here, _ann);
 
     expect(rooms.map((room) => room.id).toSet(), {
       '!a:example.org',
@@ -166,7 +168,7 @@ void main() {
       'count': 1,
     });
 
-    final rooms = await roomsInCommon(here, '@ann:example.org');
+    final rooms = await roomsInCommon(here, _ann);
 
     expect(rooms, hasLength(1));
   });
@@ -180,7 +182,7 @@ void main() {
     };
     await addRoom('!a:example.org', 'A');
 
-    final rooms = await roomsInCommon(here, '@ann:example.org');
+    final rooms = await roomsInCommon(here, _ann);
 
     expect(rooms, isEmpty);
     expect(mutualRoomRequests(), isEmpty);

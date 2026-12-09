@@ -47,7 +47,7 @@ Future<void> reportMessage(
 
 Future<void> reportPerson(
   Client client,
-  String userId,
+  UserId userId,
   ReportReason reason, {
   String note = '',
   String? roomId,

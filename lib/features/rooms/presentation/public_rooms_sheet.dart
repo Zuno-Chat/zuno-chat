@@ -228,8 +228,7 @@ class _PublicRoomsSheetState extends State<_PublicRoomsSheet> {
   }
 
   bool _isJoined(PublishedRoomsChunk room) =>
-      widget.client.getRoomById(RoomId(room.roomId))?.membership ==
-      Membership.join;
+      widget.client.getRoomById(room.roomId)?.membership == Membership.join;
 }
 
 class _RoomRow extends StatelessWidget {
@@ -268,7 +267,7 @@ class _RoomRow extends StatelessWidget {
       ),
       isThreeLine: hasTopic,
       trailing: joined ? Text(context.l10n.roomsJoined) : null,
-      onTap: () => Navigator.of(context).pop(RoomId(room.roomId)),
+      onTap: () => Navigator.of(context).pop(room.roomId),
     );
   }
 }

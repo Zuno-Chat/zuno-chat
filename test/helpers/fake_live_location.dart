@@ -119,8 +119,8 @@ class LiveLocationTestClient extends Client {
   List<UserId> get ignoredUsers => [...ignored.map(UserId.new)];
 
   @override
-  Future<String> setRoomStateWithKey(
-    String roomId,
+  Future<EventId> setRoomStateWithKey(
+    RoomId roomId,
     String eventType,
     String stateKey,
     Map<String, Object?> body,
@@ -130,7 +130,7 @@ class LiveLocationTestClient extends Client {
     stateWrites.add((roomId: roomId, stateKey: stateKey, content: body));
     journal.add(body.isEmpty ? 'share cleared' : 'share published');
     serverState[roomId] = body;
-    return '\$state${_events++}';
+    return EventId('\$state${_events++}');
   }
 
   @override
