@@ -104,6 +104,13 @@ object IncomingRing {
     }
 
     @Synchronized
+    fun silenceSound(callId: String) {
+        if (ringing?.callId != callId) return
+        aloud = aloud?.let { AloudRing(it.notification, null) }
+        stopSound()
+    }
+
+    @Synchronized
     fun endFromServer(context: Context, callId: String, nowMs: Long) {
         val app = context.applicationContext
         FlutterStore.preferences(app).edit()
@@ -175,6 +182,13 @@ object IncomingRing {
         ringing = null
         aloud = null
         ringPreferences(app).edit().remove(TOKEN_KEY).apply()
+        stopSound()
+        timeout?.let { mainHandler.removeCallbacks(it) }
+        timeout = null
+        cancelTimeoutAlarm(app)
+    }
+
+    private fun stopSound() {
         player?.release()
         player = null
         try {
@@ -183,9 +197,6 @@ object IncomingRing {
             Log.w(TAG, "Could not stop the ring vibration", e)
         }
         vibrator = null
-        timeout?.let { mainHandler.removeCallbacks(it) }
-        timeout = null
-        cancelTimeoutAlarm(app)
     }
 
     private fun ringPreferences(app: Context) =

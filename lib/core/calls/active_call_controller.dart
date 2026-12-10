@@ -67,11 +67,23 @@ class ActiveCallControllers extends Notifier<ActiveCallController?> {
     });
     ref.listen<String?>(
       callWaitingProvider,
-      (_, waiting) => _current?.ringWaiting(waiting != null),
+      (_, waiting) => _current?.ringWaiting(_beeps(waiting)),
     );
-    ref.onDispose(() => _current?.close());
+    final silenced = SystemRing.instance.silenced;
+    silenced.addListener(_onSilenced);
+    ref.onDispose(() {
+      silenced.removeListener(_onSilenced);
+      _current?.close();
+    });
     final session = ref.read(activeCallProvider);
     return _current = session == null ? null : _start(session);
+  }
+
+  static bool _beeps(String? waiting) =>
+      waiting != null && !SystemRing.instance.silenced.value;
+
+  void _onSilenced() {
+    if (SystemRing.instance.silenced.value) _current?.ringWaiting(false);
   }
 
   ActiveCallController _start(CallSession session) {
@@ -92,7 +104,7 @@ class ActiveCallControllers extends Notifier<ActiveCallController?> {
       )
       ..start()
       ..ringWaiting(
-        waitingRing(session, SystemRing.instance.ringing.value?.callId) != null,
+        _beeps(waitingRing(session, SystemRing.instance.ringing.value?.callId)),
       );
   }
 }

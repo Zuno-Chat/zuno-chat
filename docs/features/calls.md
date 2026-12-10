@@ -728,7 +728,8 @@ understand.
   once calls the same rule (`waitingRing`).
 - **Android:** the ring screen names the call on the line and offers End &
   answer; a call-waiting beep plays on the call's audio route (silent,
-  like ringback, while the Ringtone switch is off), and the phone vibrates
+  like ringback, while the Ringtone switch is off, and stopped by
+  Silence), and the phone vibrates
   as the ring settings say, but never plays the ringtone.
   The heads-up keeps `CallStyle`, whose Answer label Android sets, so its
   second line says answering ends your current call.
@@ -822,6 +823,14 @@ group alone.
   notification's delete intent, Answer, Decline, an alarm and a timer),
   and every one names its call. Decline silences the ring natively before
   handing the tap to Dart, so a slow engine start never keeps it ringing.
+- **Silence stops a ring's tone and vibration and keeps it ringing**, from
+  the ring screen's button or a volume key, which is held back from
+  Android only while the ring still sounds, so later presses change the
+  call's volume. The silenced mark lives on the ring, so the call-waiting
+  beep follows it in the same rule as the waiting check, and a waiting
+  ring that turns aloud after the call on the line ends stays quiet. iOS
+  needs nothing: CallKit already silences a ring with the side and volume
+  buttons.
 - **A push engine never rings a second call while the app is on one**,
   because isolates cannot see the active call, so they read a process-wide
   marker; the app's own gate rings it from sync as a waiting call.

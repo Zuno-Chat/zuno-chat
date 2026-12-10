@@ -482,6 +482,10 @@
       "ios"
     ]
   },
+  "callsSilence": "Silence",
+  "@callsSilence": {
+    "description": "Button on the incoming call screen: stop the ringtone and vibration, and keep the call ringing"
+  },
   "callsSpeakerOff": "Turn speaker off",
   "callsSpeakerOn": "Turn speaker on",
   "callsStartCall": "Call",

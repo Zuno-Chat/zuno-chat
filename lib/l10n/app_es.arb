@@ -123,6 +123,7 @@
   "callsReturnToCall": "Volver a la llamada",
   "callsRingWaitingHint": "Si aceptas, colgarás la llamada en curso",
   "callsScreenCaptureHidden": "Zuno se oculta mientras se graba o comparte la pantalla.",
+  "callsSilence": "Silenciar",
   "callsSpeakerOff": "Desactivar altavoz",
   "callsSpeakerOn": "Activar altavoz",
   "callsStartCall": "Llamar",

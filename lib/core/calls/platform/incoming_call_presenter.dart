@@ -36,6 +36,8 @@ abstract interface class IncomingCallPresenter {
 
   Future<void> ringAloud(String callId);
 
+  Future<void> silence(String callId);
+
   Future<void> cancelIncoming({
     RoomId? roomId,
     String? callId,
@@ -129,6 +131,14 @@ class AndroidIncomingCallPresenter implements IncomingCallPresenter {
   );
 
   @override
+  Future<void> silence(String callId) {
+    SystemRing.instance.silence(callId);
+    return _turns.run(
+      () => _invoke<void>('silenceIncomingCallStyle', {'callId': callId}),
+    );
+  }
+
+  @override
   Future<void> cancelIncoming({
     RoomId? roomId,
     String? callId,
@@ -192,6 +202,9 @@ class CallKitIncomingCallPresenter implements IncomingCallPresenter {
 
   @override
   Future<void> ringAloud(String callId) async {}
+
+  @override
+  Future<void> silence(String callId) async {}
 
   Future<RingOutcome> _report(Map<String, Object?> ring) async {
     try {

@@ -92,14 +92,20 @@ class CallStyleChannel :
             "activeRing" -> result.success(IncomingRing.active(context)?.toMap())
 
             "cancelIncomingCallStyle" -> {
-                val callId = (call.arguments as? Map<*, *>)?.get("callId") as? String
+                val callId = call.argument<String>("callId")
                 IncomingRing.dismiss(context, callId)
                 result.success(null)
             }
 
             "ringIncomingCallStyleAloud" -> {
-                val callId = (call.arguments as? Map<*, *>)?.get("callId") as? String
+                val callId = call.argument<String>("callId")
                 callId?.let { IncomingRing.ringAloud(context, it) }
+                result.success(null)
+            }
+
+            "silenceIncomingCallStyle" -> {
+                val callId = call.argument<String>("callId")
+                callId?.let { IncomingRing.silenceSound(it) }
                 result.success(null)
             }
 

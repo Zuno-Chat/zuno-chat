@@ -123,6 +123,7 @@
   "callsReturnToCall": "Zum Anruf zurückkehren",
   "callsRingWaitingHint": "Annehmen beendet deinen laufenden Anruf",
   "callsScreenCaptureHidden": "Zuno wird ausgeblendet, während der Bildschirm aufgenommen oder geteilt wird.",
+  "callsSilence": "Stummschalten",
   "callsSpeakerOff": "Lautsprecher deaktivieren",
   "callsSpeakerOn": "Lautsprecher aktivieren",
   "callsStartCall": "Anrufen",

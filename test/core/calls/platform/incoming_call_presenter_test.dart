@@ -195,6 +195,24 @@ void main() {
       },
     );
 
+    test(
+      'silencing marks the ring silenced and asks the native ring to silence '
+      'the call it names',
+      () async {
+        SystemRing.instance.set(roomId: _room, callId: 'call1');
+
+        await presenter.silence('call1');
+
+        expect(SystemRing.instance.silenced.value, isTrue);
+        expect(
+          callStyle.named('silenceIncomingCallStyle').map((c) => c.arguments),
+          [
+            {'callId': 'call1'},
+          ],
+        );
+      },
+    );
+
     test('ringing aloud waits for a ring still being posted, so it is never '
         'lost before the ring exists', () async {
       final posting = ring(presenter, waiting: true);
@@ -629,6 +647,12 @@ void main() {
       expect(sent(), [
         ['reportIncomingCall', reported(name: 'Bob')],
       ]);
+    });
+
+    test('leaves silencing to CallKit', () async {
+      await presenter.silence('call1');
+
+      expect(sent(), isEmpty);
     });
 
     test('turns CallKit\'s answer into the ring outcome', () async {

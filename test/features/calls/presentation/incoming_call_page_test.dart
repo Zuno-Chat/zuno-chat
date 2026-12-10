@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -584,6 +585,61 @@ void main() {
       expect(rungAloud(), ['call1']);
     });
 
+    for (final (end, how) in [
+      (
+        'Decline',
+        (WidgetTester tester, ProviderContainer _) async {
+          await tester.tap(find.byIcon(Icons.call_end));
+        },
+      ),
+      (
+        'the caller hanging up',
+        (WidgetTester _, ProviderContainer container) async {
+          container
+              .read(resolvedCallIdsProvider.notifier)
+              .markResolved('call1');
+        },
+      ),
+    ]) {
+      testWidgets('a silenced waiting ring ending on $end never beeps again', (
+        tester,
+      ) async {
+        final (container, _) = await ringOverACall(tester);
+        await tester.tap(find.text('Silence'));
+        await tester.pumpAndSettle();
+        final before = callsLog.methods.length;
+
+        await how(tester, container);
+        await tester.pumpAndSettle();
+
+        expect(
+          callsLog.methods.skip(before),
+          isNot(contains('startWaitingTone')),
+        );
+      });
+    }
+
+    testWidgets('Silence stops the call-waiting beep and keeps it silent once '
+        'the call on the line ends', (tester) async {
+      final (_, onTheLine) = await ringOverACall(tester);
+      expect(callsLog.methods, contains('startWaitingTone'));
+
+      await tester.tap(find.text('Silence'));
+      await tester.pumpAndSettle();
+      expect(callsLog.methods.last, 'stopWaitingTone');
+
+      onTheLine.end();
+      await tester.pumpAndSettle();
+
+      expect(callsLog.methods, isNot(contains('startRingbackTone')));
+      expect(
+        callsLog.methods.where((m) => m == 'startWaitingTone'),
+        hasLength(1),
+      );
+      expect(callStyle.callIdsOf('silenceIncomingCallStyle'), ['call1']);
+      expect(find.text('Silence'), findsNothing);
+    });
+
     testWidgets('turns into a normal ring, aloud, once the call on the line '
         'ends', (tester) async {
       final (_, onTheLine) = await ringOverACall(tester);
@@ -955,6 +1011,110 @@ void main() {
 
       expect(find.byType(IncomingCallPage), findsNothing);
       expect(ringChanges, isEmpty);
+    });
+  });
+
+  group('Silence', () {
+    late RecordedMethodCalls callStyle;
+
+    setUp(() => callStyle = installFakeCallStyleChannel());
+
+    List<Object?> silenced() => callStyle.callIdsOf('silenceIncomingCallStyle');
+
+    Future<void> ring(WidgetTester tester) async {
+      await pumpShell(tester);
+      pushIncomingCall(call());
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('silences the ring and keeps it ringing', (tester) async {
+      await ring(tester);
+
+      await tester.tap(find.text('Silence'));
+      await tester.pumpAndSettle();
+
+      expect(silenced(), ['call1']);
+      expect(find.text('Silence'), findsNothing);
+      expect(find.byType(IncomingCallPage), findsOneWidget);
+      expect(SystemRing.instance.ringing.value?.callId, 'call1');
+      expect(sentEvents, isEmpty);
+    });
+
+    testWidgets('a volume key silences the ring without changing the volume', (
+      tester,
+    ) async {
+      await ring(tester);
+
+      expect(
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.audioVolumeDown),
+        isTrue,
+      );
+      expect(
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.audioVolumeDown),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+
+      expect(silenced(), ['call1']);
+      expect(find.byType(IncomingCallPage), findsOneWidget);
+    });
+
+    testWidgets('once silenced, volume keys change the volume again', (
+      tester,
+    ) async {
+      await ring(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.audioVolumeDown);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.audioVolumeDown);
+      await tester.pumpAndSettle();
+
+      expect(
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.audioVolumeUp),
+        isFalse,
+      );
+      expect(
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.audioVolumeUp),
+        isFalse,
+      );
+      expect(silenced(), ['call1']);
+    });
+
+    testWidgets('other keys are left alone', (tester) async {
+      await ring(tester);
+
+      expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA), isFalse);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
+
+      expect(silenced(), isEmpty);
+    });
+
+    testWidgets('volume keys work again once the ring screen closes', (
+      tester,
+    ) async {
+      await ring(tester);
+
+      await tester.tap(find.byIcon(Icons.call_end));
+      await tester.pumpAndSettle();
+
+      expect(
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.audioVolumeUp),
+        isFalse,
+      );
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.audioVolumeUp);
+      expect(silenced(), isEmpty);
+    });
+
+    testWidgets('a CallKit ring offers no Silence, leaving it to CallKit', (
+      tester,
+    ) async {
+      ambientCapabilities = iosCapabilities;
+      await ring(tester);
+
+      expect(find.text('Silence'), findsNothing);
+      expect(
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.audioVolumeDown),
+        isFalse,
+      );
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.audioVolumeDown);
     });
   });
 }

@@ -123,6 +123,7 @@
   "callsReturnToCall": "Vend tilbage til opkald",
   "callsRingWaitingHint": "Hvis du svarer, afsluttes det igangværende opkald",
   "callsScreenCaptureHidden": "Zuno skjules, mens skærmen optages eller deles.",
+  "callsSilence": "Dæmp",
   "callsSpeakerOff": "Slå højttaler fra",
   "callsSpeakerOn": "Slå højttaler til",
   "callsStartCall": "Ring op",

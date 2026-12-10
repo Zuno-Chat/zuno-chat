@@ -37,9 +37,15 @@ class IncomingCallPage extends ConsumerStatefulWidget {
 }
 
 class _IncomingCallPageState extends ConsumerState<IncomingCallPage> {
+  static final _volumeKeys = {
+    LogicalKeyboardKey.audioVolumeUp,
+    LogicalKeyboardKey.audioVolumeDown,
+  };
+
   late final IncomingCallPresenter _incomingCallPresenter;
   late final bool _ownsRing;
   bool _resolved = false;
+  bool _swallowingVolumeKey = false;
 
   @override
   void initState() {
@@ -60,6 +66,7 @@ class _IncomingCallPageState extends ConsumerState<IncomingCallPage> {
         roomId: widget.call.room.id,
         callId: widget.call.callId,
       );
+      HardwareKeyboard.instance.addHandler(_silenceOnVolumeKey);
     }
     ref.listenManual<String?>(
       callWaitingProvider,
@@ -76,6 +83,18 @@ class _IncomingCallPageState extends ConsumerState<IncomingCallPage> {
     unawaited(_incomingCallPresenter.ringAloud(callId));
   }
 
+  bool _silenceOnVolumeKey(KeyEvent event) {
+    if (_resolved || !_volumeKeys.contains(event.logicalKey)) return false;
+    if (event is KeyDownEvent) {
+      _swallowingVolumeKey = !SystemRing.instance.silenced.value;
+      if (_swallowingVolumeKey) _silence();
+    }
+    return _swallowingVolumeKey;
+  }
+
+  void _silence() =>
+      unawaited(_incomingCallPresenter.silence(widget.call.callId));
+
   Future<void> _loadIdentity() async {
     await loadRingIdentity(widget.call, allowNetwork: true);
     if (mounted) setState(() {});
@@ -87,6 +106,7 @@ class _IncomingCallPageState extends ConsumerState<IncomingCallPage> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_silenceOnVolumeKey);
     _releaseRing();
     unawaited(
       _incomingCallPresenter.cancelIncoming(
@@ -189,6 +209,20 @@ class _IncomingCallPageState extends ConsumerState<IncomingCallPage> {
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
+                            if (_ownsRing)
+                              ValueListenableBuilder(
+                                valueListenable: SystemRing.instance.silenced,
+                                builder: (context, silenced, _) => silenced
+                                    ? const SizedBox.shrink()
+                                    : Padding(
+                                        padding: const EdgeInsets.only(top: 16),
+                                        child: FilledButton.tonalIcon(
+                                          onPressed: _silence,
+                                          icon: const Icon(Icons.volume_off),
+                                          label: Text(l10n.callsSilence),
+                                        ),
+                                      ),
+                              ),
                           ],
                         ),
                       ),

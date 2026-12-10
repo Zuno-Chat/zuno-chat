@@ -123,6 +123,7 @@
   "callsReturnToCall": "Terug naar oproep",
   "callsRingWaitingHint": "Opnemen beëindigt de lopende oproep",
   "callsScreenCaptureHidden": "Zuno is verborgen terwijl het scherm wordt opgenomen of gedeeld.",
+  "callsSilence": "Dempen",
   "callsSpeakerOff": "Luidspreker uitzetten",
   "callsSpeakerOn": "Luidspreker aanzetten",
   "callsStartCall": "Bellen",

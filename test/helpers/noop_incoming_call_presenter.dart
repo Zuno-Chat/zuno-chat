@@ -25,6 +25,9 @@ class NoopIncomingCallPresenter implements IncomingCallPresenter {
   Future<void> ringAloud(String callId) async {}
 
   @override
+  Future<void> silence(String callId) async {}
+
+  @override
   Future<void> cancelIncoming({
     RoomId? roomId,
     String? callId,

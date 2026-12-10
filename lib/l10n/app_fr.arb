@@ -123,6 +123,7 @@
   "callsReturnToCall": "Revenir à l’appel",
   "callsRingWaitingHint": "Accepter met fin à votre appel en cours",
   "callsScreenCaptureHidden": "Zuno se masque pendant l’enregistrement ou le partage de l’écran.",
+  "callsSilence": "Couper la sonnerie",
   "callsSpeakerOff": "Désactiver le haut-parleur",
   "callsSpeakerOn": "Activer le haut-parleur",
   "callsStartCall": "Appeler",

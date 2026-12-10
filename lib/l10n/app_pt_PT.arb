@@ -123,6 +123,7 @@
   "callsReturnToCall": "Voltar à chamada",
   "callsRingWaitingHint": "Aceitar termina a chamada em curso",
   "callsScreenCaptureHidden": "O Zuno fica oculto enquanto o ecrã é gravado ou partilhado.",
+  "callsSilence": "Silenciar",
   "callsSpeakerOff": "Desativar altifalante",
   "callsSpeakerOn": "Ativar altifalante",
   "callsStartCall": "Ligar",

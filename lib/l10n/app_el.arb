@@ -123,6 +123,7 @@
   "callsReturnToCall": "Επιστροφή στην κλήση",
   "callsRingWaitingHint": "Η αποδοχή τερματίζει την τρέχουσα κλήση σας",
   "callsScreenCaptureHidden": "Το Zuno αποκρύπτεται όσο γίνεται εγγραφή ή κοινή χρήση της οθόνης.",
+  "callsSilence": "Σίγαση",
   "callsSpeakerOff": "Απενεργοποίηση ηχείου",
   "callsSpeakerOn": "Ενεργοποίηση ηχείου",
   "callsStartCall": "Κλήση",

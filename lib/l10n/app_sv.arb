@@ -123,6 +123,7 @@
   "callsReturnToCall": "Återgå till samtalet",
   "callsRingWaitingHint": "Om du svarar avslutas det pågående samtalet",
   "callsScreenCaptureHidden": "Zuno döljs medan skärmen spelas in eller delas.",
+  "callsSilence": "Tysta",
   "callsSpeakerOff": "Stäng av högtalaren",
   "callsSpeakerOn": "Slå på högtalaren",
   "callsStartCall": "Ring",
