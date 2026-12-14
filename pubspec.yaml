@@ -62,7 +62,7 @@ dependencies:
   audio_session: ^0.2.4
   shared_preferences: ^2.5.6
   package_info_plus: ^10.2.2
-  http: ^1.6.0
+  http: ^1.7.0
   share_plus: ^13.3.1
   gal: ^3.0.1
   # Calls (see docs/features/calls.md): WebRTC media for the
@@ -70,7 +70,7 @@ dependencies:
   # prompts, the ongoing-call notification, and keeping the screen on
   # during an active call.
   flutter_webrtc: ^1.7.0
-  permission_handler: ^13.0.2
+  permission_handler: ^13.1.1
   flutter_local_notifications: ^23.0.4
   wakelock_plus: ^1.4.0
   light_compressor: ^2.2.0
@@ -91,7 +91,7 @@ dependencies:
   # version-pinned below — listed directly because
   # sanitize_message_html.dart imports package:html/dom.dart by name to
   # walk and rebuild a message's formatted_body against an allowlist.
-  html: ^0.15.7
+  html: ^0.15.8
   # Already present transitively (the matrix SDK depends on it) — listed
   # directly because attachment_cache.dart hashes cache keys with sha256
   # so the on-disk filenames carry no metadata.
@@ -99,8 +99,8 @@ dependencies:
   blurhash_dart: ^1.2.1
   flutter_map: ^8.4.0
   latlong2: ^0.10.1
-  geolocator: ^14.1.2
-  sentry_flutter: ^10.7.0
+  geolocator: ^14.2.0
+  sentry_flutter: ^10.8.0
   flutter_web_auth_2: ^6.1.0
   protobuf: ^6.1.0
   fixnum: ^1.1.1
