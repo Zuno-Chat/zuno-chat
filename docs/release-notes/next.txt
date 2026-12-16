@@ -1,5 +1,0 @@
-New
-• Silence a ringing call on Android without declining it.
-
-Fixed
-• iPhone no longer leaves quiet notifications for reactions, edits, messages read elsewhere and calls that already rang.
