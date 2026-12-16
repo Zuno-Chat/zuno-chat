@@ -188,9 +188,27 @@ void main() {
         swift,
         contains('Bundle.main.path(forResource: "en", ofType: "lproj")'),
       );
-      expect(swift, contains('localized == missing ? english.localizedString'));
+      expect(
+        swift,
+        contains(
+          'return localized == missing\n'
+          '      ? english.localizedString',
+        ),
+      );
+      expect(swift.split('\n').where((line) => line.length > 100), isEmpty);
     },
   );
+
+  test('a Swift accessor past 100 columns fails, naming the key', () {
+    const key = 'notificationsSomethingVeryLongIndeedHere';
+    _expectRejected(
+      {
+        'app_en.arb':
+            '{"@@locale": "en", "$key": "K", "@$key": {"x-native": ["ios"]}}',
+      },
+      [key, '100'],
+    );
+  });
 
   test('locale qualifiers and language lists', () {
     final out = buildOutputs(
@@ -444,7 +462,9 @@ void main() {
     expect(
       out['ios/Shared/L10n.swift'],
       contains(
-        'static var appLocale: String { Bundle.main.localizedString(forKey: "l10n_locale", value: "en", table: nil) }',
+        'static var appLocale: String {\n'
+        '    Bundle.main.localizedString(forKey: "l10n_locale", value: "en", table: nil)\n'
+        '  }',
       ),
     );
   });

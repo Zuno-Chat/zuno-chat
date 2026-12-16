@@ -15,6 +15,7 @@ const androidResDirs = {
 const _localesConfig = 'android/app/src/main/res/xml/locales_config.xml';
 const _catalog = 'ios/Shared/Localizable.xcstrings';
 const _swift = 'ios/Shared/L10n.swift';
+const _swiftLineLength = 100;
 const _plistCatalog = 'ios/Runner/InfoPlist.xcstrings';
 const _runnerPlist = 'ios/Runner/Info.plist';
 const _extensionPlists = [
@@ -554,30 +555,36 @@ String _xcodeJson(Object? value, [String indent = '']) {
 String _swiftAccessors(List<NativeString> strings, Arb template) {
   final buffer = StringBuffer('import Foundation\n\nenum L10n {\n')
     ..writeln(
-      '  static var appLocale: String { Bundle.main.localizedString(forKey: "$localeMarker", value: "${template.locale}", table: nil) }',
+      '  static var appLocale: String {\n'
+      '    Bundle.main.localizedString(forKey: "$localeMarker", value: "${template.locale}", table: nil)\n'
+      '  }',
     );
   for (final string in strings) {
-    if (string.order.isEmpty) {
-      buffer.writeln(
-        '  static var ${string.key}: String { text("${string.key}") }',
-      );
-      continue;
-    }
     final params = string.order
         .map((n) => '_ $n: ${string.ints.contains(n) ? 'Int' : 'String'}')
         .join(', ');
-    buffer.writeln(
-      '  static func ${string.key}($params) -> String {\n'
-      '    String.localizedStringWithFormat(L10n.text("${string.key}"), ${string.order.join(', ')})\n'
-      '  }',
-    );
+    final accessor = string.order.isEmpty
+        ? '  static var ${string.key}: String { text("${string.key}") }'
+        : '  static func ${string.key}($params) -> String {\n'
+              '    String.localizedStringWithFormat(L10n.text("${string.key}"), ${string.order.join(', ')})\n'
+              '  }';
+    if (accessor.split('\n').any((line) => line.length > _swiftLineLength)) {
+      throw FormatException(
+        '${string.key}: its Swift accessor runs past swift-format\'s '
+        '$_swiftLineLength columns, which would make the formatter rewrap '
+        'L10n.swift out of sync with the ARB; shorten the key',
+      );
+    }
+    buffer.writeln(accessor);
   }
   buffer.write(
     '\n  private static let missing = "\\u{1}"\n'
-    '  private static let english = Bundle.main.path(forResource: "${template.nativeTag}", ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main\n'
+    '  private static let english =\n'
+    '    Bundle.main.path(forResource: "${template.nativeTag}", ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main\n'
     '\n  private static func text(_ key: String) -> String {\n'
     '    let localized = Bundle.main.localizedString(forKey: key, value: missing, table: nil)\n'
-    '    return localized == missing ? english.localizedString(forKey: key, value: nil, table: nil) : localized\n'
+    '    return localized == missing\n'
+    '      ? english.localizedString(forKey: key, value: nil, table: nil) : localized\n'
     '  }\n}\n',
   );
   return buffer.toString();

@@ -372,6 +372,7 @@ Every user-facing string, Dart and native, lives in `lib/l10n/app_en.arb` (`gen-
 
 - **Untranslated native keys fall back to English** (Android `values/`, the iOS English bundle).
 - **Generated native files are never hand-edited**: the generator overwrites them and a test fails when they are stale.
+- **The Swift accessor is generated already in swift-format's layout**, and a key whose accessor would pass 100 columns is refused, since the formatter would otherwise rewrap the file out of sync with the generator.
 - **`flutter analyze` cannot show analyzer-plugin diagnostics**, so CI and the commit routine run root `dart analyze --fatal-infos`, which enforces the zuno_lints rules: `hardcoded_user_text` and the fake-time rules under Testing.
 - **Kotlin and Swift decision code returns kinds** and only presentation reads strings, so JVM tests stay resource-free.
 - **Android notification channel names are re-registered at each start**, so they follow the language.
