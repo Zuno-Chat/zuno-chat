@@ -175,7 +175,7 @@ FCM is app-owned Kotlin on the Firebase Android SDK, in the app module. Dart rea
 The target is `ios/NotificationService/`, with its logic in `ios/NotifyShared/` (`NsePipeline`), Swift only. Every notification rule the app and the extension both apply, such as payload parsing, decoding each App Group file, the preview level, the claim keys (Dart passes typed claims) and which delivered lines a read clears, has one owner there, so the two sides never disagree.
 
 1. With no read model (before first unlock, or signed out), Apple's static alert passes through.
-2. A floor goes in first, the room's name and "New message", so a timeout still shows names. The event is then claimed, once across concurrent runs, so a second push for it shows only a passive line. At preview Nothing it stops there, with no network call.
+2. A floor goes in first, the room's name and "New message", so a timeout still shows names. The event is then claimed, once across concurrent runs, so a second push for it is dropped, even on a timeout. At preview Nothing it stops there, with no network call.
 3. `POST nse/fetch` returns the event only if it is recent, unread and notified this user, else `read` or `gone`.
 4. An encrypted event decrypts with a Megolm session the app exported, through the app's own vodozemac.
 5. `NseClassifier`, a Swift twin of the Dart decisions, picks the line. Catch-up and the badge follow.
@@ -183,12 +183,13 @@ The target is `ios/NotificationService/`, with its logic in `ios/NotifyShared/` 
 | Outcome | Shows |
 |---|---|
 | Message, invitation, verification request | The line at the preview level. Under mentions-only, other messages show passively, with mentions in encrypted events matched on the device |
-| Call invite, recent by the server clock | A passive line once CallKit rang, else the fallback ring (`calls.md`) |
-| Read, duplicate, or nothing to show (edits, reactions, own events) | A passive line |
-| `gone`, rate limited | A quiet floor |
+| Call invite, recent by the server clock | Dropped once CallKit rang, else the fallback ring (`calls.md`) |
+| Read, duplicate, `gone`, or nothing to show (edits, reactions, own events) | Dropped |
+| Rate limited | A quiet floor |
 | Undecryptable, no credential, route failure | A loud floor |
 
-- **Every push shows something.** Without Apple's filtering entitlement an extension cannot drop a push, so passive lines stand in for silence.
+- **Only a definite answer drops a push**, which Apple's filtering entitlement allows: a failed or rate-limited fetch still shows a floor, because it never proved there was nothing to show.
+- **A dropped push sets the badge through the notification center**, because an empty notification cannot carry one.
 - **A one-to-one chat's sender is named after the stored partner** when the fetch brings no name, the same rule the ring uses, and after the username only when neither exists.
 - **Catch-up.** Each fetch reply also carries `missed` events and `read_rooms`, so the extension posts what it missed and takes down alerts for rooms read elsewhere. It exists because APNs keeps only one pending push per app for an offline device.
 - **Catch-up claims stay pending until their line is posted**, an invitation's room claim included, and the next run releases the pending claims of a run that died, so an event a killed run claimed but never posted can still show.

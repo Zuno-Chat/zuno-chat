@@ -52,8 +52,7 @@ enum NseTestData {
 
   static func delivered(
     _ identifier: String, t: String? = "t\(roomId)", e: String? = nil, c: String? = nil,
-    o: Int64? = nil, k: String = "msg", dateMs: Int64 = now - 60_000, title: String = "Design team",
-    body: String = "Alice: earlier", threadId: String? = nil, payloadEventId: String? = nil,
+    o: Int64? = nil, k: String = "msg", dateMs: Int64 = now - 60_000, threadId: String? = nil,
     pushed: Bool = true
   ) -> NseDelivered {
     var info: [String: String] = ["k": k]
@@ -62,17 +61,14 @@ enum NseTestData {
     if let c { info["c"] = c }
     if let o { info["o"] = String(o) }
     return NseDelivered(
-      identifier: identifier, dateMs: dateMs, title: title, body: body,
-      threadId: threadId ?? t ?? "", userInfo: info, payloadEventId: payloadEventId,
+      identifier: identifier, dateMs: dateMs, threadId: threadId ?? t ?? "", userInfo: info,
       pushed: pushed)
   }
 
   static func delivered(_ request: UNNotificationRequest, dateMs: Int64 = now) -> NseDelivered {
     NseDelivered(
-      identifier: request.identifier, dateMs: dateMs, title: request.content.title,
-      body: request.content.body, threadId: request.content.threadIdentifier,
-      userInfo: request.content.userInfo as? [String: String] ?? [:], payloadEventId: nil,
-      pushed: false)
+      identifier: request.identifier, dateMs: dateMs, threadId: request.content.threadIdentifier,
+      userInfo: request.content.userInfo as? [String: String] ?? [:], pushed: false)
   }
 
   static func push(eventId: String? = eventId) -> NsePush {

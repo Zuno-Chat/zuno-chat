@@ -188,11 +188,8 @@ struct NseFetched: Equatable, Sendable {
 struct NseDelivered: Equatable, Sendable {
   let identifier: String
   let dateMs: Int64
-  let title: String
-  let body: String
   let threadId: String
   let userInfo: [String: String]
-  let payloadEventId: String?
   var pushed = true
 
   var t: String? { userInfo["t"] }

@@ -19,7 +19,6 @@
 		0D09C4AB96610B09AAA9DB8C /* NsePipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = A526BC54B7BC68917800194C /* NsePipeline.swift */; };
 		0D1CCB13A31B9FEBD069BFB9 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 088D47994D46680F8D55FA23 /* PrivacyInfo.xcprivacy */; };
 		0D99D5165D1CAF80676491B2 /* CallPictureInPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73C26F74F25FBC9833C9B957 /* CallPictureInPicture.swift */; };
-		12E384AE927A2127744FFA29 /* ReplyNotSentNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D16E142F31674BC649D020E /* ReplyNotSentNotice.swift */; };
 		1495E4AC0D19EBC39F6B16AF /* CaughtErrors.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0473098311790D12897EE7A /* CaughtErrors.swift */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		162321AE691D85DB964268D5 /* NseCounters.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD63EEB784CBEC0C4338F5B0 /* NseCounters.swift */; };
@@ -86,7 +85,6 @@
 		5757F3EF643A6126200BBFE8 /* ShareInboxPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B35AE5E3531211AE278BEFE /* ShareInboxPlugin.swift */; };
 		58186132251C9A269E03FEF3 /* DeliveredSweep.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD3506EC6F6D9983C49DEB6B /* DeliveredSweep.swift */; };
 		59163EDAAFE19A625B45E5D7 /* Breadcrumbs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 674FDEEF5C62DCDB88F86A5E /* Breadcrumbs.swift */; };
-		5B93A2004629239B1131D110 /* ReplyNotSentNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D16E142F31674BC649D020E /* ReplyNotSentNotice.swift */; };
 		5FBAD4F186EA62A58A7B21A0 /* NotifyCryptoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBC637FB5D86023F249C83EB /* NotifyCryptoTests.swift */; };
 		60118B65D598BB396E9D5C36 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 25A42C7FE0C483EA1154C917 /* PrivacyInfo.xcprivacy */; };
 		615BD5007B9D87365B41809C /* ReadModelCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3368BED1ED238A1EA6BD0D8 /* ReadModelCache.swift */; };
@@ -348,7 +346,6 @@
 		45B07DA367CA8414D2789776 /* CallPictureInPictureTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CallPictureInPictureTests.swift; sourceTree = "<group>"; };
 		4752A00210B9EBA8EF142676 /* ApnsTokenPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ApnsTokenPlugin.swift; sourceTree = "<group>"; };
 		49C02D000882C3447F0448E3 /* CatchUpPlanner.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CatchUpPlanner.swift; sourceTree = "<group>"; };
-		4D16E142F31674BC649D020E /* ReplyNotSentNotice.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReplyNotSentNotice.swift; sourceTree = "<group>"; };
 		4EEAB57CF1722DF5E8F29061 /* DeliveredAlertsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeliveredAlertsTests.swift; sourceTree = "<group>"; };
 		4F5F74F5EB3FA0584B26E3B2 /* PushRingHandler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PushRingHandler.swift; sourceTree = "<group>"; };
 		50BC434ACA17F60017B46474 /* NotificationActionInbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationActionInbox.swift; sourceTree = "<group>"; };
@@ -649,7 +646,6 @@
 				94992EAA5EA0561755E98B8C /* CatchUp.swift */,
 				B6D0BCBFC6EA6F9192D630EE /* NseCatchUpPlatform.swift */,
 				D0765FF193D0C6EA22AB938D /* NsePipelineCatchUp.swift */,
-				4D16E142F31674BC649D020E /* ReplyNotSentNotice.swift */,
 				24EB4A439E3723B60633674C /* NotificationUserInfo.swift */,
 			);
 			name = NotifyShared;
@@ -1123,7 +1119,6 @@
 				7270E0528C2E4E41A6357D69 /* CatchUp.swift in Sources */,
 				0AFE88F5989CC11D6BECB87C /* NseCatchUpPlatform.swift in Sources */,
 				E59E6BC90EA394CF1E75611E /* NsePipelineCatchUp.swift in Sources */,
-				5B93A2004629239B1131D110 /* ReplyNotSentNotice.swift in Sources */,
 				0A42EF3738372022AD2E4CE4 /* NotificationUserInfo.swift in Sources */,
 				1495E4AC0D19EBC39F6B16AF /* CaughtErrors.swift in Sources */,
 				CB463B8A87DEC83EFFC3BB4C /* L10n.swift in Sources */,
@@ -1296,7 +1291,6 @@
 				F30EAEDAC2798A15EF5DA2B9 /* MetricSummaries.swift in Sources */,
 				A488A74B768789A6B5E1262E /* NseCatchUpPlatform.swift in Sources */,
 				C6EDD6364FCEA73074C3DCB9 /* NsePipelineCatchUp.swift in Sources */,
-				12E384AE927A2127744FFA29 /* ReplyNotSentNotice.swift in Sources */,
 				0D99D5165D1CAF80676491B2 /* CallPictureInPicture.swift in Sources */,
 				C5A0E6737732007AD6FE90DB /* LiveLocationPlugin.swift in Sources */,
 				CAF958B33B1667FBEAE8741F /* NotificationUserInfo.swift in Sources */,

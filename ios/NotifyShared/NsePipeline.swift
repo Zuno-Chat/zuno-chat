@@ -16,6 +16,7 @@ protocol NseHashing: Sendable {
 
 protocol NseDeliveredCenter: Sendable {
   func delivered() async -> [NseDelivered]
+  func setBadge(_ count: Int) async
 }
 
 protocol NseSignals: Sendable {
@@ -123,25 +124,31 @@ final class NsePipeline: Sendable {
     }
     let hashing = env.hashing(keys)
     let t = hashing.t(roomId)
+    let e = hashing.e(eventId)
+    let claimed = store.claim(e)
     var context = NseContext(
       push: push, roomId: roomId, eventId: eventId, keys: keys, store: store, hashing: hashing,
-      meta: meta, t: t, e: hashing.e(eventId), start: start,
-      room: meta.level == .none ? nil : store.room(token: t, roomId: roomId))
-    let names = NseComposer.names(room: context.room, fetched: nil, senderId: nil)
-    best(
-      NseComposer.floor(
-        names: names, level: meta.level, loud: true, tone: meta.tone, tokens: context.tokens()))
-    let decided = await decide(&context, safeMode: safeMode, best: best)
+      meta: meta, t: t, e: e, start: start,
+      room: meta.level == .none || !claimed ? nil : store.room(token: t, roomId: roomId))
+    if claimed {
+      let names = NseComposer.names(room: context.room, fetched: nil, senderId: nil)
+      best(
+        NseComposer.floor(
+          names: names, level: meta.level, loud: true, tone: meta.tone, tokens: context.tokens()))
+    } else {
+      best(.dropped)
+    }
+    let decided = await decide(&context, claimed: claimed, safeMode: safeMode, best: best)
     let caughtUp = await catchUp(context, safeMode: safeMode)
     return (await withBadge(decided, context, caughtUp: caughtUp), context)
   }
 
   private func decide(
-    _ context: inout NseContext, safeMode: Bool, best: @Sendable (NseDelivery) -> Void
+    _ context: inout NseContext, claimed: Bool, safeMode: Bool,
+    best: @Sendable (NseDelivery) -> Void
   ) async -> NseResult {
-    let claimed = context.store.claim(context.e)
     if context.meta.level == .none { return nothing(context, alreadyShown: !claimed) }
-    guard claimed else { return await duplicate(context) }
+    guard claimed else { return .dropped(.duplicate) }
     let baseUrl = context.meta.baseUrl
     guard let credential = context.keys.credential,
       (context.keys.credentialExpiresTs ?? .max) > env.clock.nowMs()
@@ -160,7 +167,7 @@ final class NsePipeline: Sendable {
         fetched, &context, safeMode: safeMode, credential: credential, baseUrl: baseUrl,
         best: best)
     case .read(let receiptTs): return await read(receiptTs, context)
-    case .gone: return floor(context, loud: false, outcome: .gone)
+    case .gone: return .dropped(.gone)
     case .rateLimited: return floor(context, loud: false, outcome: .rateLimited)
     case .unauthorized: return floor(context, loud: true, outcome: .auth)
     case .route: return floor(context, loud: true, outcome: .route)
@@ -181,7 +188,7 @@ final class NsePipeline: Sendable {
       if safeMode { return floor(context, loud: true, outcome: .safeMode, fetched: fetched, o: o) }
       switch await decrypt(event, &context) {
       case .event(let plain): event = plain
-      case .duplicate: return await duplicate(context)
+      case .duplicate: return .dropped(.duplicate)
       case .floor(let outcome):
         return floor(context, loud: true, outcome: outcome, fetched: fetched, o: o)
       }
@@ -200,7 +207,7 @@ final class NsePipeline: Sendable {
       if summary.status == "missed" {
         let uuid = CallIdentity.uuid(roomId: context.roomId, callId: summary.callId).uuidString
         if context.store.state().missed.contains(uuid) {
-          return await hidden(context, names: names, video: nil)
+          return .dropped(.hidden)
         }
         context.store.updateState {
           $0.missed = SeenSets.appending(uuid, to: $0.missed, limit: SeenSets.missedLimit)
@@ -214,15 +221,13 @@ final class NsePipeline: Sendable {
       askedToJoin: context.meta.askedToJoin)
     {
     case .hidden:
-      let isInvite = NseClassifier.messageType(event) == NseClassifier.callInviteType
-      let video = isInvite ? event.content["kind"]?.string == "video" : nil
-      return await hidden(context, names: names, video: video)
+      return .dropped(.hidden)
     case .ring(let callId, let video):
       return await ring(
         callId: callId, video: video, names: names, context: context, credential: credential,
         baseUrl: baseUrl, tokens: tokens, best: best)
     case .invitation(let roomName):
-      return await invitation(event: event, fetched: fetched, roomName: roomName, context: context)
+      return invitation(event: event, fetched: fetched, roomName: roomName, context: context)
     case .verification:
       let sender = names.sender.isEmpty ? names.title : names.sender
       return NseResult(
@@ -328,13 +333,15 @@ final class NsePipeline: Sendable {
   }
 
   private func nothing(_ context: NseContext, alreadyShown: Bool) -> NseResult {
+    if alreadyShown { return .dropped(.nothing) }
     let now = env.clock.nowMs()
     let ringing = context.store.ledger().calls.contains {
       $0.t == context.t && now - $0.ts <= Self.nothingRingWindowMs
     }
+    if ringing { return .dropped(.nothing) }
     return NseResult(
       delivery: NseComposer.nothing(
-        tokens: context.tokens(), quiet: ringing || alreadyShown, tone: context.meta.tone),
+        tokens: context.tokens(), quiet: false, tone: context.meta.tone),
       outcome: .nothing)
   }
 
@@ -348,17 +355,23 @@ final class NsePipeline: Sendable {
   private func withBadge(
     _ result: NseResult, _ context: NseContext, caughtUp: CatchUpOutcome?
   ) async -> NseResult {
-    guard !result.delivery.usesOriginal else { return result }
     var delivery = result.delivery
+    guard delivery.presentation != .original else { return result }
     let kind = delivery.userInfo["k"]
-    let unread = context.meta.unread.map { base in
-      caughtUp.map { Array(CatchUpBadge.unread(Set(base), after: $0)) } ?? base
+    var badge: Int?
+    if let base = context.meta.unread {
+      let unread = caughtUp.map { Array(CatchUpBadge.unread(Set(base), after: $0)) } ?? base
+      // shortcut: each step asks for the delivered notifications again, up to 3 times per run after the fetch, upgrade by asking once alongside nse/fetch and sharing that snapshot
+      badge = NseComposer.badge(
+        unread: unread, delivered: await env.center.delivered(),
+        removed: Set(delivery.removals).union(caughtUp?.removed ?? []),
+        current: (context.t, kind == "msg" || kind == "inv"))
     }
-    // shortcut: each step asks for the delivered notifications again, up to 4 times per run after the fetch, upgrade by asking once alongside nse/fetch and sharing that snapshot
-    delivery.badge = NseComposer.badge(
-      unread: unread, delivered: await env.center.delivered(),
-      removed: Set(delivery.removals).union(caughtUp?.removed ?? []),
-      current: (context.t, kind == "msg" || kind == "inv"))
+    if delivery.presentation == .dropped {
+      if let badge { await env.center.setBadge(badge) }
+      return result
+    }
+    delivery.badge = badge
     delivery.category = NotificationCategories.identifier(
       forKind: kind ?? "", level: context.meta.level.rawValue)
     return NseResult(delivery: delivery, outcome: result.outcome)

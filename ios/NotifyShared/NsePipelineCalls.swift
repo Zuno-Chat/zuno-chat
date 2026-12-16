@@ -12,16 +12,14 @@ extension NsePipeline {
     baseUrl: String, tokens: NseTokens, best: @Sendable (NseDelivery) -> Void
   ) async -> NseResult {
     let uuid = CallIdentity.uuid(roomId: context.roomId, callId: callId)
-    let quiet = NseResult(
-      delivery: NseComposer.callLine(names: names, video: video, tokens: tokens),
-      outcome: .callHandled)
-    if ledgerHas(uuid, context) { return quiet }
-    best(quiet.delivery)
+    let handled = NseResult.dropped(.callHandled)
+    if ledgerHas(uuid, context) { return handled }
+    best(NseComposer.callLine(names: names, video: video, tokens: tokens))
     let budgetEnd = context.start + Self.statusBudgetMs
     if await waitForLedger(
       uuid, context, until: min(env.clock.nowMs() + Self.ledgerWaitMs, budgetEnd))
     {
-      return quiet
+      return handled
     }
     let fallback = NseResult(
       delivery: NseComposer.fallbackRing(
@@ -34,26 +32,28 @@ extension NsePipeline {
     let reply = await RingStatusClient(transport: env.transport).status(
       baseUrl: baseUrl, credential: credential, roomId: context.roomId, callId: callId,
       waitMs: Int(budget))
-    if ledgerHas(uuid, context) { return quiet }
+    if ledgerHas(uuid, context) { return handled }
     switch reply.status {
     case .suppressed, .pending:
-      return quiet
+      return handled
     case .failed, .noToken, .unknown:
       return fallback
     case .sent(let sentTs):
       let serverNow = reply.serverTs ?? env.clock.nowMs()
       let sent = sentTs ?? serverNow
       let due = env.clock.nowMs() + max(0, sent + Self.fallbackAfterSentMs - serverNow)
-      return await waitForLedger(uuid, context, until: min(due, budgetEnd)) ? quiet : fallback
+      return await waitForLedger(uuid, context, until: min(due, budgetEnd)) ? handled : fallback
     }
   }
 
   func invitation(
     event: NseEvent, fetched: NseFetched, roomName: String?, context: NseContext
-  ) async -> NseResult {
+  ) -> NseResult {
     let invite = NseInviteClaim(
       roomId: context.roomId, hashing: context.hashing, ts: env.clock.nowMs())
-    guard context.store.claim(invite.token) else { return await duplicate(context) }
+    guard context.store.claim(invite.token) else {
+      return .dropped(.duplicate)
+    }
     context.store.appendMark(invite.mark)
     return NseResult(
       delivery: NseComposer.invitation(
@@ -65,42 +65,10 @@ extension NsePipeline {
 
   func read(_ receiptTs: Int64, _ context: NseContext) async -> NseResult {
     let delivered = await env.center.delivered().map(\.note)
-    var delivery = NseComposer.readNotice(
-      names: NseComposer.names(room: context.room, fetched: nil, senderId: nil),
-      tokens: context.tokens())
+    var delivery = NseDelivery.dropped
     delivery.removals = DeliveredSweep.identifiersToRemove(
       delivered, reads: [ThreadRead(token: context.t, upToMs: receiptTs)])
     return NseResult(delivery: delivery, outcome: .read)
-  }
-
-  func hidden(
-    _ context: NseContext, names: NseNames, video: Bool?, outcome: NseOutcome = .hidden
-  ) async -> NseResult {
-    let thread = await env.center.delivered().filter {
-      !ReplyNotSentNotice.isNotice($0.identifier)
-        && ($0.t == context.t || $0.threadId == context.t)
-    }
-    if let newest = thread.max(by: { $0.dateMs < $1.dateMs }) {
-      return NseResult(
-        delivery: NseComposer.repost(newest, tokens: context.tokens()), outcome: outcome)
-    }
-    return NseResult(
-      delivery: NseComposer.activity(
-        names: names, level: context.meta.level, video: video, tokens: context.tokens()),
-      outcome: outcome)
-  }
-
-  func duplicate(_ context: NseContext) async -> NseResult {
-    let copies = await env.center.delivered().filter {
-      $0.e == context.e || $0.payloadEventId.map(context.hashing.e) == context.e
-    }
-    guard let newest = copies.max(by: { $0.dateMs < $1.dateMs }) else {
-      let names = NseComposer.names(room: context.room, fetched: nil, senderId: nil)
-      return await hidden(context, names: names, video: nil, outcome: .duplicate)
-    }
-    var delivery = NseComposer.repost(newest, tokens: context.tokens())
-    delivery.removals = copies.filter(\.pushed).map(\.identifier)
-    return NseResult(delivery: delivery, outcome: .duplicate)
   }
 
   private func ledgerHas(_ uuid: UUID, _ context: NseContext) -> Bool {

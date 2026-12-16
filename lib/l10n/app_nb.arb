@@ -861,7 +861,6 @@
   "notificationsMoreChats": "{count, plural, one{Nye meldinger i {count} chat til} other{Nye meldinger i {count} chatter til}}",
   "notificationsMoreChatsAndRooms": "{count, plural, other{Nye meldinger i {count} chatter og rom til}}",
   "notificationsMoreRooms": "{count, plural, one{Nye meldinger i {count} rom til} other{Nye meldinger i {count} rom til}}",
-  "notificationsNewActivity": "Ny aktivitet",
   "notificationsNewMessage": "Ny melding",
   "notificationsOffNotRegistered": "Av. Denne enheten er ikke registrert for varsler, så ingenting leveres til den.",
   "notificationsPlayMissingSubtitle": "Denne enheten har ikke Google Play-tjenester.",

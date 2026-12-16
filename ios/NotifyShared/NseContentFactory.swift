@@ -9,7 +9,11 @@ enum NseContentFactory {
   static func content(for delivery: NseDelivery, original: UNNotificationContent)
     -> UNNotificationContent
   {
-    guard !delivery.usesOriginal else { return original }
+    switch delivery.presentation {
+    case .original: return original
+    case .dropped: return UNNotificationContent()
+    case .composed: break
+    }
     let content =
       (original.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
     content.userInfo = delivery.userInfo
@@ -48,11 +52,8 @@ enum NseContentFactory {
     }
     return NseDelivered(
       identifier: notification.request.identifier,
-      dateMs: Int64(notification.date.timeIntervalSince1970 * 1000), title: content.title,
-      body: content.body, threadId: content.threadIdentifier, userInfo: info,
-      payloadEventId: NotificationUserInfo.messagePayload(in: content.userInfo)?["eventId"]
-        as? String,
-      pushed: notification.isPushed)
+      dateMs: Int64(notification.date.timeIntervalSince1970 * 1000),
+      threadId: content.threadIdentifier, userInfo: info, pushed: notification.isPushed)
   }
 }
 

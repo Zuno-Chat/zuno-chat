@@ -17,6 +17,7 @@ struct NseFakeKeychain: NseKeychainReading {
 final class NseFakeCenter: NseDeliveredCenter, @unchecked Sendable {
   private let lock = NSLock()
   private var notes: [NseDelivered]
+  let badges = Recorder<Int>()
 
   init(_ notes: [NseDelivered] = []) {
     self.notes = notes
@@ -24,6 +25,10 @@ final class NseFakeCenter: NseDeliveredCenter, @unchecked Sendable {
 
   func delivered() async -> [NseDelivered] {
     current()
+  }
+
+  func setBadge(_ count: Int) async {
+    badges.add(count)
   }
 
   private func current() -> [NseDelivered] {

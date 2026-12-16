@@ -87,7 +87,7 @@ enum NseComposer {
   ) -> NseDelivery {
     NseDelivery(
       title: sanitize(title), body: sanitize(body), threadId: thread, userInfo: userInfo,
-      interruption: interruption, sound: sound, badge: nil, removals: [], usesOriginal: false)
+      interruption: interruption, sound: sound, badge: nil, removals: [])
   }
 
   static func alert(loud: Bool, tone: Bool) -> (NseDelivery.Interruption, NseDelivery.Sound) {
@@ -161,40 +161,11 @@ enum NseComposer {
       interruption: .timeSensitive, sound: ringtone ? .ring : .silentRing)
   }
 
-  static func readNotice(names: NseNames, tokens: NseTokens) -> NseDelivery {
-    delivery(
-      title: names.title, body: L10n.notificationsNewMessage, thread: tokens.t,
-      userInfo: userInfo(tokens, kind: "sys"), interruption: .passive, sound: .none)
-  }
-
-  static func activity(names: NseNames, level: PreviewLevel, video: Bool?, tokens: NseTokens)
-    -> NseDelivery
-  {
-    let body =
-      video.map { $0 ? L10n.callsVideoCall : L10n.callsVoiceCall }
-      ?? L10n.notificationsNewActivity
-    return delivery(
-      title: names.title, body: body, thread: threadId(level, tokens),
-      userInfo: userInfo(tokens, kind: "sys"), interruption: .passive, sound: .none)
-  }
-
-  static func repost(_ delivered: NseDelivered, tokens: NseTokens) -> NseDelivery {
-    guard delivered.pushed else {
-      return delivery(
-        title: delivered.title, body: delivered.body, thread: tokens.t,
-        userInfo: userInfo(tokens, kind: "msg"), interruption: .passive, sound: .none)
-    }
-    return NseDelivery(
-      title: delivered.title, body: delivered.body, threadId: delivered.threadId,
-      userInfo: delivered.userInfo, interruption: .passive, sound: .none, badge: nil,
-      removals: [delivered.identifier], usesOriginal: false)
-  }
-
   static func test() -> NseDelivery {
     NseDelivery(
       title: nothingTitle, body: L10n.notificationsTestWorks, threadId: fixedThread,
       userInfo: ["k": "sys", "test": "1"],
-      interruption: .active, sound: .original, badge: nil, removals: [], usesOriginal: false)
+      interruption: .active, sound: .original, badge: nil, removals: [])
   }
 
   static func badge(

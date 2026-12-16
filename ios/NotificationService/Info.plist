@@ -44,8 +44,6 @@
 		<key>NSExtensionPrincipalClass</key>
 		<string>$(PRODUCT_MODULE_NAME).NotificationService</string>
 	</dict>
-	<key>ZunoNotificationFiltering</key>
-	<false/>
 	<key>ZunoNotifyGroup</key>
 	<string>$(ZUNO_NOTIFY_GROUP)</string>
 </dict>

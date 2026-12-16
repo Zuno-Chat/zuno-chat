@@ -1,7 +1,9 @@
 import Foundation
 
 enum L10n {
-  static var appLocale: String { Bundle.main.localizedString(forKey: "l10n_locale", value: "en", table: nil) }
+  static var appLocale: String {
+    Bundle.main.localizedString(forKey: "l10n_locale", value: "en", table: nil)
+  }
   static var callsGenericRingName: String { text("callsGenericRingName") }
   static var callsIncomingVideo: String { text("callsIncomingVideo") }
   static var callsIncomingVoice: String { text("callsIncomingVoice") }
@@ -48,7 +50,6 @@ enum L10n {
   static func notificationsMoreRooms(_ count: Int) -> String {
     String.localizedStringWithFormat(L10n.text("notificationsMoreRooms"), count)
   }
-  static var notificationsNewActivity: String { text("notificationsNewActivity") }
   static var notificationsNewMessage: String { text("notificationsNewMessage") }
   static var notificationsRedacted: String { text("notificationsRedacted") }
   static var notificationsReplyNotSent: String { text("notificationsReplyNotSent") }
@@ -65,10 +66,12 @@ enum L10n {
   static var shareUnreadable: String { text("shareUnreadable") }
 
   private static let missing = "\u{1}"
-  private static let english = Bundle.main.path(forResource: "en", ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
+  private static let english =
+    Bundle.main.path(forResource: "en", ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
 
   private static func text(_ key: String) -> String {
     let localized = Bundle.main.localizedString(forKey: key, value: missing, table: nil)
-    return localized == missing ? english.localizedString(forKey: key, value: nil, table: nil) : localized
+    return localized == missing
+      ? english.localizedString(forKey: key, value: nil, table: nil) : localized
   }
 }

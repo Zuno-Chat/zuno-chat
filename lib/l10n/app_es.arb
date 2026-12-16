@@ -861,7 +861,6 @@
   "notificationsMoreChats": "{count, plural, one{Mensajes nuevos en {count} chat más} other{Mensajes nuevos en {count} chats más}}",
   "notificationsMoreChatsAndRooms": "{count, plural, other{Mensajes nuevos en {count} chats y salas más}}",
   "notificationsMoreRooms": "{count, plural, one{Mensajes nuevos en {count} sala más} other{Mensajes nuevos en {count} salas más}}",
-  "notificationsNewActivity": "Nueva actividad",
   "notificationsNewMessage": "Nuevo mensaje",
   "notificationsOffNotRegistered": "Desactivado. Este dispositivo no está registrado para recibir notificaciones, así que no le llega nada.",
   "notificationsPlayMissingSubtitle": "Este dispositivo no tiene los servicios de Google Play.",

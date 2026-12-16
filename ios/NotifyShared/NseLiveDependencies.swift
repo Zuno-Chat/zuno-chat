@@ -116,6 +116,14 @@ struct LiveNseCenter: NseDeliveredCenter {
       }
     }
   }
+
+  func setBadge(_ count: Int) async {
+    do {
+      try await UNUserNotificationCenter.current().setBadgeCount(count)
+    } catch {
+      NotificationFailure.record("badge count", error)
+    }
+  }
 }
 
 final class LiveNseDefaults: NseDefaults, @unchecked Sendable {

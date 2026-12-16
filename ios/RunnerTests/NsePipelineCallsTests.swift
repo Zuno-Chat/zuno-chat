@@ -58,7 +58,7 @@ final class NsePipelineCallsTests: XCTestCase {
     XCTAssertEqual(ended.outcome, .hidden)
   }
 
-  func testAnInviteTheLedgerAlreadyHasIsAQuietCallLine() async {
+  func testAnInviteTheLedgerAlreadyHasIsDropped() async {
     let harness = harness()
     _ = harness.files.write(NotifyFile.ledger, ledger(uuid))
     harness.transport.reply("nse/fetch", invite())
@@ -66,12 +66,11 @@ final class NsePipelineCallsTests: XCTestCase {
     let result = await harness.run()
 
     XCTAssertEqual(result.outcome, .callHandled)
-    XCTAssertEqual(result.delivery.body, "Video call")
-    XCTAssertEqual(result.delivery.interruption, .passive)
+    XCTAssertEqual(result.delivery.presentation, .dropped)
     XCTAssertEqual(harness.transport.requests.map(\.path), ["nse/fetch"])
   }
 
-  func testARingLandingDuringTheWaitKeepsTheLineQuiet() async {
+  func testARingLandingDuringTheWaitShowsAQuietCallLineUntilItIsDropped() async {
     let harness = harness()
     let files = harness.files
     let entry = ledger(uuid)
@@ -83,6 +82,9 @@ final class NsePipelineCallsTests: XCTestCase {
     let result = await harness.run()
 
     XCTAssertEqual(result.outcome, .callHandled)
+    XCTAssertEqual(result.delivery.presentation, .dropped)
+    XCTAssertEqual(harness.best.values.last?.body, "Video call")
+    XCTAssertEqual(harness.best.values.last?.interruption, .passive)
     XCTAssertEqual(harness.clock.waits.count, 4)
     XCTAssertEqual(
       harness.clock.waits.first, "250:im.zuno.chat.ring.changed,im.zuno.chat.calls.changed")
@@ -116,7 +118,7 @@ final class NsePipelineCallsTests: XCTestCase {
     XCTAssertEqual(result.delivery.sound, .silentRing)
   }
 
-  func testASuppressedOrPendingRingStaysQuiet() async {
+  func testASuppressedOrPendingRingIsDropped() async {
     let statuses: [[String: Any]] = [
       ["status": "suppressed", "rule": "not_allowed"],
       ["status": "suppressed", "rule": "a_rule_from_a_newer_module"],
@@ -128,7 +130,7 @@ final class NsePipelineCallsTests: XCTestCase {
       harness.transport.reply("ring/status", NseFakeTransport.module(200, status))
       let result = await harness.run()
       XCTAssertEqual(result.outcome, .callHandled)
-      XCTAssertEqual(result.delivery.interruption, .passive)
+      XCTAssertEqual(result.delivery.presentation, .dropped)
     }
   }
 
@@ -253,7 +255,7 @@ final class NsePipelineCallsTests: XCTestCase {
     XCTAssertEqual(SeenSets.marks(harness.files.read(NotifyFile.marks)).map(\.kind), ["invite"])
   }
 
-  func testAnInvitationTheAppAnnouncedIsNotAnnouncedAgain() async {
+  func testAnInvitationTheAppAnnouncedIsDropped() async {
     let harness = harness()
     harness.files.put(NotifyFile.shownApp, ["v": 1, "e": ["einvite:\(NseTestData.roomId)"]])
     harness.transport.reply(
@@ -265,10 +267,10 @@ final class NsePipelineCallsTests: XCTestCase {
     let result = await harness.run()
 
     XCTAssertEqual(result.outcome, .duplicate)
-    XCTAssertEqual(result.delivery.interruption, .passive)
+    XCTAssertEqual(result.delivery.presentation, .dropped)
   }
 
-  func testAnInvitationToARoomIAskedToJoinStaysQuietAndIsNotHandedToTheApp() async {
+  func testAnInvitationToARoomIAskedToJoinIsDroppedAndNotHandedToTheApp() async {
     let harness = harness(meta: NseTestData.meta(["asked": [NseTestData.roomId]]))
     harness.transport.reply(
       "nse/fetch",
@@ -279,7 +281,7 @@ final class NsePipelineCallsTests: XCTestCase {
     let result = await harness.run()
 
     XCTAssertEqual(result.outcome, .hidden)
-    XCTAssertEqual(result.delivery.interruption, .passive)
+    XCTAssertEqual(result.delivery.presentation, .dropped)
     XCTAssertNil(harness.files.read(NotifyFile.marks))
   }
 

@@ -66,13 +66,10 @@ final class NseComposerTests: XCTestCase {
     XCTAssertEqual(loud.threadId, "zuno")
     XCTAssertEqual(loud.sound, .messageTone)
     XCTAssertEqual(quiet.interruption, .passive)
-    let threads = [PreviewLevel.full, PreviewLevel.none].flatMap { level in
-      [
-        NseComposer.floor(names: room, level: level, loud: true, tone: true, tokens: tokens),
-        NseComposer.activity(names: room, level: level, video: nil, tokens: tokens),
-      ].map(\.threadId)
+    let threads = [PreviewLevel.full, PreviewLevel.none].map { level in
+      NseComposer.floor(names: room, level: level, loud: true, tone: true, tokens: tokens).threadId
     }
-    XCTAssertEqual(threads, ["t1", "t1", "zuno", "zuno"])
+    XCTAssertEqual(threads, ["t1", "zuno"])
   }
 
   func testTheFallbackRingIsTimeSensitiveAndFollowsTheRingtone() {
@@ -224,26 +221,5 @@ final class NseComposerTests: XCTestCase {
     XCTAssertEqual(
       NseComposer.badge(unread: [], delivered: [], removed: [], current: ("t7", false)), 0)
     XCTAssertNil(NseComposer.badge(unread: nil, delivered: delivered, removed: [], current: nil))
-  }
-
-  func testARepostIsQuietAndReplacesItsOriginal() {
-    let earlier = NseTestData.delivered("old", e: "e9", c: "einvite:!r", k: "inv")
-    let repost = NseComposer.repost(earlier, tokens: NseTokens(t: "t1", e: "e1", o: 5))
-
-    XCTAssertEqual(repost.title, earlier.title)
-    XCTAssertEqual(repost.userInfo, earlier.userInfo)
-    XCTAssertEqual(repost.interruption, .passive)
-    XCTAssertEqual(repost.sound, .none)
-    XCTAssertEqual(repost.removals, ["old"])
-  }
-
-  func testARepostOfTheAppsOwnLineLeavesItInPlace() {
-    let local = NseTestData.delivered("app", t: nil, threadId: "t1", pushed: false)
-    let repost = NseComposer.repost(local, tokens: NseTokens(t: "t1", e: "e1", o: 5))
-
-    XCTAssertEqual(repost.body, local.body)
-    XCTAssertEqual(repost.threadId, "t1")
-    XCTAssertEqual(repost.userInfo, ["t": "t1", "e": "e1", "o": "5", "k": "msg"])
-    XCTAssertTrue(repost.removals.isEmpty)
   }
 }

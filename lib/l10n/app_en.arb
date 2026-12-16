@@ -3625,13 +3625,6 @@
       }
     }
   },
-  "notificationsNewActivity": "New activity",
-  "@notificationsNewActivity": {
-    "description": "iPhone notification text when an event cannot be described",
-    "x-native": [
-      "ios"
-    ]
-  },
   "notificationsNewMessage": "New message",
   "@notificationsNewMessage": {
     "description": "Notification text when the message is hidden",

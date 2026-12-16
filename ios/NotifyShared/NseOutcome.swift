@@ -24,6 +24,12 @@ enum NseOutcome: String, Sendable, CaseIterable {
 }
 
 struct NseDelivery: Equatable, Sendable {
+  enum Presentation: Equatable, Sendable {
+    case composed
+    case original
+    case dropped
+  }
+
   enum Interruption: String, Equatable, Sendable {
     case active
     case passive
@@ -46,15 +52,23 @@ struct NseDelivery: Equatable, Sendable {
   var sound: Sound
   var badge: Int?
   var removals: [String]
-  var usesOriginal: Bool
+  var presentation = Presentation.composed
   var category: String? = nil
 
   static let passthrough = NseDelivery(
     title: "", body: "", threadId: NseComposer.fixedThread, userInfo: [:],
-    interruption: .active, sound: .original, badge: nil, removals: [], usesOriginal: true)
+    interruption: .active, sound: .original, badge: nil, removals: [], presentation: .original)
+
+  static let dropped = NseDelivery(
+    title: "", body: "", threadId: NseComposer.fixedThread, userInfo: [:],
+    interruption: .passive, sound: .none, badge: nil, removals: [], presentation: .dropped)
 }
 
 struct NseResult: Equatable, Sendable {
   let delivery: NseDelivery
   let outcome: NseOutcome
+
+  static func dropped(_ outcome: NseOutcome) -> NseResult {
+    NseResult(delivery: .dropped, outcome: outcome)
+  }
 }

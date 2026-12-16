@@ -107,7 +107,9 @@ final class NotificationActionsPlugin: NSObject, @preconcurrency FlutterPlugin {
   }
 }
 
-extension ReplyNotSentNotice {
+enum ReplyNotSentNotice {
+  private static let identifierPrefix = "zuno.reply_not_sent."
+
   static func request(for notice: NotificationActionNotice) -> UNNotificationRequest {
     let content = UNMutableNotificationContent()
     content.title = notice.title

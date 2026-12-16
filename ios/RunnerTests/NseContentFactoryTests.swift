@@ -22,7 +22,7 @@ final class NseContentFactoryTests: XCTestCase {
       for: NseDelivery(
         title: delivery.title, body: delivery.body, threadId: delivery.threadId,
         userInfo: delivery.userInfo, interruption: delivery.interruption, sound: delivery.sound,
-        badge: 4, removals: [], usesOriginal: false),
+        badge: 4, removals: []),
       original: original())
 
     XCTAssertEqual(content.title, "Alice")
@@ -44,6 +44,16 @@ final class NseContentFactoryTests: XCTestCase {
     XCTAssertEqual(content.userInfo["room_id"] as? String, "!abc:zuno.im")
   }
 
+  func testADroppedPushIsEmptySoIOSShowsNothing() {
+    let content = NseContentFactory.content(for: .dropped, original: original())
+
+    XCTAssertTrue(content.title.isEmpty)
+    XCTAssertTrue(content.body.isEmpty)
+    XCTAssertNil(content.sound)
+    XCTAssertNil(content.badge)
+    XCTAssertTrue(content.userInfo.isEmpty)
+  }
+
   func testTheCategoryReachesTheNotification() {
     var delivery = NseComposer.test()
     delivery.category = "message"
@@ -63,7 +73,7 @@ final class NseContentFactoryTests: XCTestCase {
     let sink = NseContentSink(
       original: original(), remove: { removed.add($0) }, handler: { delivered.add($0) })
     var floor = NseDelivery.passthrough
-    floor.usesOriginal = false
+    floor.presentation = .composed
     floor.title = "Alice"
     floor.body = "New message"
     floor.removals = ["old"]
@@ -76,12 +86,11 @@ final class NseContentFactoryTests: XCTestCase {
     XCTAssertEqual(removed.values, [["old"]])
   }
 
-  func testADeliveredLineKeepsItsTokensTheAppsEventAndWhetherItWasPushed() throws {
+  func testADeliveredLineKeepsItsTokensAndWhetherItWasPushed() throws {
     let own = try NseTestData.notification(
       "42",
       userInfo: [
         "t": "ta", "e": "e1", "c": "einvite:!r", "o": "100", "k": "inv", "room_id": "!r:x",
-        "payload": #"{"type":"message","roomId":"!r:x","eventId":"$e"}"#,
       ],
       trigger: nil, thread: "ta")
     let pushed = try NseTestData.notification(
@@ -93,7 +102,6 @@ final class NseContentFactoryTests: XCTestCase {
       delivered.userInfo, ["t": "ta", "e": "e1", "c": "einvite:!r", "o": "100", "k": "inv"])
     XCTAssertEqual(delivered.claims, ["e1", "einvite:!r"])
     XCTAssertEqual(delivered.threadId, "ta")
-    XCTAssertEqual(delivered.payloadEventId, "$e")
     XCTAssertFalse(delivered.pushed)
     XCTAssertTrue(NseContentFactory.delivered(pushed).pushed)
     XCTAssertEqual(NseContentFactory.delivered(pushed).claims, [])

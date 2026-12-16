@@ -861,7 +861,6 @@
   "notificationsMoreChats": "{count, plural, one{Nya meddelanden i {count} chatt till} other{Nya meddelanden i {count} chattar till}}",
   "notificationsMoreChatsAndRooms": "{count, plural, other{Nya meddelanden i {count} chattar och rum till}}",
   "notificationsMoreRooms": "{count, plural, one{Nya meddelanden i {count} rum till} other{Nya meddelanden i {count} rum till}}",
-  "notificationsNewActivity": "Ny aktivitet",
   "notificationsNewMessage": "Nytt meddelande",
   "notificationsOffNotRegistered": "Av. Den här enheten är inte registrerad för notiser, så ingenting levereras till den.",
   "notificationsPlayMissingSubtitle": "Den här enheten har inte Google Play-tjänster.",

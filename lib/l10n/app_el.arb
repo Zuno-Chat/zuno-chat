@@ -861,7 +861,6 @@
   "notificationsMoreChats": "{count, plural, one{Νέα μηνύματα σε {count} ακόμα συνομιλία} other{Νέα μηνύματα σε {count} ακόμα συνομιλίες}}",
   "notificationsMoreChatsAndRooms": "{count, plural, other{Νέα μηνύματα σε {count} ακόμα συνομιλίες και αίθουσες}}",
   "notificationsMoreRooms": "{count, plural, one{Νέα μηνύματα σε {count} ακόμα αίθουσα} other{Νέα μηνύματα σε {count} ακόμα αίθουσες}}",
-  "notificationsNewActivity": "Νέα δραστηριότητα",
   "notificationsNewMessage": "Νέο μήνυμα",
   "notificationsOffNotRegistered": "Ανενεργό. Αυτή η συσκευή δεν έχει καταχωριστεί για ειδοποιήσεις, οπότε δεν παραδίδεται τίποτα σε αυτήν.",
   "notificationsPlayMissingSubtitle": "Αυτή η συσκευή δεν διαθέτει Υπηρεσίες Google Play.",

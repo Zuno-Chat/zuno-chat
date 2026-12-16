@@ -861,7 +861,6 @@
   "notificationsMoreChats": "{count, plural, one{Mesazhe të reja në {count} bisedë tjetër} other{Mesazhe të reja në {count} biseda të tjera}}",
   "notificationsMoreChatsAndRooms": "{count, plural, other{Mesazhe të reja në {count} biseda dhe dhoma të tjera}}",
   "notificationsMoreRooms": "{count, plural, one{Mesazhe të reja në {count} dhomë tjetër} other{Mesazhe të reja në {count} dhoma të tjera}}",
-  "notificationsNewActivity": "Aktivitet i ri",
   "notificationsNewMessage": "Mesazh i ri",
   "notificationsOffNotRegistered": "Joaktiv. Kjo pajisje nuk është regjistruar për njoftime, ndaj nuk i vjen asgjë.",
   "notificationsPlayMissingSubtitle": "Kjo pajisje nuk ka Shërbimet e Google Play.",

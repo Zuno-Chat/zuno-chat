@@ -861,7 +861,6 @@
   "notificationsMoreChats": "{count, plural, one{Nieuwe berichten in nog {count} chat} other{Nieuwe berichten in nog {count} chats}}",
   "notificationsMoreChatsAndRooms": "{count, plural, other{Nieuwe berichten in nog {count} chats en kamers}}",
   "notificationsMoreRooms": "{count, plural, one{Nieuwe berichten in nog {count} kamer} other{Nieuwe berichten in nog {count} kamers}}",
-  "notificationsNewActivity": "Nieuwe activiteit",
   "notificationsNewMessage": "Nieuw bericht",
   "notificationsOffNotRegistered": "Uit. Dit apparaat is niet geregistreerd voor meldingen, dus er wordt niets bezorgd.",
   "notificationsPlayMissingSubtitle": "Dit apparaat heeft geen Google Play-services.",

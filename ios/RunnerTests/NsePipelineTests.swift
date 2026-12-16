@@ -69,7 +69,7 @@ final class NsePipelineTests: XCTestCase {
     XCTAssertEqual(missingKeys.outcome, .noMeta)
     XCTAssertEqual(missingMeta.outcome, .noMeta)
     XCTAssertEqual(missingIds.outcome, .malformed)
-    XCTAssertTrue(missingIds.delivery.usesOriginal)
+    XCTAssertEqual(missingIds.delivery.presentation, .original)
   }
 
   func testUntilTheAppTurnsTheExtensionOnTheStaticAlertShowsUntouched() async {
@@ -147,6 +147,7 @@ final class NsePipelineTests: XCTestCase {
     XCTAssertEqual(result.delivery.threadId, roomToken)
     XCTAssertEqual(result.delivery.userInfo["e"], eventToken)
     XCTAssertEqual(result.delivery.badge, 3)
+    XCTAssertTrue(harness.center.badges.values.isEmpty)
     XCTAssertEqual(harness.files.json(NotifyFile.shownNse)?["e"], .array([.string(eventToken)]))
     XCTAssertEqual(harness.defaults.integer("nse.c.20260921.o.shown"), 1)
     XCTAssertEqual(harness.signals.logged, ["nse_shown t=t!abc:zu ms=0 lag=5000 safe=0"])
@@ -203,35 +204,19 @@ final class NsePipelineTests: XCTestCase {
     XCTAssertEqual(result.delivery.interruption, .passive)
   }
 
-  func testAnEventShownBeforeIsRepeatedQuietlyInPlaceOfItsCopy() async {
-    let harness = harness(delivered: [NseTestData.delivered("old", e: eventToken)])
+  func testADuplicateIsDroppedEvenIfTheExtensionRunsOutOfTime() async {
+    let harness = harness()
     harness.files.put(NotifyFile.shownApp, ["v": 1, "e": [eventToken]])
 
     let result = await harness.run()
 
     XCTAssertEqual(result.outcome, .duplicate)
-    XCTAssertEqual(result.delivery.removals, ["old"])
-    XCTAssertEqual(result.delivery.interruption, .passive)
+    XCTAssertEqual(result.delivery.presentation, .dropped)
+    XCTAssertEqual(harness.best.values.map(\.presentation), [.dropped])
     XCTAssertTrue(harness.transport.requests.isEmpty)
   }
 
-  func testAnEventTheAppShowedInFrontKeepsTheAppsLine() async {
-    let harness = harness(delivered: [
-      NseTestData.delivered(
-        "app", t: nil, body: "Alice: Lunch?", threadId: roomToken,
-        payloadEventId: NseTestData.eventId, pushed: false)
-    ])
-    harness.files.put(NotifyFile.shownApp, ["v": 1, "e": [eventToken]])
-
-    let result = await harness.run()
-
-    XCTAssertEqual(result.outcome, .duplicate)
-    XCTAssertEqual(result.delivery.body, "Alice: Lunch?")
-    XCTAssertEqual(result.delivery.interruption, .passive)
-    XCTAssertTrue(result.delivery.removals.isEmpty)
-  }
-
-  func testNothingNeverTouchesTheNetworkAndGoesQuietWhileARingIsLedgered() async {
+  func testNothingNeverTouchesTheNetworkAndIsDroppedWhileARingIsLedgered() async {
     let quietHarness = harness(meta: NseTestData.meta(["level": "none"]))
     quietHarness.files.put(
       NotifyFile.ledger,
@@ -250,31 +235,23 @@ final class NsePipelineTests: XCTestCase {
     let loud = await loudHarness.run()
 
     XCTAssertEqual(quiet.outcome, .nothing)
-    XCTAssertEqual(quiet.delivery.title, "Zuno")
-    XCTAssertEqual(quiet.delivery.threadId, "zuno")
-    XCTAssertEqual(quiet.delivery.interruption, .passive)
+    XCTAssertEqual(quiet.delivery.presentation, .dropped)
+    XCTAssertEqual(loud.delivery.presentation, .composed)
+    XCTAssertEqual(loud.delivery.title, "Zuno")
+    XCTAssertEqual(loud.delivery.threadId, "zuno")
     XCTAssertEqual(loud.delivery.interruption, .active)
     XCTAssertTrue(quietHarness.transport.requests.isEmpty)
   }
 
-  func testNothingNamesNoRoomAndRepostsNoEarlierCopyOfAnEventShownBefore() async {
-    let harness = harness(
-      meta: NseTestData.meta(["level": "none"]),
-      delivered: [NseTestData.delivered("old", e: eventToken, body: "Alice: Lunch?")])
+  func testNothingDropsAnEventShownBefore() async {
+    let harness = harness(meta: NseTestData.meta(["level": "none"]))
     harness.files.put(NotifyFile.shownApp, ["v": 1, "e": [eventToken]])
 
     let result = await harness.run()
 
     XCTAssertEqual(result.outcome, .nothing)
-    XCTAssertEqual(result.delivery.interruption, .passive)
-    XCTAssertEqual(result.delivery.sound, .none)
-    XCTAssertTrue(result.delivery.removals.isEmpty)
-    XCTAssertEqual(harness.best.values.count, 1)
-    for line in [result.delivery] + harness.best.values {
-      XCTAssertEqual(line.title, "Zuno")
-      XCTAssertEqual(line.body, "New message")
-      XCTAssertEqual(line.threadId, "zuno")
-    }
+    XCTAssertEqual(result.delivery.presentation, .dropped)
+    XCTAssertEqual(harness.best.values.map(\.presentation), [.dropped])
     XCTAssertTrue(harness.transport.requests.isEmpty)
   }
 
@@ -291,9 +268,18 @@ final class NsePipelineTests: XCTestCase {
     XCTAssertEqual(old.delivery.interruption, .active)
   }
 
+  func testAGoneEventIsDropped() async {
+    let harness = harness()
+    harness.transport.reply("nse/fetch", NseFakeTransport.module(200, ["status": "gone"]))
+
+    let result = await harness.run()
+
+    XCTAssertEqual(result.outcome, .gone)
+    XCTAssertEqual(result.delivery.presentation, .dropped)
+  }
+
   func testFetchFailuresPickALoudOrQuietFloor() async {
     let cases: [(NseHttpResult, NseOutcome, NseDelivery.Interruption)] = [
-      (NseFakeTransport.module(200, ["status": "gone"]), .gone, .passive),
       (NseFakeTransport.module(429, ["errcode": "M_LIMIT_EXCEEDED"]), .rateLimited, .passive),
       (NseFakeTransport.module(503, ["errcode": "IM.ZUNO.STARTING"]), .route, .active),
       (NseFakeTransport.module(401, ["errcode": "IM.ZUNO.BAD_CREDENTIAL"]), .auth, .active),
@@ -305,6 +291,7 @@ final class NsePipelineTests: XCTestCase {
       harness.transport.reply("nse/fetch", reply)
       let result = await harness.run()
       XCTAssertEqual(result.outcome, outcome)
+      XCTAssertEqual(result.delivery.presentation, .composed)
       XCTAssertEqual(result.delivery.interruption, interruption)
       XCTAssertEqual(result.delivery.body, "New message")
     }
@@ -333,6 +320,7 @@ final class NsePipelineTests: XCTestCase {
     let result = await harness.run()
 
     XCTAssertEqual(result.outcome, .duplicate)
+    XCTAssertEqual(result.delivery.presentation, .dropped)
     XCTAssertEqual(harness.decryptor.calls, 0)
   }
 
@@ -405,13 +393,15 @@ final class NsePipelineTests: XCTestCase {
     XCTAssertEqual(harness.signals.logged.last?.hasSuffix("safe=1"), true)
   }
 
-  func testAReadReplyRemovesTheReadLinesAndPostsAQuietNotice() async {
-    let harness = harness(delivered: [
-      NseTestData.delivered("read", t: roomToken, o: 100),
-      NseTestData.delivered("unread", t: roomToken, o: 300),
-      NseTestData.delivered("elsewhere", t: "tOther", o: 100),
-      NseTestData.delivered("app", t: roomToken, o: 100, pushed: false),
-    ])
+  func testAReadReplyRemovesTheReadLinesAndIsDroppedAfterSettingTheBadge() async {
+    let harness = harness(
+      meta: NseTestData.meta(["unread": ["tOther"]]),
+      delivered: [
+        NseTestData.delivered("read", t: roomToken, o: 100),
+        NseTestData.delivered("unread", t: roomToken, o: 300),
+        NseTestData.delivered("elsewhere", t: "tOther", o: 100),
+        NseTestData.delivered("app", t: roomToken, o: 100, pushed: false),
+      ])
     harness.transport.reply(
       "nse/fetch", NseFakeTransport.module(200, ["status": "read", "receipt_ts": 200_000]))
 
@@ -419,8 +409,8 @@ final class NsePipelineTests: XCTestCase {
 
     XCTAssertEqual(result.outcome, .read)
     XCTAssertEqual(result.delivery.removals, ["read"])
-    XCTAssertEqual(result.delivery.interruption, .passive)
-    XCTAssertEqual(result.delivery.userInfo["k"], "sys")
+    XCTAssertEqual(result.delivery.presentation, .dropped)
+    XCTAssertEqual(harness.center.badges.values, [2])
   }
 
   func testAReadReplyWithoutAReceiptRemovesNothing() async {
@@ -434,49 +424,17 @@ final class NsePipelineTests: XCTestCase {
     XCTAssertTrue(result.delivery.removals.isEmpty)
   }
 
-  func testAHiddenEventRepostsTheNewestLineOrSaysNewActivity() async {
+  func testAHiddenEventIsDropped() async {
     let reaction = NseTestData.event(
       type: "m.reaction",
       content: ["m.relates_to": ["rel_type": "m.annotation", "event_id": "$x", "key": "+1"]])
-    let withLines = harness(delivered: [
-      NseTestData.delivered("older", t: roomToken, dateMs: 1),
-      NseTestData.delivered("newer", t: roomToken, dateMs: 2),
-    ])
-    withLines.transport.reply("nse/fetch", NseTestData.ok(reaction))
-    let empty = harness()
-    empty.transport.reply("nse/fetch", NseTestData.ok(reaction))
+    let harness = harness()
+    harness.transport.reply("nse/fetch", NseTestData.ok(reaction))
 
-    let reposted = await withLines.run()
-    let activity = await empty.run()
+    let result = await harness.run()
 
-    XCTAssertEqual(reposted.outcome, .hidden)
-    XCTAssertEqual(reposted.delivery.removals, ["newer"])
-    XCTAssertEqual(activity.delivery.body, "New activity")
-    XCTAssertEqual(activity.delivery.interruption, .passive)
-  }
-
-  func testAHiddenEventNeverRepostsTheNotSentNotice() async {
-    let reaction = NseTestData.event(
-      type: "m.reaction",
-      content: ["m.relates_to": ["rel_type": "m.annotation", "event_id": "$x", "key": "+1"]])
-    let notice = NseTestData.delivered(
-      ReplyNotSentNotice.request(
-        for: NotificationActionNotice(
-          notificationId: "n1", title: "Design team", thread: roomToken, roomId: nil,
-          roomToken: roomToken)),
-      dateMs: 2)
-    let withLine = harness(delivered: [
-      NseTestData.delivered("older", t: roomToken, dateMs: 1), notice,
-    ])
-    withLine.transport.reply("nse/fetch", NseTestData.ok(reaction))
-    let onlyNotice = harness(delivered: [notice])
-    onlyNotice.transport.reply("nse/fetch", NseTestData.ok(reaction))
-
-    let reposted = await withLine.run()
-    let activity = await onlyNotice.run()
-
-    XCTAssertEqual(reposted.delivery.removals, ["older"])
-    XCTAssertEqual(activity.delivery.body, "New activity")
+    XCTAssertEqual(result.outcome, .hidden)
+    XCTAssertEqual(result.delivery.presentation, .dropped)
   }
 
   func testTheCrumbIsClearedAfterAFinishedPush() async {

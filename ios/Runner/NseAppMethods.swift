@@ -55,8 +55,9 @@ enum NseAppRequest: Sendable {
       }
       return UncheckedSendable(stored)
     case .syncBadge(let unread):
-      let count = NseAppLogic.badge(unread: unread, delivered: await LiveNseCenter().delivered())
-      NseBadge.apply(count)
+      let center = LiveNseCenter()
+      let count = NseAppLogic.badge(unread: unread, delivered: await center.delivered())
+      await center.setBadge(count)
       return UncheckedSendable(count)
     }
   }
@@ -74,14 +75,6 @@ enum NseAppMethods {
       await MainActor.run { reply.value(value.value) }
     }
     return true
-  }
-}
-
-enum NseBadge {
-  static func apply(_ count: Int) {
-    UNUserNotificationCenter.current().setBadgeCount(count) { error in
-      NotificationFailure.record("badge count", error)
-    }
   }
 }
 

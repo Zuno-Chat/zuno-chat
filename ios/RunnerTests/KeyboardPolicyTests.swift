@@ -5,14 +5,14 @@ import XCTest
 
 @MainActor
 final class KeyboardPolicyTests: XCTestCase {
-  override func setUp() {
-    super.setUp()
+  override func setUp() async throws {
+    try await super.setUp()
     KeyboardPolicy.allowsThirdParty = false
   }
 
-  override func tearDown() {
+  override func tearDown() async throws {
     KeyboardPolicy.allowsThirdParty = false
-    super.tearDown()
+    try await super.tearDown()
   }
 
   func testOtherKeyboardsAreBlockedWhileIncognitoKeyboardIsOn() {

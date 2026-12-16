@@ -861,7 +861,6 @@
   "notificationsMoreChats": "{count, plural, one{Nowe wiadomości w {count} innym czacie} few{Nowe wiadomości w {count} innych czatach} many{Nowe wiadomości w {count} innych czatach} other{Nowe wiadomości w {count} innych czatach}}",
   "notificationsMoreChatsAndRooms": "{count, plural, other{Nowe wiadomości w {count} innych czatach i pokojach}}",
   "notificationsMoreRooms": "{count, plural, one{Nowe wiadomości w {count} innym pokoju} few{Nowe wiadomości w {count} innych pokojach} many{Nowe wiadomości w {count} innych pokojach} other{Nowe wiadomości w {count} innych pokojach}}",
-  "notificationsNewActivity": "Nowa aktywność",
   "notificationsNewMessage": "Nowa wiadomość",
   "notificationsOffNotRegistered": "Wył. To urządzenie nie jest zarejestrowane do powiadomień, więc nic do niego nie dociera.",
   "notificationsPlayMissingSubtitle": "To urządzenie nie ma Usług Google Play.",

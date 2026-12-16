@@ -5,8 +5,8 @@ import XCTest
 final class NseAppLogicTests: XCTestCase {
   private func floorLine(_ identifier: String, dateMs: Int64) -> NseDelivered {
     NseDelivered(
-      identifier: identifier, dateMs: dateMs, title: "", body: "", threadId: "t1",
-      userInfo: ["t": "t1", "k": "msg", "f": "1"], payloadEventId: nil)
+      identifier: identifier, dateMs: dateMs, threadId: "t1",
+      userInfo: ["t": "t1", "k": "msg", "f": "1"])
   }
 
   func testMarksAreHandedOverOnlyOnce() {
@@ -66,8 +66,8 @@ final class NseAppLogicTests: XCTestCase {
   func testARingRemovesItsFallbackAndTheRoomsRecentFloorsOnly() {
     let now = NseTestData.now
     let fallback = NseDelivered(
-      identifier: "ring", dateMs: now - 90_000, title: "", body: "", threadId: "t1",
-      userInfo: ["t": "t1", "k": "call", "rg": "r1"], payloadEventId: nil)
+      identifier: "ring", dateMs: now - 90_000, threadId: "t1",
+      userInfo: ["t": "t1", "k": "call", "rg": "r1"])
     let floor = floorLine("floor", dateMs: now - 5000)
     let oldFloor = floorLine("old", dateMs: now - 60_000)
     let message = NseTestData.delivered("message", t: "t1", dateMs: now - 1000)
@@ -85,8 +85,8 @@ final class NseAppLogicTests: XCTestCase {
     let now = NseTestData.now
     let floor = floorLine("floor", dateMs: now - 5000)
     let catchUp = NseDelivered(
-      identifier: "zuno.catchup.e1", dateMs: now - 3000, title: "", body: "", threadId: "t1",
-      userInfo: ["t": "t1", "e": "e1", "o": "100", "k": "msg", "f": "1"], payloadEventId: nil)
+      identifier: "zuno.catchup.e1", dateMs: now - 3000, threadId: "t1",
+      userInfo: ["t": "t1", "e": "e1", "o": "100", "k": "msg", "f": "1"])
 
     XCTAssertEqual(
       RingFloorSweeper.identifiers(
@@ -98,10 +98,8 @@ final class NseAppLogicTests: XCTestCase {
     let uuid = UUID(uuidString: "76204647-3A1F-568F-8647-458C11FDA59D")!
     let center = NseFakeCenter([
       NseDelivered(
-        identifier: "ring", dateMs: NseTestData.now - 60_000, title: "", body: "",
-        threadId: "t!abc:zuno.im",
-        userInfo: ["t": "t!abc:zuno.im", "k": "call", "rg": "rg\(uuid.uuidString)"],
-        payloadEventId: nil)
+        identifier: "ring", dateMs: NseTestData.now - 60_000, threadId: "t!abc:zuno.im",
+        userInfo: ["t": "t!abc:zuno.im", "k": "call", "rg": "rg\(uuid.uuidString)"])
     ])
     let removed = Recorder<[String]>()
 

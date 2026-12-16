@@ -16,10 +16,8 @@ final class NseAppHooksTests: XCTestCase {
     let ring = RingReported(uuid: uuid, roomId: "!abc:zuno.im")
     let center = NseFakeCenter([
       NseDelivered(
-        identifier: "fallback", dateMs: NseTestData.now, title: "", body: "",
-        threadId: "t!abc:zuno.im",
-        userInfo: ["t": "t!abc:zuno.im", "k": "call", "rg": "rg\(uuid.uuidString)"],
-        payloadEventId: nil)
+        identifier: "fallback", dateMs: NseTestData.now, threadId: "t!abc:zuno.im",
+        userInfo: ["t": "t!abc:zuno.im", "k": "call", "rg": "rg\(uuid.uuidString)"])
     ])
 
     let removed = await NseAppHooks.sweep(after: ring, hashing: NseFakeHashing(), center: center)
