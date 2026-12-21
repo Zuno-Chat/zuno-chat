@@ -57,5 +57,5 @@ dependencies {
     // IconCompat. Declared explicitly rather than relying on the Flutter
     // embedding pulling it in transitively — this module is the only place
     // they're compiled.
-    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.core:core-ktx:1.20.0")
 }
