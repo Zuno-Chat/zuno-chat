@@ -39,7 +39,7 @@ dependencies:
   flutter_vodozemac: ^0.10.0
   vodozemac: ^0.10.0
   path: ^1.9.1
-  path_provider: ^2.1.6
+  path_provider: ^2.1.7
   file: ^7.0.1
   image_picker: ^1.2.4
   # Already a transitive dep of image_picker (XFile's own package) —
@@ -53,7 +53,7 @@ dependencies:
   # class) — listed directly for the same reason as image_picker_android
   # above, ImagePickerPlatform.instance specifically.
   image_picker_platform_interface: ^2.11.2
-  file_picker: ^13.4.1
+  file_picker: ^13.6.3
   flutter_html: ^3.0.0
   url_launcher: ^6.3.3
   record: ^7.2.0
@@ -64,19 +64,19 @@ dependencies:
   package_info_plus: ^10.2.2
   http: ^1.7.0
   share_plus: ^13.3.1
-  gal: ^3.0.1
+  gal: ^3.0.2
   # Calls (see docs/features/calls.md): WebRTC media for the
   # CallEngine/Cloudflare Calls adapter, runtime camera/mic permission
   # prompts, the ongoing-call notification, and keeping the screen on
   # during an active call.
-  flutter_webrtc: ^1.7.0
+  flutter_webrtc: ^1.8.0
   permission_handler: ^13.1.1
-  flutter_local_notifications: ^23.0.4
+  flutter_local_notifications: ^23.2.0
   wakelock_plus: ^1.4.0
   light_compressor: ^2.2.0
   video_player: ^2.14.1
   image: ^4.13.1
-  flutter_svg: ^2.5.1
+  flutter_svg: ^2.6.0
   unifiedpush_android: ^3.5.1
   unifiedpush_platform_interface: ^4.1.0
   # Verification QR codes (docs/features/security-verification.md). Both are
@@ -86,7 +86,7 @@ dependencies:
   # either side silently corrupts the payload (it scans fine and then
   # fails verification).
   qr_flutter: ^4.1.0
-  mobile_scanner: ^7.5.0
+  mobile_scanner: ^7.5.1
   # Already present transitively (flutter_html depends on it) and already
   # version-pinned below — listed directly because
   # sanitize_message_html.dart imports package:html/dom.dart by name to
