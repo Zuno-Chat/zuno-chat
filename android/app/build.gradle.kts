@@ -152,7 +152,7 @@ dependencies {
     // home screen" pinned-shortcut MethodChannel in MainActivity. Likely
     // already present transitively via the Flutter embedding, but declared
     // explicitly rather than relying on that.
-    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.exifinterface:exifinterface:1.4.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("com.google.android.gms:play-services-base:18.11.1")
