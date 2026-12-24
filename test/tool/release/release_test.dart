@@ -114,6 +114,58 @@ void main() {
       );
       expect(nextRelease(latest, []), isNull);
     });
+
+    test('a dependency bump makes a patch release', () {
+      expect(
+        nextRelease(latest, ['chore(deps): bump x']),
+        const Version(1, 4, 3),
+      );
+      expect(
+        nextRelease(latest, ['chore: tidy; chore(deps): bump x']),
+        const Version(1, 4, 3),
+      );
+      expect(
+        nextRelease(latest, ['chore(deps): bump x', 'feat: maps']),
+        const Version(1, 5, 0),
+      );
+    });
+
+    test('a dev-only bump means no release', () {
+      expect(
+        nextRelease(latest, ['chore(deps-dev): bump x', 'chore(ci): y']),
+        isNull,
+      );
+    });
+  });
+
+  group('releaseNotes', () {
+    test('bumps alone get the standard notes', () {
+      expect(releaseNotes('', ['chore(deps): bump x']), dependencyNotes);
+      expect(dependencyNotes, 'Fixed\n• Security and stability updates.');
+    });
+
+    test('written notes are kept', () {
+      expect(
+        releaseNotes('Fixed\n• Calls ring.', ['chore(deps): bump x']),
+        'Fixed\n• Calls ring.',
+      );
+    });
+
+    test('a feat or fix never gets the standard notes', () {
+      expect(releaseNotes('', ['chore(deps): bump x', 'fix: crash']), '');
+      expect(releaseNotes('', ['feat: maps']), '');
+    });
+
+    test("a waiting cut's standard notes are not notes for a feat or fix", () {
+      expect(
+        releaseNotes(dependencyNotes, ['chore(deps): x', 'feat: maps']),
+        '',
+      );
+      expect(
+        releaseNotes(dependencyNotes, ['chore(deps): x']),
+        dependencyNotes,
+      );
+    });
   });
 
   group('waitingReleases', () {

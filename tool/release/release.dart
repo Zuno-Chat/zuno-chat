@@ -65,13 +65,17 @@ final class Version implements Comparable<Version> {
 }
 
 final _commitType = RegExp(
-  r'(?:^|;\s*)([a-z]+)(?:\([^)]*\))?!?:',
+  r'(?:^|;\s*)([a-z]+)(?:\(([^)]*)\))?!?:',
   caseSensitive: false,
 );
 
 Set<String> commitTypes(String subject) => {
   for (final match in _commitType.allMatches(subject)) match[1]!.toLowerCase(),
 };
+
+bool shipsDependency(String subject) => _commitType
+    .allMatches(subject)
+    .any((match) => match[2]?.trim().toLowerCase() == 'deps');
 
 Version? highestRelease(Iterable<String> tags) {
   Version? highest;
@@ -94,10 +98,16 @@ List<Version> waitingReleases(
   Iterable<String> tags,
 ) => unshipped(branches.map(Version.fromBranch).nonNulls, tags);
 
+const _userFacingTypes = {'feat', 'fix'};
+
+bool _userFacing(Iterable<String> subjects) =>
+    subjects.expand(commitTypes).any(_userFacingTypes.contains);
+
 Version? nextRelease(Version latest, Iterable<String> subjects) {
-  final types = subjects.expand(commitTypes).toSet();
-  if (types.contains('feat')) return latest.nextMinor();
-  if (types.contains('fix')) return latest.nextPatch();
+  if (subjects.expand(commitTypes).contains('feat')) return latest.nextMinor();
+  if (_userFacing(subjects) || subjects.any(shipsDependency)) {
+    return latest.nextPatch();
+  }
   return null;
 }
 
@@ -152,6 +162,13 @@ String mergeNotes(Iterable<({String path, String text})> files) {
           '• +$moreBugs more ${moreBugs == 1 ? 'bug' : 'bugs'}.',
       ].join('\n'),
   ].join('\n\n');
+}
+
+const dependencyNotes = 'Fixed\n• Security and stability updates.';
+
+String releaseNotes(String merged, Iterable<String> subjects) {
+  final written = merged == dependencyNotes ? '' : merged;
+  return written.isEmpty && !_userFacing(subjects) ? dependencyNotes : written;
 }
 
 final _releaseSubject = RegExp(r'^chore: release \d+\.\d+\.\d+$');

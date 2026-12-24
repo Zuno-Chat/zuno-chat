@@ -64,6 +64,10 @@ Version _latest(String root) =>
 
 Version? _next(String root) {
   final latest = _latest(root);
+  return nextRelease(latest, _unreleasedSubjects(root, latest));
+}
+
+List<String> _unreleasedSubjects(String root, Version latest) {
   final shipped = cherryPickSources(
     _git(root, ['log', '--format=%B', 'HEAD..${latest.tag}']),
   );
@@ -72,11 +76,10 @@ Version? _next(String root) {
     '--format=%H %s',
     '${latest.tag}..HEAD',
   ]);
-  final subjects = [
+  return [
     for (final line in unreleased)
       if (!shipped.contains(line.substring(0, 40))) line.substring(41),
   ];
-  return nextRelease(latest, subjects);
 }
 
 String _hotfix(String root) {
@@ -173,11 +176,14 @@ String? _cutNotes(String root, Version version) {
       ?_notesVersion(file): file,
   };
   final pending = unshipped(notes.keys, _tags(root));
-  final merged = mergeNotes([
-    for (final older in pending)
-      (path: '$dir/$older.txt', text: notes[older]!.readAsStringSync()),
-    (path: '$dir/next.txt', text: draft.readAsStringSync()),
-  ]);
+  final merged = releaseNotes(
+    mergeNotes([
+      for (final older in pending)
+        (path: '$dir/$older.txt', text: notes[older]!.readAsStringSync()),
+      (path: '$dir/next.txt', text: draft.readAsStringSync()),
+    ]),
+    _unreleasedSubjects(root, _latest(root)),
+  );
   final problem = notesProblem('$dir/$version.txt', merged);
   if (problem != null) throw ReleaseFailure(problem);
   for (final older in pending) {

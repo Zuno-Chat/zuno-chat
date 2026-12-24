@@ -172,6 +172,85 @@ void main() {
     });
 
     test(
+      'a week with only dependency bumps cuts a patch with the standard notes',
+      () async {
+        commit('chore(deps): bump x');
+        push();
+
+        final result = await script('cut.sh');
+
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        expect(
+          git(origin, ['log', '-1', '--format=%s', 'master']),
+          'chore: release 1.3.1',
+        );
+        expect(
+          remote('master', 'docs/release-notes/1.3.1.txt'),
+          'Fixed\n• Security and stability updates.',
+        );
+        expect(head('rc/1.3.1'), head('master'));
+      },
+    );
+
+    test('a re-run of a bumps-only cut changes nothing', () async {
+      commit('chore(deps): bump x');
+      push();
+      await script('cut.sh');
+      final cut = head('master');
+
+      final rerun = await script('cut.sh');
+
+      expect(rerun.exitCode, 0, reason: '${rerun.stderr}');
+      expect(head('master'), cut);
+      expect(
+        remote('master', 'docs/release-notes/1.3.1.txt'),
+        'Fixed\n• Security and stability updates.',
+      );
+    });
+
+    test(
+      'a feat after a waiting bumps-only cut still needs its notes',
+      () async {
+        commit('chore(deps): bump x');
+        push();
+        await script('cut.sh');
+        commit('feat: maps');
+        push();
+        final before = head('master');
+
+        final result = await script('cut.sh');
+
+        expect(result.exitCode, isNot(0));
+        expect(result.stderr, contains('empty'));
+        expect(head('master'), before);
+        expect(rcBranches().trim(), 'rc/1.3.1');
+      },
+    );
+
+    test('a dev-only bump cuts nothing', () async {
+      commit('chore(deps-dev): bump x');
+      push();
+
+      final result = await script('cut.sh');
+
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(result.stdout, contains('nothing to cut'));
+      expect(rcBranches(), '');
+    });
+
+    test('a fix beside a bump still needs its notes', () async {
+      commit('chore(deps): bump x');
+      commit('fix: crash');
+      push();
+
+      final result = await script('cut.sh');
+
+      expect(result.exitCode, isNot(0));
+      expect(result.stderr, contains('empty'));
+      expect(rcBranches(), '');
+    });
+
+    test(
       'empty release notes stop the cut before anything is pushed',
       () async {
         commit('fix: crash');

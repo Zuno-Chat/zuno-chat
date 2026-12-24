@@ -34,9 +34,17 @@ upload is a job in `release.yml`.
 ## Commit types and versions
 
 - **The commit type sets the version.** Minor if any `feat` landed since
-  the highest tag, else patch if any `fix` did, else no release that week.
-  Major is manual.
+  the highest tag, else patch if any `fix` or `chore(deps)` did, else no
+  release that week. Major is manual.
 - **Every type in a combined subject counts** (`chore: …; fix: …`).
+- **`chore(deps)` means a dependency the app ships with changed**, so
+  updated libraries reach users without waiting for a fix: Dependabot
+  writes it for pub at the root and `packages/*` and for Gradle, and plain
+  `chore:` for the lint plugin, Bundler and Actions, which never reach the
+  app.
+- **Dependabot labels dev and test-only bumps `deps` too**, since it treats
+  every pub and Gradle dependency as production, so such a bump alone
+  still cuts a patch.
 - **`feat` must mean user-facing.** Tooling filed under `feat` forces a
   minor release, so it belongs under `chore`.
 - **Build number**: MAJOR×1,000,000 + MINOR×1,000 + PATCH, the same on both
@@ -51,6 +59,10 @@ upload is a job in `release.yml`.
   Fixed, non-empty and at most 500 characters (Play's limit), checked at
   the cut, the hotfix start and the guard, so malformed notes never reach a
   store.
+- **A release of bumps alone gets one standard Fixed line**, while a `feat`
+  or `fix` with no notes still fails the cut, even when a waiting
+  bumps-only cut's line is merged in, so the line never stands in for
+  forgotten notes.
 
 ## Workflows
 

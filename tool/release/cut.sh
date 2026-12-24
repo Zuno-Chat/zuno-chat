@@ -10,7 +10,7 @@ main() {
   local version
   version=$(release next)
   if [ "$version" = none ]; then
-    echo "No feat or fix since the last release; nothing to cut."
+    echo "No feat, fix or chore(deps) since the last release; nothing to cut."
     return 0
   fi
 
