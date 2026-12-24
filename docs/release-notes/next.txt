@@ -1,0 +1,2 @@
+Fixed
+• Notifications show again as soon as all notifications are turned back on from another device.

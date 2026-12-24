@@ -52,6 +52,7 @@ class _ScriptedClient extends ZunoClient with TestDecryption {
   int resolveCalls = 0;
 
   int pushRuleChecks = 0;
+  PushruleEvaluator evaluator = notifyOnMessagesEvaluator();
 
   bool syncing = false;
   final steps = <String>[];
@@ -76,7 +77,7 @@ class _ScriptedClient extends ZunoClient with TestDecryption {
   @override
   PushruleEvaluator get pushruleEvaluator {
     pushRuleChecks++;
-    return notifyOnMessagesEvaluator();
+    return evaluator;
   }
 
   @override
@@ -614,6 +615,51 @@ void main() {
         IncomingPushOutcome.message,
       );
       expect(notifications.single.android['channelId'], 'quiet_messages');
+    });
+
+    group('with push rules this device cached', () {
+      test('notifies despite a mute-all rule, since the server sent the push '
+          'after the rule changed', () async {
+        client.evaluator = notifyOnMessagesEvaluator(
+          override: [
+            PushRule(
+              ruleId: '.m.rule.master',
+              default$: true,
+              enabled: true,
+              conditions: [],
+              actions: [],
+            ),
+          ],
+        );
+        client.resolved = message(body: 'are you around?');
+
+        expect(await handle(), IncomingPushOutcome.message);
+        expect(notifications.single.body, 'Bob: are you around?');
+      });
+
+      test('stays silent for a muted chat', () async {
+        client.evaluator = notifyOnMessagesEvaluator(
+          override: [
+            PushRule(
+              ruleId: room.id.toString(),
+              default$: false,
+              enabled: true,
+              conditions: [
+                PushCondition(
+                  kind: 'event_match',
+                  key: 'room_id',
+                  pattern: room.id.toString(),
+                ),
+              ],
+              actions: [],
+            ),
+          ],
+        );
+        client.resolved = message();
+
+        expect(await handle(), IncomingPushOutcome.ignored);
+        expect(notifications.shown, isEmpty);
+      });
     });
   });
 

@@ -3,8 +3,11 @@ import 'package:zuno/core/matrix/client/zuno_client.dart';
 
 import 'fake_matrix.dart';
 
-PushruleEvaluator notifyOnMessagesEvaluator() => PushruleEvaluator.fromRuleset(
+PushruleEvaluator notifyOnMessagesEvaluator({
+  List<PushRule> override = const [],
+}) => PushruleEvaluator.fromRuleset(
   PushRuleSet(
+    override: override,
     underride: [
       PushRule(
         ruleId: '.m.rule.message',
