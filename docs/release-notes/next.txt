@@ -1,2 +1,3 @@
 Fixed
 • Notifications show again as soon as all notifications are turned back on from another device.
+• Read-only members no longer see Delete on their own messages.

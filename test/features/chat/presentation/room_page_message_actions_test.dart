@@ -580,15 +580,15 @@ void main() {
       expect(find.textContaining('Sent '), findsNothing);
     });
 
-    testWidgets('a failed one is deleted from this device only', (
-      tester,
-    ) async {
+    testWidgets('a failed one is deleted from this device only, even in a '
+        'room you cannot post in', (tester) async {
       await openRoom(
         tester,
         () => [
           own('txn-1', 'stuck', status: EventStatus.error),
           harness.message(r'$m1'),
         ],
+        canPost: false,
       );
 
       await openActions(tester, 'stuck');
@@ -624,6 +624,15 @@ void main() {
         requestsTo('/redact/').single.url.path,
         contains(Uri.encodeComponent(r'$mine')),
       );
+    });
+
+    testWidgets('your own message offers no Delete in a room you cannot post '
+        'in', (tester) async {
+      await openRoom(tester, () => [own(r'$mine', 'oops')], canPost: false);
+
+      await openActions(tester, 'oops');
+
+      expect(find.widgetWithText(ListTile, 'Delete'), findsNothing);
     });
 
     Future<void> openOwnLiveLocation(WidgetTester tester) async {

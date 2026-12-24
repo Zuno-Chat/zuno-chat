@@ -124,7 +124,7 @@ files, and the media viewer pages through it (`chats-messaging.md`).
 - **Edits are optimistic.** Settings, access, role and member changes go to the SDK as a local sync once the server accepts them, because the SDK setters return only an event ID and a page would otherwise stay stale; only a room the client still holds as joined takes one, so a late edit never brings back a room just left.
 
 **Roles and permissions**
-- **Read-only (`-1`) is a Zuno extension.** The SDK does not floor power levels at 0, so the existing power checks already refuse messages, edits and calls, and read-only needs no code of its own.
+- **Read-only (`-1`) is a Zuno extension.** The SDK does not floor power levels at 0, so the existing power checks already refuse messages, edits, deletes and calls, and read-only needs no code of its own.
 - **Gate on "can do X" through the SDK getter, never on "will the server accept".** Each catalog entry agrees with its getter (`canBan`, `canSendEvent` and so on), which already handle cases such as encrypted and tombstoned rooms. A new permission-gated surface gets a catalog entry, never a hand-rolled power-level check.
 - **Some permissions are deliberately absent from the catalog.** Server ACLs are left out because Zuno has no federation, room upgrade because it needs its own design, and widgets because they are ruled out (`../decisions/excluded.md`).
 - **Permission editing is admin-only**, stricter than the room's own level. Every value the page writes is at most 100, so Matrix's rule that the sender must outrank both the old and the new value holds by construction.

@@ -67,13 +67,15 @@ Future<void> showMessageActions(
     MessageKind.nonMessage ||
     MessageKind.hiddenSignaling => false,
   };
+  final messages = gallery ?? [event];
   final canDelete =
-      (isOwn || room.canRedact) &&
+      messages.every(
+        (message) => !message.status.isSent || message.canRedact,
+      ) &&
       (sent ||
           isNotSent(event) ||
           gallery != null ||
           (isOwn && isAttachment && event.status.isSending));
-  final messages = gallery ?? [event];
   final shown = withEditApplied(event, displayEvent);
   final media = gallery == null
       ? [shown]
