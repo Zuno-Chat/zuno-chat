@@ -4863,7 +4863,7 @@
   "settingsAboutEncryptionLibraryVersion": "Encryption library version",
   "settingsAboutHiddenMessages": "Show hidden messages",
   "settingsAboutHiddenMessagesSubtitle": "Shows the call-signaling events Zuno normally hides, marked apart from real messages",
-  "settingsAboutLicenseNotice": "Copyright 2026 The Zuno Chat Authors.\n\nFree software under the GNU Affero General Public License, version 3 or later, with no warranty. The full text is listed under zuno below.",
+  "settingsAboutLicenseNotice": "Copyright 2026 The Zuno Chat Authors.\n\nFree software under the GNU Affero General Public License, version 3 or later, with no warranty. The full text is listed under zuno below.\n\nParts written by Famedly GmbH also come with its Application Store Exception, version 1.0, for copies from the App Store.",
   "settingsAboutLicenses": "Open source licenses",
   "settingsAboutSourceCode": "Source code",
   "@settingsAboutSourceCode": {

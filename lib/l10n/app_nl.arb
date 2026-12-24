@@ -1296,7 +1296,7 @@
   "settingsAboutEncryptionLibraryVersion": "Versie versleutelingsbibliotheek",
   "settingsAboutHiddenMessages": "Verborgen berichten tonen",
   "settingsAboutHiddenMessagesSubtitle": "Toont de signaleringsgebeurtenissen van oproepen die Zuno normaal verbergt, apart gemarkeerd van echte berichten",
-  "settingsAboutLicenseNotice": "Copyright 2026 The Zuno Chat Authors.\n\nVrije software onder de GNU Affero General Public License, versie 3 of later, zonder garantie. De volledige tekst staat hieronder bij zuno.",
+  "settingsAboutLicenseNotice": "Copyright 2026 The Zuno Chat Authors.\n\nVrije software onder de GNU Affero General Public License, versie 3 of later, zonder garantie. De volledige tekst staat hieronder bij zuno.\n\nDelen geschreven door Famedly GmbH vallen daarnaast onder de Application Store Exception, versie 1.0, van Famedly, voor kopieën uit de App Store.",
   "settingsAboutLicenses": "Opensourcelicenties",
   "settingsAboutSourceCode": "Broncode",
   "settingsAboutTitle": "Over",

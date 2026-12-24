@@ -1296,7 +1296,7 @@
   "settingsAboutEncryptionLibraryVersion": "Έκδοση βιβλιοθήκης κρυπτογράφησης",
   "settingsAboutHiddenMessages": "Εμφάνιση κρυμμένων μηνυμάτων",
   "settingsAboutHiddenMessagesSubtitle": "Εμφανίζει τα συμβάντα σηματοδότησης κλήσεων που το Zuno κανονικά κρύβει, με σήμανση που τα ξεχωρίζει από τα πραγματικά μηνύματα",
-  "settingsAboutLicenseNotice": "Copyright 2026 The Zuno Chat Authors.\n\nΕλεύθερο λογισμικό υπό την GNU Affero General Public License, έκδοση 3 ή νεότερη, χωρίς εγγύηση. Το πλήρες κείμενο αναφέρεται παρακάτω, στο zuno.",
+  "settingsAboutLicenseNotice": "Copyright 2026 The Zuno Chat Authors.\n\nΕλεύθερο λογισμικό υπό την GNU Affero General Public License, έκδοση 3 ή νεότερη, χωρίς εγγύηση. Το πλήρες κείμενο αναφέρεται παρακάτω, στο zuno.\n\nΤα τμήματα που έγραψε η Famedly GmbH καλύπτονται επιπλέον από την Application Store Exception, έκδοση 1.0, της Famedly, για αντίγραφα από το App Store.",
   "settingsAboutLicenses": "Άδειες ανοιχτού κώδικα",
   "settingsAboutSourceCode": "Πηγαίος κώδικας",
   "settingsAboutTitle": "Πληροφορίες",

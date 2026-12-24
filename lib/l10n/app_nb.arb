@@ -1296,7 +1296,7 @@
   "settingsAboutEncryptionLibraryVersion": "Versjon av krypteringsbiblioteket",
   "settingsAboutHiddenMessages": "Vis skjulte meldinger",
   "settingsAboutHiddenMessagesSubtitle": "Viser hendelsene for anropssignalering som Zuno vanligvis skjuler, merket atskilt fra ekte meldinger",
-  "settingsAboutLicenseNotice": "Copyright 2026 The Zuno Chat Authors.\n\nFri programvare under GNU Affero General Public License, versjon 3 eller nyere, uten garanti. Hele teksten står under zuno nedenfor.",
+  "settingsAboutLicenseNotice": "Copyright 2026 The Zuno Chat Authors.\n\nFri programvare under GNU Affero General Public License, versjon 3 eller nyere, uten garanti. Hele teksten står under zuno nedenfor.\n\nDeler skrevet av Famedly GmbH omfattes i tillegg av Famedlys Application Store Exception, versjon 1.0, for kopier fra App Store.",
   "settingsAboutLicenses": "Lisenser for åpen kildekode",
   "settingsAboutSourceCode": "Kildekode",
   "settingsAboutTitle": "Om",

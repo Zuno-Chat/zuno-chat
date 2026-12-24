@@ -1297,7 +1297,7 @@
   "settingsAboutEncryptionLibraryVersion": "Versão da biblioteca de criptografia",
   "settingsAboutHiddenMessages": "Mostrar mensagens ocultas",
   "settingsAboutHiddenMessagesSubtitle": "Mostra os eventos de sinalização de chamadas que o Zuno normalmente oculta, separados das mensagens reais",
-  "settingsAboutLicenseNotice": "Copyright 2026 The Zuno Chat Authors.\n\nSoftware livre sob a GNU Affero General Public License, versão 3 ou posterior, sem nenhuma garantia. O texto completo está listado em zuno, abaixo.",
+  "settingsAboutLicenseNotice": "Copyright 2026 The Zuno Chat Authors.\n\nSoftware livre sob a GNU Affero General Public License, versão 3 ou posterior, sem nenhuma garantia. O texto completo está listado em zuno, abaixo.\n\nAs partes escritas pela Famedly GmbH também estão sob a Application Store Exception, versão 1.0, da Famedly, para cópias da App Store.",
   "settingsAboutLicenses": "Licenças de código aberto",
   "settingsAboutSourceCode": "Código-fonte",
   "settingsAboutTitle": "Sobre",
