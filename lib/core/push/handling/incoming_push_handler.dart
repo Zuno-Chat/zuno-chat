@@ -317,7 +317,7 @@ class _Dispatch {
     final decision = messageNotificationFor(
       client,
       event,
-      pushRuleAction: client.pushruleEvaluator.match(event),
+      pushRuleAction: client.pushruleEvaluator.match(event, pushed: true),
       notifyMe: notifyMe,
       currentlyOpenRoomId: currentlyOpenRoomId,
     );

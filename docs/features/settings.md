@@ -126,6 +126,10 @@ controls are server-wide and a client-only setting would enforce nothing.
 - **`readPreventScreenshots` and `readIncognitoKeyboard` are the one
   defaults** for both their providers and the cold-start calls in
   `main.dart`, so change them there only.
+- **The licence notice names Famedly's Application Store Exception**,
+  because the matrix SDK and the vodozemac bindings allow App Store copies
+  only while the app says so, so the line stays even though Android shows it
+  too.
 - **About reads the library versions from `pubspec.lock`, bundled as an
   asset**, so an upgrade needs no edit, and dropping that asset leaves both
   rows reading Unknown.

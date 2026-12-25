@@ -385,10 +385,11 @@ client can resolve.
 
 | Delete on | Does |
 |---|---|
+| A sent message | Offered only where the SDK's `Event.canRedact` allows, which also needs the power to send a redaction, so a read-only member's own message has none |
 | A failed message | Discards it on this device only, since the server never had it |
 | An attachment still on its way | Stops its upload, so nothing reaches the server |
 | Text still on its way | Not offered, because a message post in flight cannot be stopped |
-| A gallery | Always offered; while its batch still sends, the rest of the batch stops, and items still waiting their turn never start |
+| A gallery | Offered when every sent item passes that check; while its batch still sends, the rest of the batch stops, and items still waiting their turn never start |
 
 - **A deleted item past its upload is deleted once it lands**, a resend
   after a restart included.

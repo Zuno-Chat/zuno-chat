@@ -1296,7 +1296,7 @@
   "settingsAboutEncryptionLibraryVersion": "Versioni i bibliotekës së enkriptimit",
   "settingsAboutHiddenMessages": "Shfaq mesazhet e fshehura",
   "settingsAboutHiddenMessagesSubtitle": "Shfaq ngjarjet e sinjalizimit të thirrjeve që Zuno zakonisht i fsheh, të shënuara veçmas nga mesazhet e vërteta",
-  "settingsAboutLicenseNotice": "Copyright 2026 The Zuno Chat Authors.\n\nSoftuer i lirë sipas licencës GNU Affero General Public License, versioni 3 ose më i ri, pa asnjë garanci. Teksti i plotë gjendet më poshtë, te zuno.",
+  "settingsAboutLicenseNotice": "Copyright 2026 The Zuno Chat Authors.\n\nSoftuer i lirë sipas licencës GNU Affero General Public License, versioni 3 ose më i ri, pa asnjë garanci. Teksti i plotë gjendet më poshtë, te zuno.\n\nPjesët e shkruara nga Famedly GmbH janë gjithashtu sipas përjashtimit Application Store Exception të Famedly, versioni 1.0, për kopjet nga App Store.",
   "settingsAboutLicenses": "Licencat me burim të hapur",
   "settingsAboutSourceCode": "Kodi burimor",
   "settingsAboutTitle": "Rreth",
