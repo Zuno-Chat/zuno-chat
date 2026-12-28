@@ -100,7 +100,7 @@ dependencies:
   flutter_map: ^8.4.0
   latlong2: ^0.10.1
   geolocator: ^14.2.0
-  sentry_flutter: ^10.8.0
+  sentry_flutter: ^10.10.0
   flutter_web_auth_2: ^6.1.0
   protobuf: ^6.1.0
   fixnum: ^1.1.1
